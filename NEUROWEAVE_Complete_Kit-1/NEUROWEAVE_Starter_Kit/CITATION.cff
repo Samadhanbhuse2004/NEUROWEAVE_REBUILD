@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use this software scaffold, please cite it as a research software project and cite each dataset separately."
+title: "NEUROWEAVE: Multimodal Neuroscience Research and Evidence Intelligence Platform"
+authors:
+  - family-names: "Bhuse"
+    given-names: "Samadhan"
+type: software
+license: "NOASSERTION"

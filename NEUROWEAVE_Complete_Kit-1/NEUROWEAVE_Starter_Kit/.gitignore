@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.next/
+dist/
+build/
+
+# Secrets
+.env
+.env.*
+!.env.example
+.secrets/
+.streamlit/secrets.toml
+
+# Local databases and runtime files
+*.sqlite
+*.sqlite3
+*.db
+*.log
+.DS_Store
+
+# Private health/research inputs - NEVER COMMIT
+uploads/
+data/private/
+data/raw/
+patient_reports/
+private_cases/
+*.edf
+*.bdf
+*.dcm
+*.nii
+*.nii.gz
+*.pdf
+
+# IDE
+.vscode/
+.idea/
