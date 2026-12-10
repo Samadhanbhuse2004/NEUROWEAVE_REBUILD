@@ -3,3 +3,13 @@ node_modules/
 out/
 .DS_Store
 *.log
+
+# Local configuration and private research files
+.env
+.env.*
+!.env.example
+!.env.*.example
+private_uploads/
+uploads/
+*.sqlite3
+*.db
