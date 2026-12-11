@@ -17,10 +17,27 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
-INSECURE_JWT_SECRETS = {"", "change-me", "dev-only-change-me"}
+INSECURE_JWT_SECRETS = {
+    "",
+    "change-me",
+    "dev-only-change-me",
+}
 
-if (
-    settings.app_env.strip().lower() == "production"
-    and settings.jwt_secret.strip().lower() in INSECURE_JWT_SECRETS
-):
-    raise RuntimeError("JWT_SECRET must be set when APP_ENV=production")
+
+def validate_production_settings() -> None:
+    app_env = settings.app_env.strip().lower()
+    jwt_secret = settings.jwt_secret.strip()
+
+    if app_env != "production":
+        return
+    if jwt_secret.lower() in INSECURE_JWT_SECRETS:
+        raise RuntimeError(
+            "JWT_SECRET must be set to a secure value when APP_ENV=production"
+        )
+    if len(jwt_secret) < 32:
+        raise RuntimeError(
+            "JWT_SECRET must be at least 32 characters when APP_ENV=production"
+        )
+
+
+validate_production_settings()
