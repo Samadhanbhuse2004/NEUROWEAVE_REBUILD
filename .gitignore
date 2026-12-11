@@ -1,0 +1,23 @@
+# Node
+node_modules/
+.next/
+out/
+npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.pyo
+
+# Env & secrets
+.env
+.env.local
+.env.*.local
+
+# Private uploads
+private_uploads/
+
+# OS
+.DS_Store
