@@ -1,5 +1,6 @@
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+import os
 
 
 class Settings(BaseSettings):
@@ -31,14 +32,20 @@ INSECURE_JWT_SECRETS = {
     "",
     "change-me",
     "dev-only-change-me",
+    "replace-with-generated-secret",
 }
 
 
 def validate_production_settings() -> None:
     app_env = settings.app_env.strip().lower()
     jwt_secret = settings.jwt_secret.strip()
+    railway_deployment = bool(
+        os.getenv("RAILWAY_ENVIRONMENT")
+        or os.getenv("RAILWAY_PROJECT_ID")
+        or os.getenv("RAILWAY_SERVICE_ID")
+    )
 
-    if app_env != "production":
+    if app_env != "production" and not railway_deployment:
         return
     if jwt_secret.lower() in INSECURE_JWT_SECRETS:
         raise RuntimeError(
