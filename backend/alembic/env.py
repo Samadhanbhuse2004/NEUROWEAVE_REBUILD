@@ -6,7 +6,7 @@ from alembic import context
 
 from app.core.config import settings
 from app.db.base import Base
-from app.db import models  # noqa: F401  - register models
+from app.db import models  # noqa: F401  — models register व्हायला हव्यात
 
 # this is the Alembic Config object
 config = context.config
@@ -15,7 +15,7 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Model metadata for autogenerate
+# Model metadata ठेव — autogenerate साठी
 target_metadata = Base.metadata
 
 

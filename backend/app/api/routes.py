@@ -1,9 +1,7 @@
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-
-from app.api.deps import get_current_user
+from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.core.config import settings
 
@@ -23,9 +21,7 @@ async def health():
 
 
 @router.post("/uploads", status_code=202)
-async def upload_private_file(
-    file: UploadFile = File(...), _user=Depends(get_current_user)
-):
+async def upload_private_file(file: UploadFile = File(...)):
     if not settings.enable_uploads:
         raise HTTPException(
             status_code=403,
