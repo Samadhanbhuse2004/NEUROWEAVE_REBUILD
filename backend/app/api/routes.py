@@ -1,12 +1,15 @@
+import hashlib
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-
 from app.core.config import settings
+from app.db.models import FileAsset, User
+from app.db.session import get_db
 
 router = APIRouter()
 
@@ -25,7 +28,9 @@ async def health():
 
 @router.post("/uploads", status_code=202)
 async def upload_private_file(
-    file: UploadFile = File(...), _user=Depends(get_current_user)
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     if not settings.enable_uploads:
         raise HTTPException(
@@ -33,47 +38,81 @@ async def upload_private_file(
             detail="Uploads are disabled. Set ENABLE_UPLOADS=true for local testing only.",
         )
 
-    suffix = Path(file.filename or "").suffix.lower()
+    original_name = (file.filename or "upload").replace("\\", "/").split("/")[-1]
+
+    if not original_name or len(original_name) > 255:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+    suffix = Path(original_name).suffix.lower()
+
     if suffix not in ALLOWED:
         raise HTTPException(status_code=415, detail="File type is not allowed")
 
     max_bytes = settings.max_upload_mb * 1024 * 1024
     root = Path(settings.private_upload_dir).resolve()
     root.mkdir(parents=True, exist_ok=True)
+
     file_id = uuid4().hex
     target = root / f"{file_id}{suffix}"
     temporary_target = root / f".{file_id}.upload"
+
     size_bytes = 0
+    sha256 = hashlib.sha256()
     temporary_created = False
-    complete = False
+    stored = False
+
     try:
         with temporary_target.open("xb") as output:
             temporary_created = True
+
             while chunk := await file.read(64 * 1024):
                 size_bytes += len(chunk)
+
                 if size_bytes > max_bytes:
                     raise HTTPException(
                         status_code=413,
                         detail=f"File exceeds {settings.max_upload_mb} MB limit",
                     )
+
+                sha256.update(chunk)
                 await run_in_threadpool(output.write, chunk)
 
         if not size_bytes:
             raise HTTPException(status_code=400, detail="Empty file")
 
         temporary_target.replace(target)
-        complete = True
+        stored = True
+
+        asset = FileAsset(
+            user_id=user.id,
+            original_name=original_name,
+            stored_path=str(target),
+            mime_type=(file.content_type or "application/octet-stream")[:100],
+            size_bytes=size_bytes,
+            sha256=sha256.hexdigest(),
+        )
+
+        db.add(asset)
+        db.commit()
+        db.refresh(asset)
+
+        return {
+            "id": file_id,
+            "asset_id": asset.id,
+            "original_name": original_name,
+            "size_bytes": size_bytes,
+            "sha256": asset.sha256,
+            "status": "staged",
+        }
+
+    except Exception:
+        db.rollback()
+
+        if stored:
+            target.unlink(missing_ok=True)
+
+        raise
+
     finally:
-        if temporary_created and not complete:
+        if temporary_created:
             temporary_target.unlink(missing_ok=True)
-
-    return {
-        "id": file_id,
-        "original_name": file.filename,
-        "size_bytes": size_bytes,
-        "status": "staged",
-    }
-
-
-
-
