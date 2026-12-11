@@ -17,5 +17,10 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
-if settings.app_env == "production" and settings.jwt_secret == "dev-only-change-me":
+INSECURE_JWT_SECRETS = {"", "change-me", "dev-only-change-me"}
+
+if (
+    settings.app_env.strip().lower() == "production"
+    and settings.jwt_secret.strip().lower() in INSECURE_JWT_SECRETS
+):
     raise RuntimeError("JWT_SECRET must be set when APP_ENV=production")
