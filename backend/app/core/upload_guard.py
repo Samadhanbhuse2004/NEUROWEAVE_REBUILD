@@ -2,11 +2,14 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.security import decode_access_token
 
+MULTIPART_OVERHEAD_BYTES = 64 * 1024
+
 
 class UploadRequestGuard:
     def __init__(self, app: ASGIApp, max_upload_mb: int) -> None:
         self.app = app
         self.max_bytes = max_upload_mb * 1024 * 1024
+        self.max_request_bytes = self.max_bytes + MULTIPART_OVERHEAD_BYTES
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
@@ -51,9 +54,12 @@ class UploadRequestGuard:
             ),
             None,
         )
-        if content_length:
+        if content_length is not None:
             try:
-                if int(content_length) > self.max_bytes:
+                content_length_bytes = int(content_length)
+                if content_length_bytes < 0:
+                    raise ValueError
+                if content_length_bytes > self.max_request_bytes:
                     await self._send_error(
                         send, 413, "Upload exceeds the configured size limit"
                     )
@@ -62,32 +68,23 @@ class UploadRequestGuard:
                 await self._send_error(send, 411, "Invalid Content-Length")
                 return
 
-        body = bytearray()
-        while True:
+        bytes_received = 0
+
+        async def limited_receive() -> dict:
+            nonlocal bytes_received
             message = await receive()
-            if message["type"] == "http.disconnect":
-                return
-            if message["type"] != "http.request":
-                continue
-            body.extend(message.get("body", b""))
-            if len(body) > self.max_bytes:
-                await self._send_error(
-                    send, 413, "Upload exceeds the configured size limit"
-                )
-                return
-            if not message.get("more_body", False):
-                break
+            if message["type"] == "http.request":
+                bytes_received += len(message.get("body", b""))
+                if bytes_received > self.max_request_bytes:
+                    raise _UploadTooLarge
+            return message
 
-        sent = False
-
-        async def buffered_receive() -> dict:
-            nonlocal sent
-            if sent:
-                return {"type": "http.disconnect"}
-            sent = True
-            return {"type": "http.request", "body": bytes(body), "more_body": False}
-
-        await self.app(scope, buffered_receive, send)
+        try:
+            await self.app(scope, limited_receive, send)
+        except _UploadTooLarge:
+            await self._send_error(
+                send, 413, "Upload exceeds the configured size limit"
+            )
 
     @staticmethod
     async def _send_error(
@@ -124,3 +121,7 @@ class UploadRequestGuard:
                 "body": dumps({"detail": detail}, separators=(",", ":")).encode(),
             }
         )
+
+
+class _UploadTooLarge(Exception):
+    pass
