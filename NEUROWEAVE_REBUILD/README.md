@@ -1,54 +1,40 @@
-# NEUROWEAVE — Rebuild Foundation
+# NEUROWEAVE — Research Workspace Prototype
 
-A research and portfolio platform for EEG, MRI, blood-report and longitudinal health-data workflows.
+A student-led, educational neuroscience research workspace focused on organizing EEG, MRI, blood-report and longitudinal health-record workflows.
 
-## Product boundaries
-- Public: landing page, project documentation, research demos using synthetic/de-identified data.
-- Private (backend): user accounts, uploaded reports, report metadata and personal timelines.
-- Clinical safety: research/decision-support only. No diagnosis, treatment recommendation or emergency triage.
-- Never commit real medical reports, credentials, `.env` files, or private uploads to Git.
+## Current prototype (UI milestone 0.2)
+- Responsive research dashboard with working route-aware navigation.
+- EEG workspace with a clearly labelled illustrative multi-channel waveform.
+- MRI workspace with a sample slice-navigation control (not a real scan viewer).
+- Blood analytics workspace with fictional sample values and explicit range caveats.
+- Medical vault with browser-local file selection and metadata preview only.
+- Research library links for MNE-Python, OHIF, Orthanc and PhysioNet.
+- Model/tool registry and project team page.
 
-## Stack
-- Frontend: Next.js App Router, TypeScript, Tailwind CSS, Recharts-ready component structure.
-- API: FastAPI, Pydantic settings, SQLAlchemy-ready layout.
-- Initial persistence: SQLite for local development; migrate to PostgreSQL for deployment.
-- Storage: private local folder in development; use private object storage in production.
+## Important boundary
+This is a local educational prototype, not a production medical-record system or a clinically validated device. The file picker only previews selected file names and sizes in the browser. It does not upload, persist or analyze patient files. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
 
 ## Run locally
-### Frontend
 ```bash
 cd frontend
-npm install
-cp .env.example .env.local
+npm ci
 npm run dev
 ```
 Open http://localhost:3000.
 
-### Backend
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload --port 8000
-```
-API docs: http://localhost:8000/docs
+## Technology
+- Next.js App Router, React, TypeScript and Tailwind CSS
+- FastAPI backend scaffold (not yet connected to the frontend)
+- Planned: PostgreSQL + Prisma, private object storage, authentication, Ollama, MNE-Python and DICOMweb/OHIF
 
-## Current foundation
-- Public responsive research/portfolio landing dashboard.
-- Navigation for EEG, MRI, blood analytics, vault, research and team.
-- FastAPI health endpoint and safe upload endpoint scaffold.
-- Upload allow-list, size cap, random server-side filenames, private storage path.
-- Security and clinical-safety documentation.
+## Next engineering milestones
+1. Add authentication, user ownership and audit logging.
+2. Add PostgreSQL data models for users, patients, records, file metadata and review status.
+3. Add authenticated private file storage; never expose uploads through a public static site.
+4. Add validated EEG ingestion and signal processing with MNE-Python.
+5. Add DICOM/NIfTI viewing through a dedicated imaging pipeline.
+6. Add report extraction with source-page references and human confirmation.
+7. Add a local AI service through Ollama with explicit model/version and safety boundaries.
+8. Add tests, deployment hardening, backups, accessibility and privacy review.
 
-## Next implementation milestones
-1. Database models + authentication + per-user authorization.
-2. Private report vault, file lifecycle, audit log and consent.
-3. EEG: EDF/CSV ingestion, MNE preprocessing, quality checks and feature extraction.
-4. MRI: DICOM/NIfTI metadata and viewer pipeline.
-5. Blood reports: OCR with human-confirmed extracted values and reference-range provenance.
-6. Reproducible ML experiments, validation, explainability and dataset cards.
-7. Deployment, monitoring, backups, privacy review and accessibility testing.
-
-This is a development foundation, not a clinically validated medical device or production-ready medical records system.
+The public GitHub Pages website is separate from this Next.js workspace. The Pages workflow publishes only the repository-root static website.

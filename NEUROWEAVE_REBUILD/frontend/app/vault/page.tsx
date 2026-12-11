@@ -1,2 +1,18 @@
-import Link from 'next/link';
-export default function Page(){return <><div className="eyebrow">NEUROWEAVE / WORKSPACE</div><h1 className="page-title">Private Medical Vault</h1><p className="page-intro">A private account-based repository for personal medical documents. Authentication and encrypted production storage are the next milestone.</p><div className="placeholder"><b>Workspace foundation</b><br/>This module is scaffolded for the next implementation phase. The live release will add validated ingestion, user permissions, provenance, interactive analysis and exportable research reports. No real patient information should be uploaded to this public prototype.<br/><br/><Link className="btn" href="/">← Back to overview</Link></div></>}
+import ModuleWorkspace from '@/components/module-workspace';
+
+export default function Page() {
+  return <ModuleWorkspace
+    kind="vault"
+    eyebrow="NEUROWEAVE / RECORDS MANAGEMENT"
+    title="Private Medical Vault"
+    description="A planned personal repository for organizing reports, prescriptions and longitudinal test records."
+    accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,.webp,.edf,.bdf,.csv,.nii,.nii.gz,.dcm,.xlsx,.mp4,.webm"
+    formats={['PDF / DOCX', 'Images', 'EEG', 'DICOM / NIfTI', 'CSV / XLSX', 'Video']}
+    metrics={[
+      { label: 'RECORD GROUPS', value: '06', note: 'Documents, scans and tests' },
+      { label: 'FILE PREVIEW', value: 'Local', note: 'Browser-only queue' },
+      { label: 'PROTECTION', value: 'Planned', note: 'Auth and private storage required' },
+      { label: 'CURRENT MODE', value: 'Demo', note: 'No server upload' },
+    ]}
+  />;
+}

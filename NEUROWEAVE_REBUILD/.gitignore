@@ -7,3 +7,5 @@ venv/
 .env.local
 *.db
 .DS_Store
+.env
+private_uploads/

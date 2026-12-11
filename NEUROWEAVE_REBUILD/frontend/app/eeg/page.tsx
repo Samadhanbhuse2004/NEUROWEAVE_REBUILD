@@ -1,2 +1,18 @@
-import Link from 'next/link';
-export default function Page(){return <><div className="eyebrow">NEUROWEAVE / WORKSPACE</div><h1 className="page-title">EEG Signal Lab</h1><p className="page-intro">Explore electroencephalography data through a transparent signal-processing workflow.</p><div className="placeholder"><b>Workspace foundation</b><br/>This module is scaffolded for the next implementation phase. The live release will add validated ingestion, user permissions, provenance, interactive analysis and exportable research reports. No real patient information should be uploaded to this public prototype.<br/><br/><Link className="btn" href="/">← Back to overview</Link></div></>}
+import ModuleWorkspace from '@/components/module-workspace';
+
+export default function Page() {
+  return <ModuleWorkspace
+    kind="eeg"
+    eyebrow="NEUROWEAVE / SIGNAL INTELLIGENCE"
+    title="EEG Signal Lab"
+    description="A workspace for electroencephalography files, channel review and reproducible signal-processing experiments."
+    accept=".edf,.bdf,.csv,.vhdr,.vmrk,.eeg,.set"
+    formats={['EDF / EDF+', 'BDF', 'CSV', 'BrainVision', 'EEGLAB SET']}
+    metrics={[
+      { label: 'SUPPORTED INPUTS', value: '05+', note: 'Formats planned for ingestion' },
+      { label: 'SIGNAL VIEW', value: '3 ch', note: 'Synthetic channels displayed' },
+      { label: 'PROCESSING', value: 'MNE', note: 'Python pipeline integration planned' },
+      { label: 'CURRENT MODE', value: 'Demo', note: 'No clinical interpretation' },
+    ]}
+  />;
+}
