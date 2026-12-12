@@ -1,5 +1,6 @@
 'use client';
 
+import EegSignalLab from "./eeg-signal-lab";
 import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   Activity, CheckCircle2, FileImage, FileText, Info,
@@ -34,7 +35,6 @@ function formatBytes(bytes: number) {
 export default function ModuleWorkspace(props: Props) {
   const [files, setFiles] = useState<File[]>([]);
   const [slice, setSlice] = useState(18);
-  const [windowSize, setWindowSize] = useState(10);
   const [notice, setNotice] = useState('');
 
   const totalSize = useMemo(
@@ -160,26 +160,7 @@ export default function ModuleWorkspace(props: Props) {
             </div>
           </div>
 
-          {isEeg && (
-            <div className="signal-demo">
-              <div className="signal-labels"><span>Fp1–F7</span><span>Fp2–F8</span><span>C3–P3</span><span>Time →</span></div>
-              <svg viewBox="0 0 720 240" role="img" aria-label="Illustrative EEG waveform with three sample channels">
-                <path d="M0 38 H720 M0 115 H720 M0 192 H720" className="chart-grid" />
-                <path d="M0 38 L20 36 L34 40 L48 35 L62 39 L78 21 L90 55 L105 37 L123 39 L140 34 L156 40 L173 37 L190 29 L205 47 L222 36 L240 39 L258 34 L278 39 L295 37 L312 18 L326 61 L341 36 L360 39 L379 34 L398 40 L417 37 L436 27 L450 49 L466 36 L484 39 L502 35 L520 40 L538 37 L556 20 L570 56 L586 36 L604 39 L622 34 L640 40 L658 37 L676 28 L690 47 L720 38" className="wave-line wave-one" />
-                <path d="M0 115 L20 113 L34 118 L48 112 L62 116 L78 99 L90 130 L105 114 L123 116 L140 111 L156 117 L173 114 L190 106 L205 123 L222 113 L240 116 L258 111 L278 116 L295 114 L312 95 L326 138 L341 113 L360 116 L379 111 L398 117 L417 114 L436 104 L450 126 L466 113 L484 116 L502 112 L520 117 L538 114 L556 97 L570 132 L586 113 L604 116 L622 111 L640 117 L658 114 L676 105 L690 124 L720 115" className="wave-line wave-two" />
-                <path d="M0 192 L20 190 L34 195 L48 189 L62 193 L78 176 L90 207 L105 191 L123 193 L140 188 L156 194 L173 191 L190 183 L205 200 L222 190 L240 193 L258 188 L278 193 L295 191 L312 172 L326 215 L341 190 L360 193 L379 188 L398 194 L417 191 L436 181 L450 203 L466 190 L484 193 L502 189 L520 194 L538 191 L556 174 L570 209 L586 190 L604 193 L622 188 L640 194 L658 191 L676 182 L690 201 L720 192" className="wave-line wave-three" />
-              </svg>
-              <div className="signal-legend">
-                <span><i className="legend-a" /> Channel 1</span>
-                <span><i className="legend-b" /> Channel 2</span>
-                <span><i className="legend-c" /> Channel 3</span>
-              </div>
-              <label className="control-row">
-                <span>Visible window</span><b>{windowSize} seconds</b>
-                <input type="range" min="5" max="30" value={windowSize} onChange={event => setWindowSize(Number(event.target.value))} />
-              </label>
-            </div>
-          )}
+          {isEeg && <EegSignalLab />}
 
           {isMri && (
             <div className="mri-demo">

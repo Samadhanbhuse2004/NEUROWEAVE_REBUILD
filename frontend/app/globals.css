@@ -162,3 +162,264 @@
   .model-card { align-items: flex-start; flex-wrap: wrap; }
   .model-state { margin-left: 51px; }
 }
+
+/* ===== NEUROWEAVE EEG SIGNAL LAB ===== */
+
+.eeg-lab {
+  padding: 15px;
+  border: 1px solid #26394d;
+  border-radius: 12px;
+  background: #0c1725;
+}
+
+.eeg-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 17px;
+}
+
+.eeg-live-indicator,
+.eeg-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.eeg-live-indicator {
+  color: #85a1b3;
+  font: 9px 'DM Mono', monospace;
+  letter-spacing: .08em;
+}
+
+.eeg-live-dot,
+.eeg-paused-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6de0cb;
+}
+
+.eeg-live-dot {
+  box-shadow: 0 0 10px #6de0cb;
+  animation: eeg-pulse 1.5s ease-in-out infinite;
+}
+
+.eeg-paused-dot {
+  background: #d2a2e9;
+  box-shadow: 0 0 7px #d2a2e9;
+}
+
+.eeg-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 11px;
+  border: 1px solid #30485c;
+  border-radius: 7px;
+  background: #142638;
+  color: #dce9ef;
+  font-size: 10px;
+  cursor: pointer;
+  transition: border-color .2s ease, background .2s ease;
+}
+
+.eeg-action-button:hover {
+  border-color: #6de0cb;
+  background: #1a3545;
+}
+
+.eeg-chart {
+  position: relative;
+  padding: 12px 10px 8px;
+  overflow: hidden;
+  border: 1px solid #24394c;
+  border-radius: 9px;
+  background-color: #0b1522;
+  background-image:
+    linear-gradient(rgba(80, 115, 139, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(80, 115, 139, .045) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.eeg-axis-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #8299ab;
+  font: 8px 'DM Mono', monospace;
+}
+
+.eeg-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 10px;
+}
+
+.eeg-vertical-grid {
+  stroke: #263b4e;
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+
+.eeg-sweep {
+  stroke: #e3f8f4;
+  stroke-width: 1.5;
+  opacity: .8;
+  filter: drop-shadow(0 0 4px #6de0cb);
+  transform-box: view-box;
+}
+
+.eeg-sweep.is-playing {
+  animation-name: eeg-sweep-motion;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes eeg-sweep-motion {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(720px);
+  }
+}
+
+@keyframes eeg-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: .45;
+    transform: scale(.75);
+  }
+}
+
+.eeg-empty-overlay {
+  position: absolute;
+  inset: 50px 10px 10px;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8, 18, 29, .88);
+  color: #a1b5c4;
+  text-align: center;
+  font-size: 11px;
+}
+
+.eeg-channel-selector {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+
+.eeg-control-heading {
+  margin-right: 5px;
+  color: #8299ab;
+  font: 8px 'DM Mono', monospace;
+}
+
+.eeg-channel-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1px solid #304356;
+  border-radius: 6px;
+  background: transparent;
+  color: #8196a8;
+  font: 9px 'DM Mono', monospace;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+
+.eeg-channel-button.active {
+  border-color: #527b7b;
+  background: #173039;
+  color: #d8eee9;
+}
+
+.eeg-channel-button i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.eeg-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  padding-top: 14px;
+  border-top: 1px solid #26394d;
+}
+
+.eeg-control {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 10px;
+  color: #8fa4b7;
+  font-size: 9px;
+}
+
+.eeg-control b {
+  color: #dbe8ef;
+  font: 9px 'DM Mono', monospace;
+}
+
+.eeg-control input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #65d9c5;
+  cursor: pointer;
+}
+
+.eeg-footnote {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #26394d;
+  color: #8299ab;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
+  .eeg-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .eeg-toolbar {
+    align-items: flex-start;
+  }
+
+  .eeg-axis-labels {
+    font-size: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eeg-live-dot {
+    animation: none;
+  }
+
+  .eeg-sweep.is-playing {
+    animation: none;
+  }
+
+  .eeg-action-button,
+  .eeg-channel-button {
+    transition: none;
+  }
+}
+
+/* ===== END EEG SIGNAL LAB ===== */
