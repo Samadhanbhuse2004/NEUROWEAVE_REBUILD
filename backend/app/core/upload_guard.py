@@ -1,6 +1,16 @@
+from datetime import datetime
+import secrets
+
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.core.security import decode_access_token
+from app.core.config import settings
+from app.core.security import (
+    csrf_token_for_session,
+    decode_access_token,
+    hash_session_secret,
+)
+from app.db.models import UserSession
+from app.db.session import SessionLocal
 
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
@@ -20,6 +30,22 @@ class UploadRequestGuard:
             await self.app(scope, receive, send)
             return
 
+        cookies = next(
+            (
+                value.decode("latin-1")
+                for name, value in scope["headers"]
+                if name.lower() == b"cookie"
+            ),
+            "",
+        )
+        raw_session = next(
+            (
+                item.partition("=")[2].strip()
+                for item in cookies.split(";")
+                if item.strip().partition("=")[0] == settings.session_cookie_name
+            ),
+            "",
+        )
         authorization = next(
             (
                 value.decode("latin-1")
@@ -29,7 +55,27 @@ class UploadRequestGuard:
             "",
         )
         scheme, _, token = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not token.strip():
+        if raw_session:
+            with SessionLocal() as db:
+                session = db.get(UserSession, hash_session_secret(raw_session))
+                csrf_token = next(
+                    (
+                        value.decode("latin-1")
+                        for name, value in scope["headers"]
+                        if name.lower() == b"x-csrf-token"
+                    ),
+                    "",
+                )
+                if session is None or session.expires_at <= datetime.utcnow():
+                    await self._send_error(send, 401, "Invalid or expired session")
+                    return
+                if not secrets.compare_digest(
+                    csrf_token,
+                    csrf_token_for_session(raw_session),
+                ):
+                    await self._send_error(send, 403, "Missing or invalid CSRF token")
+                    return
+        elif scheme.lower() != "bearer" or not token.strip():
             await self._send_error(
                 send,
                 401,
@@ -37,7 +83,7 @@ class UploadRequestGuard:
                 {"WWW-Authenticate": "Bearer"},
             )
             return
-        if decode_access_token(token.strip()) is None:
+        elif decode_access_token(token.strip()) is None:
             await self._send_error(
                 send,
                 401,

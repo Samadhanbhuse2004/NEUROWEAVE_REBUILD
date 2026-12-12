@@ -1,6 +1,8 @@
-from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
 import os
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -13,6 +15,10 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-change-me"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
+    session_cookie_name: str = "neuroweave_session"
+    session_expire_minutes: int = Field(default=60, gt=0)
+    session_cookie_secure: bool = False
+    session_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
 
     @field_validator("database_url")
     @classmethod
@@ -54,6 +60,10 @@ def validate_production_settings() -> None:
     if len(jwt_secret) < 32:
         raise RuntimeError(
             "JWT_SECRET must be at least 32 characters when APP_ENV=production"
+        )
+    if not settings.session_cookie_secure:
+        raise RuntimeError(
+            "SESSION_COOKIE_SECURE must be true when APP_ENV=production"
         )
 
 

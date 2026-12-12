@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_csrf
 from app.core.config import settings
 from app.db.models import FileAsset, User
 from app.db.session import get_db
@@ -31,6 +31,7 @@ async def upload_private_file(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    _: None = Depends(require_csrf),
 ):
     if not settings.enable_uploads:
         raise HTTPException(
