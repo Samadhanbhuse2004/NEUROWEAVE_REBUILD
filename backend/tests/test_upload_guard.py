@@ -1,7 +1,7 @@
 import hashlib
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from io import BytesIO
 from pathlib import Path
@@ -15,6 +15,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.routes import upload_private_file
 from app.core.config import settings
 from app.core.security import hash_session_secret
+from app.core.time import utc_now
 from app.core.upload_guard import MULTIPART_OVERHEAD_BYTES, UploadRequestGuard
 from app.db.base import Base
 from app.db.models import FileAsset, User, UserSession
@@ -117,8 +118,8 @@ class UploadRequestGuardTests(unittest.IsolatedAsyncioTestCase):
                 UserSession(
                     token_hash=hash_session_secret(session_secret),
                     user_id=user.id,
-                    created_at=datetime.utcnow(),
-                    expires_at=datetime.utcnow() + timedelta(minutes=10),
+                    created_at=utc_now(),
+                    expires_at=utc_now() + timedelta(minutes=10),
                 )
             )
             db.commit()

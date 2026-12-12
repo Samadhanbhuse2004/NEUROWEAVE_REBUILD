@@ -1,4 +1,3 @@
-from datetime import datetime
 import secrets
 
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -11,6 +10,7 @@ from app.core.security import (
 )
 from app.db.models import UserSession
 from app.db.session import SessionLocal
+from app.core.time import utc_now
 
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
@@ -66,7 +66,7 @@ class UploadRequestGuard:
                     ),
                     "",
                 )
-                if session is None or session.expires_at <= datetime.utcnow():
+                if session is None or session.expires_at <= utc_now():
                     await self._send_error(send, 401, "Invalid or expired session")
                     return
                 if not secrets.compare_digest(

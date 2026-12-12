@@ -1,4 +1,3 @@
-from datetime import datetime
 import secrets
 
 from fastapi import Depends, HTTPException, Request, status
@@ -13,6 +12,7 @@ from app.core.security import (
 )
 from app.db.models import User, UserSession
 from app.db.session import get_db
+from app.core.time import utc_now
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -25,7 +25,7 @@ def get_current_user(
     raw_session = request.cookies.get(settings.session_cookie_name)
     if raw_session:
         user_session = db.get(UserSession, hash_session_secret(raw_session))
-        if user_session is None or user_session.expires_at <= datetime.utcnow():
+        if user_session is None or user_session.expires_at <= utc_now():
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or expired session",
@@ -75,7 +75,7 @@ def get_current_session(
             detail="Missing session cookie",
         )
     user_session = db.get(UserSession, hash_session_secret(raw_session))
-    if user_session is None or user_session.expires_at <= datetime.utcnow():
+    if user_session is None or user_session.expires_at <= utc_now():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired session",
@@ -92,7 +92,7 @@ def require_csrf(
         return
     user_session = db.get(UserSession, hash_session_secret(raw_session))
     supplied_token = request.headers.get("x-csrf-token", "")
-    if user_session is None or user_session.expires_at <= datetime.utcnow():
+    if user_session is None or user_session.expires_at <= utc_now():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired session",

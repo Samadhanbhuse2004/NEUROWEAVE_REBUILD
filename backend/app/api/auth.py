@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, select
@@ -14,6 +14,7 @@ from app.core.security import (
     new_session_secret,
     verify_password,
 )
+from app.core.time import utc_now
 from app.db.models import User, UserSession
 from app.db.session import get_db
 from app.schemas.auth import (
@@ -89,7 +90,7 @@ def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
-    now = datetime.utcnow()
+    now = utc_now()
     db.execute(delete(UserSession).where(UserSession.expires_at <= now))
     session_secret = new_session_secret()
     user_session = UserSession(
