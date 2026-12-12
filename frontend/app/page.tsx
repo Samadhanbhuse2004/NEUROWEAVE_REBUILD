@@ -1,91 +1,149 @@
 import Link from 'next/link';
-import {
-  Activity, ArrowUpRight, BookOpen, CheckCircle2, Database,
-  Droplets, FolderLock, Scan, ShieldCheck, Sparkles
-} from 'lucide-react';
+import styles from './public-home.module.css';
 
-const modules = [
-  { href: '/eeg', name: 'EEG Signal Lab', code: '01 / SIGNALS', desc: 'Explore sample brain-wave data and prepare a traceable signal workflow.', icon: Activity, state: 'Interactive demo' },
-  { href: '/mri', name: 'MRI Research Lab', code: '02 / IMAGING', desc: 'Preview an imaging workspace designed for DICOM and NIfTI studies.', icon: Scan, state: 'Viewer scaffold' },
-  { href: '/blood', name: 'Blood Analytics', code: '03 / LAB DATA', desc: 'Review synthetic laboratory values with units and source-range context.', icon: Droplets, state: 'Interactive demo' },
-  { href: '/vault', name: 'Medical Vault', code: '04 / RECORDS', desc: 'Stage documents locally and plan a private longitudinal record system.', icon: FolderLock, state: 'Local preview' },
+const workspaces = [
+  {
+    href: '/eeg', number: '01', tag: 'SIGNAL WORKSPACE', title: 'EEG Signal Lab',
+    description: 'Explore a multi-channel waveform, adjust the signal view and understand the analysis workflow using clearly labelled synthetic data.',
+    status: 'Interactive synthetic demo', tone: 'mint',
+  },
+  {
+    href: '/mri', number: '02', tag: 'IMAGING WORKSPACE', title: 'MRI Research Lab',
+    description: 'A structured starting point for DICOM and NIfTI studies. Full clinical image rendering is not enabled in this prototype.',
+    status: 'Viewer scaffold', tone: 'blue',
+  },
+  {
+    href: '/blood', number: '03', tag: 'LAB DATA WORKSPACE', title: 'Blood Analytics',
+    description: 'Review fictional laboratory values while keeping units, source intervals and manual verification in view.',
+    status: 'Synthetic sample data', tone: 'gold',
+  },
+  {
+    href: '/vault', number: '04', tag: 'RECORD ORGANISATION', title: 'Medical Vault',
+    description: 'Preview the record organisation workflow. This public build does not provide private cloud storage for medical files.',
+    status: 'Local preview only', tone: 'violet',
+  },
 ];
+
+const publicTools = [
+  {
+    href: '/research-lab/index.html', tag: 'RESEARCH + ANALYTICS', title: 'Research Lab',
+    description: 'A browser-based research demo with synthetic EEG features, basic statistics, evidence notes and research resources.',
+    meta: 'Synthetic data · Browser demo', icon: '⌁',
+  },
+  {
+    href: '/workspace/index.html', tag: 'DOCUMENT REVIEW', title: 'Report Workspace',
+    description: 'Inspect supported report text and technical file metadata in the browser. Extraction can be incomplete and needs source checking.',
+    meta: 'Local processing · No diagnosis', icon: '▤',
+  },
+  {
+    href: '/awareness/index.html', tag: 'PUBLIC EDUCATION', title: 'Epilepsy Awareness',
+    description: 'Read an educational guide to seizure first aid, awareness, preparing for a clinician visit and trusted learning resources.',
+    meta: 'English · Marathi · Hindi', icon: '✳',
+  },
+  {
+    href: '/public-demo/index.html', tag: 'INSTALLABLE DEMO', title: 'Public Research PWA',
+    description: 'Try the offline-capable public demo, neural visualisation and browser-side research utilities with sample data only.',
+    meta: 'Installable · Offline app shell', icon: '◉',
+  },
+];
+
+function NeuralVisual() {
+  return (
+    <div className={styles.visual} aria-label="Animated abstract neural network and EEG waveform" role="img">
+      <div className={styles.visualGlow} />
+      <svg className={styles.neuralSvg} viewBox="0 0 620 480" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="nwCore"><stop stopColor="#72f4db" stopOpacity=".34"/><stop offset="1" stopColor="#72f4db" stopOpacity="0"/></radialGradient>
+          <linearGradient id="nwWave" x1="40" y1="0" x2="580" y2="0" gradientUnits="userSpaceOnUse"><stop stopColor="#6ee7d0" stopOpacity="0"/><stop offset=".4" stopColor="#6ee7d0"/><stop offset="1" stopColor="#83b9ff" stopOpacity=".1"/></linearGradient>
+          <filter id="nwBlur"><feGaussianBlur stdDeviation="8"/></filter>
+        </defs>
+        <circle cx="315" cy="208" r="184" className={styles.orbitOne}/>
+        <circle cx="315" cy="208" r="145" className={styles.orbitTwo}/>
+        <circle cx="315" cy="208" r="102" fill="url(#nwCore)"/>
+        <g className={styles.brainLines}>
+          <path d="M315 95c-24-31-70-30-91-5-32-4-54 20-51 49-29 20-29 59-3 79-13 31 7 65 39 68 12 32 51 39 75 18 11-9 22-21 31-35 9 14 20 26 31 35 24 21 63 14 75-18 32-3 52-37 39-68 26-20 26-59-3-79 3-29-19-53-51-49-21-25-67-26-91 5Z"/>
+          <path d="M315 95v170M315 130c-32-23-67-9-71 18-26 1-38 30-20 48-16 22-3 49 24 50M315 130c32-23 67-9 71 18 26 1 38 30 20 48 16 22 3 49-24 50M244 148c19 17 21 37 8 55M386 148c-19 17-21 37-8 55M245 205c20-8 35 1 43 18M385 205c-20-8-35 1-43 18M278 267c4-20 17-35 37-42M352 267c-4-20-17-35-37-42"/>
+        </g>
+        <g className={styles.network}>
+          <path d="M112 160 192 124 244 148 315 130 386 148 438 124 518 160M112 160 170 238 232 253 315 265 398 253 460 238 518 160M170 238 192 124M460 238 438 124M232 253 244 148M398 253 386 148M315 130 315 265M170 238 244 148M460 238 386 148"/>
+          <path d="M112 160 170 238 232 253 278 267M518 160 460 238 398 253 352 267" className={styles.networkDash}/>
+        </g>
+        <g className={styles.nodes}>
+          <circle cx="112" cy="160" r="5"/><circle cx="192" cy="124" r="5"/><circle cx="244" cy="148" r="5"/><circle cx="315" cy="130" r="6"/><circle cx="386" cy="148" r="5"/><circle cx="438" cy="124" r="5"/><circle cx="518" cy="160" r="5"/>
+          <circle cx="170" cy="238" r="5"/><circle cx="232" cy="253" r="5"/><circle cx="315" cy="265" r="6"/><circle cx="398" cy="253" r="5"/><circle cx="460" cy="238" r="5"/>
+        </g>
+        <circle cx="315" cy="207" r="82" className={styles.corePulse}/>
+        <path d="M40 372h64l12-17 15 36 19-68 20 91 20-53 14 11h70l16-19 16 27 18-55 20 83 17-45 15 9h72l14-14 17 25 17-52 17 41 12-20h64" className={styles.waveform}/>
+        <path d="M40 372h540" className={styles.waveGuide}/>
+      </svg>
+      <div className={styles.visualTag}><span className={styles.pulseDot}/><span>NEURAL SIGNAL / SYNTHETIC VISUAL</span></div>
+      <div className={styles.visualMeta}><span>EEG</span><span>·</span><span>MRI</span><span>·</span><span>LAB DATA</span></div>
+    </div>
+  );
+}
 
 export default function Home() {
   return (
-    <div className="home-page">
-      <div className="topline">
-        <div className="eyebrow">MULTIMODAL NEUROSCIENCE / PLATFORM 01</div>
-        <div className="status"><span className="status-dot" /> DEVELOPMENT BUILD · 0.2</div>
-      </div>
+    <div className={styles.page}>
+      <header className={styles.topbar}>
+        <div><span className={styles.kicker}>NEUROSCIENCE · DATA · RESEARCH</span><span className={styles.buildTag}><i/> PUBLIC PROTOTYPE</span></div>
+        <nav aria-label="Public site navigation">
+          <a href="#workspaces">Workspaces</a><a href="#public-tools">Explore</a><a href="#principles">Principles</a>
+        </nav>
+      </header>
 
-      <section className="hero hero-upgraded">
-        <div className="hero-orbit" aria-hidden="true" />
-        <div className="hero-copy">
-          <div className="eyebrow">RESEARCH · EVIDENCE · EXPLAINABILITY</div>
-          <h1>A clearer view of<br /><span className="mint">neurological evidence.</span></h1>
-          <p>
-            NEUROWEAVE brings neurological test records, research workflows and patient-friendly learning into one organized workspace — with transparent data handling at every step.
-          </p>
-          <div className="hero-actions">
-            <Link className="btn primary" href="/eeg">Open EEG workspace <ArrowUpRight size={14} /></Link>
-            <Link className="btn" href="/research">Explore research library</Link>
+      <section className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <span className={styles.eyebrow}><i/> PATIENT-CENTRED · EVIDENCE-LINKED · EXPLAINABLE</span>
+          <h1>One connected view of <em>neurological evidence.</em></h1>
+          <p className={styles.lead}>NEUROWEAVE is a student-built neuroscience research prototype exploring how EEG, MRI, laboratory reports and health documents can be organised into a clearer, source-aware workspace.</p>
+          <div className={styles.actions}>
+            <Link className={styles.primaryButton} href="/eeg">Explore EEG Lab <span>↗</span></Link>
+            <a className={styles.secondaryButton} href="/public-demo/index.html">Open Public Demo <span>↗</span></a>
           </div>
+          <div className={styles.heroFoot}><span>BUILT AS A RESEARCH PROTOTYPE</span><span>NOT A MEDICAL DEVICE</span></div>
         </div>
-        <div className="hero-side-card">
-          <div className="orbit-mark"><Activity size={28} /></div>
-          <span className="micro-label">PLATFORM FOCUS</span>
-          <strong>EEG <i>·</i> MRI <i>·</i> Blood</strong>
-          <small>Longitudinal records and explainable workflows</small>
-        </div>
+        <NeuralVisual />
       </section>
 
-      <section className="section-block">
-        <div className="section-head">
-          <div><div className="eyebrow">YOUR WORKSPACE</div><h2>Research modules</h2></div>
-          <span>SELECT A MODULE TO EXPLORE</span>
-        </div>
-        <div className="module-grid module-grid-upgraded">
-          {modules.map(({ href, name, code, desc, icon: Icon, state }) => (
-            <Link href={href} className="module module-upgraded" key={href}>
-              <div className="module-card-top"><span className="module-icon"><Icon size={18} /></span><span className="module-state">{state}</span></div>
-              <small className="module-code">{code}</small>
-              <b>{name}</b>
-              <p>{desc}</p>
-              <span className="module-open">Open workspace <ArrowUpRight size={13} /></span>
+      <section id="workspaces" className={styles.section}>
+        <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>01 / CORE MODULES</span><h2>Explore the workspaces</h2></div><p>Each module states what is interactive today and what remains a research scaffold.</p></div>
+        <div className={styles.workspaceGrid}>
+          {workspaces.map((item) => (
+            <Link href={item.href} className={`${styles.workspaceCard} ${styles[item.tone]}`} key={item.href}>
+              <div className={styles.cardTop}><span className={styles.cardNumber}>{item.number}</span><span className={styles.cardStatus}>{item.status}</span></div>
+              <span className={styles.cardTag}>{item.tag}</span><h3>{item.title}</h3><p>{item.description}</p><span className={styles.cardLink}>Open workspace <b>↗</b></span>
             </Link>
           ))}
         </div>
       </section>
 
-      <section className="section-block">
-        <div className="section-head">
-          <div><div className="eyebrow">HOW IT WORKS</div><h2>From file to evidence</h2></div>
-          <span>DESIGNED FOR TRACEABILITY</span>
-        </div>
-        <div className="process-grid">
-          <article><span>01</span><Database size={18} /><b>Collect</b><p>Keep the source file, date, format and origin together.</p></article>
-          <article><span>02</span><BookOpen size={18} /><b>Understand</b><p>Inspect the report or signal with its source context.</p></article>
-          <article><span>03</span><Sparkles size={18} /><b>Analyze</b><p>Use documented tools and clearly labelled sample workflows.</p></article>
-          <article><span>04</span><CheckCircle2 size={18} /><b>Review</b><p>Preserve limitations and require human verification.</p></article>
+      <section id="public-tools" className={styles.section}>
+        <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>02 / PUBLIC LEARNING TOOLS</span><h2>Learn, inspect and explore</h2></div><p>Public tools use sample content or browser-local processing. Do not use real patient records here.</p></div>
+        <div className={styles.toolsGrid}>
+          {publicTools.map((item) => (
+            <a href={item.href} className={styles.toolCard} key={item.href}>
+              <span className={styles.toolIcon}>{item.icon}</span><span className={styles.cardTag}>{item.tag}</span><h3>{item.title}</h3><p>{item.description}</p><span className={styles.toolMeta}>{item.meta}</span><span className={styles.cardLink}>Explore <b>↗</b></span>
+            </a>
+          ))}
         </div>
       </section>
 
-      <section className="principles-grid">
-        <div className="principle-card">
-          <ShieldCheck size={19} />
-          <div><b>Privacy first</b><p>Do not upload real patient reports to this public demo. Private storage and authentication must be implemented before real records are handled.</p></div>
-        </div>
-        <div className="principle-card">
-          <Activity size={19} />
-          <div><b>Research, not diagnosis</b><p>NEUROWEAVE is an educational research prototype. It does not diagnose, predict seizures or recommend treatment.</p></div>
+      <section className={styles.workflow}>
+        <div><span className={styles.sectionKicker}>03 / THE NEUROWEAVE APPROACH</span><h2>From source files to <em>reviewable evidence.</em></h2><p>Keep visualisation, extracted source content and educational explanation separate. Every derived result should remain traceable to its origin and limitations.</p></div>
+        <div className={styles.steps}>
+          <article><b>01</b><span>COLLECT</span><p>Keep the source, modality, date and origin together.</p></article>
+          <article><b>02</b><span>EXTRACT</span><p>Use format-specific parsing and preserve source context.</p></article>
+          <article><b>03</b><span>CONNECT</span><p>Relate available evidence without inventing causation.</p></article>
+          <article><b>04</b><span>REVIEW</span><p>Show uncertainty and leave medical decisions to clinicians.</p></article>
         </div>
       </section>
 
-      <footer className="footer">
-        <span>© 2026 NEUROWEAVE · RESEARCH PROTOTYPE</span>
-        <span>BUILT BY SAMADHAN BHUSE & SWAYAM LAVANGE</span>
-      </footer>
+      <section id="principles" className={styles.safety}>
+        <div className={styles.safetyMark}>⌑</div><div><span className={styles.sectionKicker}>PRIVACY + SCIENTIFIC BOUNDARIES</span><h2>Evidence first. No unsupported diagnosis.</h2><p>This public site is an educational research demo. Do not upload identifiable medical records, EEG recordings, MRI scans or prescriptions. Current visualisations are illustrative or technical previews; they do not diagnose, predict seizures, assess future complications or recommend treatment. A qualified clinician must interpret health information.</p></div>
+      </section>
+
+      <footer className={styles.footer}><div><b>NEURO<span>WEAVE</span></b><small>STUDENT-LED NEUROSCIENCE RESEARCH PROTOTYPE</small></div><div className={styles.footerNames}>Samadhan Bhuse · Swayam Lavange</div><div className={styles.footerNote}>© 2026 · PUBLIC DEMONSTRATION</div></footer>
     </div>
   );
 }
