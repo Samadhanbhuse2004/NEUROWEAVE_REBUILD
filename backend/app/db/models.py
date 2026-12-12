@@ -16,6 +16,22 @@ class User(Base):
 
     files: Mapped[list["FileAsset"]] = relationship(back_populates="owner")
     analyses: Mapped[list["Analysis"]] = relationship(back_populates="user")
+    sessions: Mapped[list["UserSession"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+    user: Mapped["User"] = relationship(back_populates="sessions")
 
 
 class FileAsset(Base):

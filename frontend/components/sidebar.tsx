@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Activity, BrainCircuit, Scan, Droplets, FolderLock,
-  FlaskConical, BookOpen, Users, LayoutDashboard
+  FlaskConical, BookOpen, Users, LayoutDashboard, UserRound
 } from 'lucide-react';
 
 const links = [
@@ -16,6 +16,7 @@ const links = [
   { href: '/research', label: 'Research Library', icon: BookOpen },
   { href: '/models', label: 'Model Lab', icon: FlaskConical },
   { href: '/team', label: 'Team & Mission', icon: Users },
+  { href: '/account', label: 'Account', icon: UserRound },
 ];
 
 export function Sidebar() {

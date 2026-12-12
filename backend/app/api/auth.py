@@ -1,45 +1,150 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
-from app.core.security import create_access_token, hash_password, verify_password
-from app.db.models import User
+from app.api.deps import get_current_session, get_current_user, require_csrf_session
+from app.core.config import settings
+from app.core.security import (
+    csrf_token_for_session,
+    hash_password,
+    hash_session_secret,
+    new_session_secret,
+    verify_password,
+)
+from app.db.models import User, UserSession
 from app.db.session import get_db
-from app.schemas.auth import LoginRequest, TokenResponse, UserCreate, UserRead
+from app.schemas.auth import (
+    CsrfTokenResponse,
+    LoginRequest,
+    SessionResponse,
+    UserCreate,
+    UserRead,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+def validate_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    allowed_origins = {
+        item.strip().rstrip("/")
+        for item in settings.cors_origins.split(",")
+        if item.strip()
+    }
+    if origin and origin.rstrip("/") not in allowed_origins:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Request origin is not allowed",
+        )
+
+
 @router.post("/register", response_model=UserRead, status_code=201)
-def register(payload: UserCreate, db: Session = Depends(get_db)):
-    existing = db.scalar(select(User).where(User.email == payload.email))
+def register(
+    payload: UserCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    validate_origin(request)
+    email = str(payload.email).strip().lower()
+    existing = db.scalar(
+        select(User).where(func.lower(User.email) == email)
+    )
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email already registered",
         )
     user = User(
-        email=payload.email,
+        email=email,
         hashed_password=hash_password(payload.password),
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered",
+        )
     db.refresh(user)
     return user
 
 
-@router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == payload.email))
+@router.post("/login", response_model=SessionResponse)
+def login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    validate_origin(request)
+    email = str(payload.email).strip().lower()
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
-    return TokenResponse(access_token=create_access_token(user.id))
+    now = datetime.utcnow()
+    db.execute(delete(UserSession).where(UserSession.expires_at <= now))
+    session_secret = new_session_secret()
+    user_session = UserSession(
+        token_hash=hash_session_secret(session_secret),
+        user_id=user.id,
+        created_at=now,
+        expires_at=now + timedelta(minutes=settings.session_expire_minutes),
+    )
+    db.add(user_session)
+    db.commit()
+    response.set_cookie(
+        key=settings.session_cookie_name,
+        value=session_secret,
+        max_age=settings.session_expire_minutes * 60,
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite=settings.session_cookie_samesite,
+        path="/",
+    )
+    return SessionResponse(
+        user=user,
+        csrf_token=csrf_token_for_session(session_secret),
+    )
 
 
 @router.get("/me", response_model=UserRead)
 def me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.get("/csrf", response_model=CsrfTokenResponse)
+def csrf_token(
+    request: Request,
+    _: UserSession = Depends(get_current_session),
+):
+    session_secret = request.cookies[settings.session_cookie_name]
+    return CsrfTokenResponse(
+        csrf_token=csrf_token_for_session(session_secret)
+    )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    response: Response,
+    user_session: UserSession = Depends(require_csrf_session),
+    db: Session = Depends(get_db),
+):
+    db.delete(user_session)
+    db.commit()
+    response.delete_cookie(
+        key=settings.session_cookie_name,
+        path="/",
+        secure=settings.session_cookie_secure,
+        httponly=True,
+        samesite=settings.session_cookie_samesite,
+    )
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response

@@ -1,6 +1,7 @@
 import hashlib
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 
 from io import BytesIO
 from pathlib import Path
@@ -13,9 +14,10 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.routes import upload_private_file
 from app.core.config import settings
+from app.core.security import hash_session_secret
 from app.core.upload_guard import MULTIPART_OVERHEAD_BYTES, UploadRequestGuard
 from app.db.base import Base
-from app.db.models import FileAsset, User
+from app.db.models import FileAsset, User, UserSession
 
 
 class UploadRequestGuardTests(unittest.IsolatedAsyncioTestCase):
@@ -97,6 +99,48 @@ class UploadRequestGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(app_called)
         self.assertEqual(receive_calls, 0)
         self.assertEqual(response[0]["status"], 401)
+
+    async def test_cookie_session_requires_csrf_before_reading_upload_body(self):
+        engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(engine)
+        session_factory = sessionmaker(bind=engine)
+        session_secret = "a-valid-session-secret"
+        with session_factory() as db:
+            user = User(email="csrf@example.com", hashed_password="test-hash")
+            db.add(user)
+            db.flush()
+            db.add(
+                UserSession(
+                    token_hash=hash_session_secret(session_secret),
+                    user_id=user.id,
+                    created_at=datetime.utcnow(),
+                    expires_at=datetime.utcnow() + timedelta(minutes=10),
+                )
+            )
+            db.commit()
+
+        try:
+            with patch("app.core.upload_guard.SessionLocal", session_factory):
+                response, app_called, receive_calls = await self.run_guard(
+                    b"payload",
+                    [
+                        (
+                            b"cookie",
+                            f"{settings.session_cookie_name}={session_secret}".encode(),
+                        )
+                    ],
+                )
+
+            self.assertFalse(app_called)
+            self.assertEqual(receive_calls, 0)
+            self.assertEqual(response[0]["status"], 403)
+        finally:
+            Base.metadata.drop_all(engine)
+            engine.dispose()
 
 
 class UploadPersistenceTests(unittest.IsolatedAsyncioTestCase):

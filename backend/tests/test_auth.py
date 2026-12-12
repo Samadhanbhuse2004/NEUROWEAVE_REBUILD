@@ -1,0 +1,130 @@
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.core.config import settings
+from app.core.security import hash_password, verify_password
+from app.db.base import Base
+from app.db.models import User, UserSession
+from app.db.session import get_db
+from app.main import app
+
+
+class AuthenticationTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine, autoflush=False)
+
+        def override_get_db():
+            db = self.Session()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        self.client = TestClient(app)
+        self.secure_cookie_patch = patch.object(settings, "session_cookie_secure", False)
+        self.secure_cookie_patch.start()
+
+    def tearDown(self):
+        self.secure_cookie_patch.stop()
+        app.dependency_overrides.clear()
+        self.client.close()
+        Base.metadata.drop_all(self.engine)
+        self.engine.dispose()
+
+    def test_passwords_use_argon2id(self):
+        encoded = hash_password("a-long-test-password")
+
+        self.assertTrue(encoded.startswith("$argon2id$"))
+        self.assertTrue(verify_password("a-long-test-password", encoded))
+        self.assertFalse(verify_password("wrong-password", encoded))
+
+    def test_register_login_revoke_and_reject_revoked_session(self):
+        registration = self.client.post(
+            "/api/v1/auth/register",
+            json={"email": "Researcher@example.com", "password": "a-long-test-password"},
+        )
+        self.assertEqual(registration.status_code, 201)
+        self.assertEqual(registration.json()["email"], "researcher@example.com")
+
+        duplicate = self.client.post(
+            "/api/v1/auth/register",
+            json={"email": "RESEARCHER@example.com", "password": "another-long-password"},
+        )
+        self.assertEqual(duplicate.status_code, 409)
+
+        login = self.client.post(
+            "/api/v1/auth/login",
+            json={"email": "RESEARCHER@example.com", "password": "a-long-test-password"},
+        )
+        self.assertEqual(login.status_code, 200)
+        self.assertTrue(login.json()["csrf_token"])
+        self.assertNotIn("access_token", login.json())
+        self.assertIn("httponly", login.headers["set-cookie"].lower())
+
+        raw_cookie = self.client.cookies.get(settings.session_cookie_name)
+        with self.Session() as db:
+            stored_session = db.scalar(select(UserSession))
+            self.assertIsNotNone(stored_session)
+            self.assertNotEqual(stored_session.token_hash, raw_cookie)
+
+        current = self.client.get("/api/v1/auth/me")
+        self.assertEqual(current.status_code, 200)
+        self.assertEqual(current.json()["email"], "researcher@example.com")
+
+        csrf = self.client.get("/api/v1/auth/csrf")
+        self.assertEqual(csrf.status_code, 200)
+        self.assertEqual(csrf.json()["csrf_token"], login.json()["csrf_token"])
+        rejected_logout = self.client.post(
+            "/api/v1/auth/logout",
+            headers={"X-CSRF-Token": "invalid"},
+        )
+        self.assertEqual(rejected_logout.status_code, 403)
+
+        logout = self.client.post(
+            "/api/v1/auth/logout",
+            headers={"X-CSRF-Token": csrf.json()["csrf_token"]},
+        )
+        self.assertEqual(logout.status_code, 204)
+        self.assertEqual(self.client.get("/api/v1/auth/me").status_code, 401)
+
+    def test_login_rejects_bad_credentials(self):
+        response = self.client.post(
+            "/api/v1/auth/login",
+            json={"email": "missing@example.com", "password": "wrong-password"},
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["detail"], "Invalid email or password")
+
+    def test_registration_rejects_short_password_and_untrusted_origin(self):
+        short_password = self.client.post(
+            "/api/v1/auth/register",
+            json={"email": "researcher@example.com", "password": "short-pass"},
+        )
+        self.assertEqual(short_password.status_code, 422)
+
+        untrusted_origin = self.client.post(
+            "/api/v1/auth/register",
+            headers={"Origin": "https://attacker.example"},
+            json={
+                "email": "researcher@example.com",
+                "password": "a-long-test-password",
+            },
+        )
+        self.assertEqual(untrusted_origin.status_code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

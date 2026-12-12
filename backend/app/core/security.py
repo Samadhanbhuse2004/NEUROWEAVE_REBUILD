@@ -1,11 +1,17 @@
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import secrets
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from app.core.config import settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(
+    schemes=["argon2", "bcrypt"],
+    deprecated=["bcrypt"],
+)
 
 
 def hash_password(password: str) -> str:
@@ -32,3 +38,19 @@ def decode_access_token(token: str) -> str | None:
         return payload.get("sub")
     except JWTError:
         return None
+
+
+def new_session_secret() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_session_secret(secret: str) -> str:
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
+
+
+def csrf_token_for_session(session_secret: str) -> str:
+    return hmac.new(
+        settings.jwt_secret.encode("utf-8"),
+        f"neuroweave-csrf:{session_secret}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
