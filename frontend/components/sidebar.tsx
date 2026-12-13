@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { API_BASE_URL } from '@/lib/api';
 import {
   Activity, BrainCircuit, Scan, Droplets, FolderLock,
   FlaskConical, BookOpen, Users, LayoutDashboard, UserRound, LayoutGrid, Building2, HeartPulse, Bot
@@ -25,6 +27,22 @@ const links = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [accountType, setAccountType] = useState<'patient' | 'researcher' | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(API_BASE_URL + '/auth/me', { credentials: 'include', cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(account => { if (active && (account?.account_type === 'patient' || account?.account_type === 'researcher')) setAccountType(account.account_type); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  const visibleLinks = links.filter(item => {
+    if (accountType === 'patient' && (item.href === '/lab' || item.href === '/models')) return false;
+    if (accountType === 'researcher' && item.href === '/patient') return false;
+    return true;
+  });
 
   return (
     <aside className="sidebar">
@@ -36,7 +54,7 @@ export function Sidebar() {
       <div className="workspace"><span className="live-dot" /> WORKSPACE HUB</div>
 
       <nav aria-label="Main navigation">
-        {links.map(({ href, label, icon: Icon }) => {
+        {visibleLinks.map(({ href, label, icon: Icon }) => {
           const active = href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
