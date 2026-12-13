@@ -6,7 +6,7 @@ This document records the implementation boundary and the next engineering steps
 
 ## Changes in this revision
 
-- Added a client-side session gate to the Next.js application shell. Protected workspaces now verify `GET /api/v1/auth/me` before rendering; unauthenticated visitors are sent to `/account`.
+- Added a non-blocking client-side session check to the Next.js application shell. The public UI renders immediately; on protected routes, a confirmed 401/403 redirects to `/account`. Network, CORS, cold-start or 5xx failures never blank the entire app. All private data and operations remain protected by backend authorization.
 - The account page now presents registration and sign-in as the entry flow, asks new users to choose Patient / Individual or Lab / Researcher, and redirects successful sign-ins to the workspace hub.
 - Added an explicit note that Google/GitHub sign-in is not active until OAuth applications, secrets and callback URLs are configured. The UI does not pretend that non-functional social buttons work.
 - Existing backend account, session, researcher-organization, membership and audit tables remain the source of truth. The client must never grant roles by itself.
@@ -21,6 +21,8 @@ This document records the implementation boundary and the next engineering steps
 - A working email/password account does not mean that file storage is enabled. Keep Vault uploads disabled until durable object storage or an appropriately persistent service is configured and tested.
 
 ## Authentication and session design
+
+- The global UI gate is intentionally non-blocking because the static GitHub Pages frontend and Render API are cross-origin. It is a navigation convenience only, never an authorization boundary. Private API endpoints must reject unauthenticated requests even if the client renders a workspace shell.
 
 Current implementation:
 - Email/password registration and sign-in.
