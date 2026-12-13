@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Activity, BrainCircuit, CheckCircle2, CircleDashed, Cpu, Database } from 'lucide-react';
+import ResearchCopilot from '@/components/research-copilot';
 
 const models = [
   { name: 'Ollama local runtime', role: 'Local model serving', status: 'Installed on developer Mac; runtime check still required', icon: Cpu },
@@ -27,6 +28,7 @@ export default function Page() {
           );
         })}
       </div>
+      <ResearchCopilot />
       <div className="demo-banner"><CheckCircle2 size={16} /><span>Model outputs must show the model name, version, input source, limitations and human-review status. No diagnostic output is enabled.</span></div>
       <Link className="back-link" href="/">← Back to overview</Link>
     </div>
