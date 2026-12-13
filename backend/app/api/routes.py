@@ -369,10 +369,11 @@ async def inspect_mri_upload(
 @router.post("/blood/extract", tags=["blood"])
 async def extract_blood_report(
     file: UploadFile = File(...),
+    use_ocr: bool = Form(default=False),
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
 ):
-    """Extract explicitly reported lab rows from a text-based PDF without OCR or persistence."""
+    """Extract reported lab rows from a PDF; OCR is optional and never persisted."""
     if not settings.enable_uploads:
         raise HTTPException(
             status_code=403,
@@ -384,6 +385,8 @@ async def extract_blood_report(
         raise HTTPException(status_code=400, detail="Invalid filename")
     if Path(original_name).suffix.lower() != ".pdf":
         raise HTTPException(status_code=415, detail="Blood report extraction currently accepts PDF files only")
+    if use_ocr and not settings.enable_ocr:
+        raise HTTPException(status_code=403, detail="OCR is disabled by the backend operator. Set ENABLE_OCR=true only after installing the Tesseract system binary.")
 
     max_bytes = settings.max_upload_mb * 1024 * 1024
     try:
@@ -396,9 +399,11 @@ async def extract_blood_report(
                 detail=f"File exceeds {settings.max_upload_mb} MB limit",
             )
         try:
-            result = await run_in_threadpool(extract_blood_report_pdf, content)
+            result = await run_in_threadpool(extract_blood_report_pdf, content, use_ocr)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
 
         return {
             "filename": original_name,

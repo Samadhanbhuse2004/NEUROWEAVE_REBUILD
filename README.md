@@ -57,11 +57,11 @@ Source files are processed temporarily; they are not saved to the NEUROWEAVE vau
 
 ## Blood laboratory PDF extraction
 
-Endpoint: POST /api/v1/blood/extract with multipart field file. Accepts text-based PDF reports up to 20 MB and 50 pages. Uses pypdf 7.3.1 to extract selectable PDF text; no OCR is performed.
+Endpoint: POST /api/v1/blood/extract with multipart fields file and optional use_ocr. Accepts PDF reports up to 20 MB and 50 pages. By default, pypdf 7.3.1 extracts selectable text only. Optional scanned-page OCR is disabled by default and requires ENABLE_OCR=true plus the Tesseract system binary on the backend host; Python packages pypdfium2 and pytesseract are installed through requirements.txt. OCR is restricted to pages with no selectable text, a maximum of 20 pages, a 4-million-pixel render cap per page and a 12-second per-page timeout. Pages that contain any selectable text are not OCRed even if they also contain scanned tables or images.
 
 Supported marker names are mapped through a deterministic allowlist. A result row is returned only when its marker and numeric value can be confidently parsed. The output preserves the source-reported name/value, unit if present, reference interval if present, explicit HIGH/LOW flags when included, and the 1-based source page. Missing units and reference ranges remain null; values are never assigned fabricated intervals or automatically classified as abnormal.
 
-Image-only/scanned PDFs may return zero results and a note that OCR is required. This prototype deliberately does not run OCR or infer text from images. Every extracted value and reference interval must be checked against the original report before reuse. Original PDF bytes are processed temporarily and not persisted. No patient identifiers or raw PDF text are returned.
+Image-only/scanned PDFs return zero results unless the operator has explicitly enabled OCR and the user opts in. OCR lines are filtered using conservative line/numeric confidence thresholds; confidence is not an accuracy guarantee. OCR-derived and text-derived values both require manual comparison with the original report before reuse. Original PDF bytes are processed temporarily and not persisted. No patient identifiers or raw PDF text are returned.
 
 ## Private Medical Vault API
 
@@ -133,7 +133,7 @@ real patient data.
 4. Add authenticated private file storage; never expose uploads through a public static site.
 5. Add validated EEG preprocessing pipelines (reference selection, filtering, artifact review and reproducible experiment records) across CSV, EDF and BrainVision.
 6. Extend MRI preview into a validated multi-planar viewer with image registration and dedicated DICOMweb/OHIF integration.
-7. Add scanned-report OCR as a separate consented workflow, with image-quality checks, OCR confidence and mandatory human verification.
+7. Expand the optional scanned-report OCR workflow with additional real-world document fixtures and image-quality validation; maintain OCR confidence reporting and mandatory human verification.
 8. Add a local AI service through Ollama with explicit model/version and safety boundaries.
 9. Add deployment hardening, backups and accessibility.
 

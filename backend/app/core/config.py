@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     private_upload_dir: str = "private_uploads"
     cors_origins: str = "http://localhost:3000,http://localhost:3001"
     enable_uploads: bool = False
+    enable_ocr: bool = False
     database_url: str = "postgresql+psycopg://localhost/neuroweave_dev"
     jwt_secret: str = "dev-only-change-me"
     jwt_algorithm: str = "HS256"

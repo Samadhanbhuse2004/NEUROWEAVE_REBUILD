@@ -1,11 +1,12 @@
-"""Conservative PDF lab-result extraction with page-level provenance.
+"""Conservative PDF lab-result extraction with optional bounded OCR.
 
-This is deterministic text extraction only. It does not OCR scanned pages,
-infer missing units, assign clinical status or provide medical advice.
+OCR is opt-in, restricted to image-only pages and always requires human review.
+No missing units/ranges are inferred and no clinical interpretation is performed.
 """
 from __future__ import annotations
 
 import io
+import math
 import re
 from typing import Any
 
@@ -13,6 +14,12 @@ MAX_PDF_PAGES = 50
 MAX_EXTRACTED_CHARS = 250_000
 MAX_RESULTS = 500
 MAX_LINE_LENGTH = 500
+MAX_OCR_PAGES = 20
+MAX_OCR_PAGE_PIXELS = 4_000_000
+OCR_RENDER_DPI = 200
+OCR_TIMEOUT_SECONDS = 12
+OCR_LINE_CONFIDENCE = 60.0
+OCR_NUMERIC_CONFIDENCE = 75.0
 
 MARKERS: dict[str, tuple[str, ...]] = {
     "hemoglobin": ("hemoglobin", "haemoglobin", "hb"),
@@ -131,8 +138,101 @@ def _parse_result_line(line: str, page_number: int) -> dict[str, Any] | None:
     }
 
 
-def extract_blood_report_pdf(content: bytes) -> dict[str, Any]:
-    """Extract supported numeric lab rows from a text-based PDF."""
+
+def _group_tesseract_data(data: dict[str, Any]) -> list[tuple[str, float]]:
+    """Group OCR words into lines and reject weak lines/numeric tokens."""
+    groups: dict[tuple[int, int, int], list[tuple[str, float]]] = {}
+    count = len(data.get("text", []))
+    for index in range(count):
+        word = str(data["text"][index]).strip()
+        if not word:
+            continue
+        try:
+            confidence = float(data["conf"][index])
+        except (TypeError, ValueError, KeyError):
+            continue
+        if confidence < 0:
+            continue
+        key = (
+            int(data.get("block_num", [0] * count)[index]),
+            int(data.get("par_num", [0] * count)[index]),
+            int(data.get("line_num", [0] * count)[index]),
+        )
+        groups.setdefault(key, []).append((word, confidence))
+    accepted: list[tuple[str, float]] = []
+    for words in groups.values():
+        line_confidence = min(score for _, score in words)
+        if line_confidence < OCR_LINE_CONFIDENCE:
+            continue
+        if any(re.search(r"\d", word) and score < OCR_NUMERIC_CONFIDENCE for word, score in words):
+            continue
+        line = " ".join(word for word, _ in words)
+        if line and len(line) <= MAX_LINE_LENGTH:
+            accepted.append((line, round(line_confidence, 1)))
+    return accepted
+
+
+def _ocr_missing_pdf_pages(content: bytes, page_indexes: list[int]) -> dict[int, list[tuple[str, float]]]:
+    """OCR only pages with no selectable text, in memory and under hard limits."""
+    if len(page_indexes) > MAX_OCR_PAGES:
+        raise ValueError(f"OCR is limited to {MAX_OCR_PAGES} pages per PDF")
+    try:
+        import pypdfium2 as pdfium
+        import pytesseract
+        from PIL import ImageOps
+    except ImportError as exc:
+        raise RuntimeError(
+            "OCR support is unavailable. Install pypdfium2, pytesseract, Pillow and the Tesseract system binary."
+        ) from exc
+    output: dict[int, list[tuple[str, float]]] = {}
+    document = None
+    try:
+        document = pdfium.PdfDocument(content)
+        for page_index in page_indexes:
+            page = bitmap = image = gray = None
+            try:
+                page = document[page_index]
+                width, height = page.get_size()
+                if width <= 0 or height <= 0:
+                    raise ValueError("PDF page has invalid dimensions for OCR")
+                max_scale = math.sqrt(MAX_OCR_PAGE_PIXELS / (width * height)) * 0.98
+                scale = min(OCR_RENDER_DPI / 72.0, max_scale)
+                if scale <= 0:
+                    raise ValueError("PDF page is too large for bounded OCR rendering")
+                bitmap = page.render(scale=scale)
+                image = bitmap.to_pil()
+                if image.width * image.height > MAX_OCR_PAGE_PIXELS:
+                    factor = math.sqrt(MAX_OCR_PAGE_PIXELS / (image.width * image.height)) * 0.98
+                    resized = image.resize((max(1, int(image.width * factor)), max(1, int(image.height * factor))))
+                    image.close()
+                    image = resized
+                gray = ImageOps.grayscale(image)
+                data = pytesseract.image_to_data(
+                    gray, lang="eng", config="--psm 6",
+                    output_type=pytesseract.Output.DICT, timeout=OCR_TIMEOUT_SECONDS,
+                )
+                output[page_index] = _group_tesseract_data(data)
+            except ValueError:
+                raise
+            except Exception as exc:
+                raise RuntimeError(
+                    f"OCR failed or timed out on PDF page {page_index + 1}; verify Tesseract and try again."
+                ) from exc
+            finally:
+                for item in (gray, image, bitmap, page):
+                    if item is not None:
+                        try:
+                            item.close()
+                        except Exception:
+                            pass
+    finally:
+        if document is not None:
+            document.close()
+    return output
+
+
+def extract_blood_report_pdf(content: bytes, use_ocr: bool = False) -> dict[str, Any]:
+    """Extract supported numeric rows; OCR is disabled unless explicitly requested."""
     if not content:
         raise ValueError("The PDF file is empty")
 
@@ -158,6 +258,7 @@ def extract_blood_report_pdf(content: bytes) -> dict[str, Any]:
     text_page_count = 0
     extracted_chars = 0
     candidate_line_count = 0
+    pages_without_text: list[int] = []
 
     for page_index, page in enumerate(reader.pages):
         try:
@@ -175,6 +276,8 @@ def extract_blood_report_pdf(content: bytes) -> dict[str, Any]:
 
         if page_text.strip():
             text_page_count += 1
+        else:
+            pages_without_text.append(page_index)
 
         for raw_line in page_text.splitlines():
             line = re.sub(r"\s+", " ", raw_line).strip()
@@ -185,19 +288,46 @@ def extract_blood_report_pdf(content: bytes) -> dict[str, Any]:
             candidate_line_count += 1
             parsed = _parse_result_line(line, page_index + 1)
             if parsed is not None:
+                parsed["extraction_method"] = "text"
+                parsed["human_review_required"] = True
+                results.append(parsed)
+                if len(results) > MAX_RESULTS:
+                    raise ValueError(f"PDF contains more than the {MAX_RESULTS}-result limit")
+
+
+    ocr_pages_processed = 0
+    if use_ocr:
+        if len(pages_without_text) > MAX_OCR_PAGES:
+            raise ValueError(f"OCR is limited to {MAX_OCR_PAGES} pages per PDF")
+        ocr_rows = _ocr_missing_pdf_pages(content, pages_without_text)
+        ocr_pages_processed = len(pages_without_text)
+        for page_index in pages_without_text:
+            for line, confidence in ocr_rows.get(page_index, []):
+                normalized = re.sub(r"\s+", " ", line).strip()
+                if _resolve_marker(normalized) is None:
+                    continue
+                candidate_line_count += 1
+                parsed = _parse_result_line(normalized, page_index + 1)
+                if parsed is None:
+                    continue
+                parsed["extraction_method"] = "ocr"
+                parsed["ocr_confidence"] = round(float(confidence), 1)
+                parsed["human_review_required"] = True
                 results.append(parsed)
                 if len(results) > MAX_RESULTS:
                     raise ValueError(f"PDF contains more than the {MAX_RESULTS}-result limit")
 
     notes = [
-        "Only text explicitly present in the PDF was extracted; no OCR was performed.",
+        "All extracted values require human verification against the original laboratory report; OCR confidence is not an accuracy guarantee.",
         "Marker aliases are mapped to canonical research labels; original reported labels and page numbers are retained.",
         "No reference interval is invented. Missing units or ranges remain blank.",
         "Reported high/low flags are copied only when explicitly present in source text; no clinical status is inferred.",
         "No diagnosis, treatment recommendation or medical interpretation is produced.",
     ]
-    if text_page_count == 0:
-        notes.append("No selectable text was found; this may be a scanned/image-only PDF and requires a separately reviewed OCR workflow.")
+    if text_page_count == 0 and not use_ocr:
+        notes.append("No selectable text was found; this may be a scanned/image-only PDF. OCR can be requested separately when enabled by the backend operator.")
+    elif use_ocr and ocr_pages_processed:
+        notes.append("OCR was applied only to pages with no selectable text. Pages containing any selectable text were not OCRed, even if they also contain scanned tables or images.")
     elif not results:
         notes.append("Selectable text exists, but no supported numeric lab-result rows were confidently recognized.")
     elif len(results) < candidate_line_count:
@@ -208,6 +338,8 @@ def extract_blood_report_pdf(content: bytes) -> dict[str, Any]:
         "source_format": "PDF",
         "document_pages": page_count,
         "text_pages": text_page_count,
+        "ocr_requested": use_ocr,
+        "ocr_pages_processed": ocr_pages_processed,
         "extracted_result_count": len(results),
         "markers": results,
         "notes": notes,

@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from pypdf import PdfWriter
 
-from app.services.blood import extract_blood_report_pdf
+from app.services.blood import _group_tesseract_data, extract_blood_report_pdf
 
 
 def _escape_pdf_text(value: str) -> str:
@@ -119,6 +119,30 @@ class BloodPdfExtractionTests(unittest.TestCase):
         writer.write(output)
         with self.assertRaisesRegex(ValueError, "limited to 20"):
             extract_blood_report_pdf(output.getvalue(), use_ocr=True)
+
+
+    def test_ocr_is_opt_in_and_returns_review_metadata(self):
+        content = make_text_pdf([[]])
+        with patch("app.services.blood._ocr_missing_pdf_pages", return_value={0: [("Hemoglobin 10.1 g/dL", 88.5)]}) as ocr:
+            result = extract_blood_report_pdf(content, use_ocr=True)
+        ocr.assert_called_once()
+        self.assertTrue(result["ocr_requested"])
+        self.assertEqual(result["ocr_pages_processed"], 1)
+        marker = result["markers"][0]
+        self.assertEqual(marker["extraction_method"], "ocr")
+        self.assertEqual(marker["ocr_confidence"], 88.5)
+        self.assertTrue(marker["human_review_required"])
+
+    def test_tesseract_line_grouping_rejects_low_numeric_confidence(self):
+        data = {
+            "text": ["Hemoglobin", "10.1", "g/dL", "Sodium", "140"],
+            "conf": ["95", "70", "94", "95", "92"],
+            "block_num": [1, 1, 1, 1, 1],
+            "par_num": [1, 1, 1, 1, 1],
+            "line_num": [1, 1, 1, 2, 2],
+        }
+        self.assertEqual(_group_tesseract_data(data), [("Sodium 140", 92.0)])
+
 
     def test_rejects_invalid_pdf_and_page_limit(self):
         with self.assertRaisesRegex(ValueError, "valid PDF"):

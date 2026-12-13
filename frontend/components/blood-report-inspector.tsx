@@ -12,6 +12,9 @@ type BloodMarker = {
   reference_interval: { lower: number; upper: number } | null;
   reported_flag: string | null;
   source_page: number;
+  extraction_method?: 'text' | 'ocr';
+  ocr_confidence?: number;
+  human_review_required?: boolean;
 };
 
 type BloodExtraction = {
@@ -19,6 +22,8 @@ type BloodExtraction = {
   source_format: string;
   document_pages: number;
   text_pages: number;
+  ocr_requested?: boolean;
+  ocr_pages_processed?: number;
   extracted_result_count: number;
   markers: BloodMarker[];
   notes: string[];
@@ -32,6 +37,7 @@ const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
 
 export default function BloodReportInspector() {
   const [file, setFile] = useState<File | null>(null);
+  const [useOcr, setUseOcr] = useState(false);
   const [extraction, setExtraction] = useState<BloodExtraction | null>(null);
   const [filename, setFilename] = useState('');
   const [busy, setBusy] = useState(false);
@@ -76,6 +82,7 @@ export default function BloodReportInspector() {
       const csrf = (await csrfResponse.json()) as CsrfResponse;
       const body = new FormData();
       body.append('file', file);
+      body.append('use_ocr', String(useOcr));
 
       const response = await fetch(apiBase + '/blood/extract', {
         method: 'POST',
@@ -90,7 +97,7 @@ export default function BloodReportInspector() {
 
       setExtraction(payload.extraction);
       setFilename(payload.filename);
-      setStatus('Text extraction completed. The original PDF was not saved to the NEUROWEAVE vault.');
+      setStatus((useOcr ? 'OCR-assisted extraction completed; manually verify every value. ' : 'Text extraction completed. ') + 'The original PDF was not saved to the NEUROWEAVE vault.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to extract this report.');
     } finally {
@@ -106,7 +113,7 @@ export default function BloodReportInspector() {
           <h2 id="blood-extractor-title">Laboratory report extractor</h2>
           <p>Extract supported numeric results with their original units, reported reference intervals and source page numbers.</p>
         </div>
-        <span className={styles.method}>No OCR</span>
+        <span className={styles.method}>OCR optional</span>
       </div>
 
       <form className={styles.form} onSubmit={submit}>
@@ -124,13 +131,17 @@ export default function BloodReportInspector() {
           />
           <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'PDF only · up to 20 MB · maximum 50 pages'}</small>
         </label>
+        <label className={styles.ocrOption}>
+          <input type="checkbox" checked={useOcr} onChange={event => setUseOcr(event.target.checked)} />
+          <span>Try OCR on scanned/image-only pages (backend OCR must be enabled and Tesseract installed; maximum 20 pages).</span>
+        </label>
         <button className={styles.submit} type="submit" disabled={busy || !file}>
           {busy ? 'Extracting report…' : 'Extract lab results'}
         </button>
       </form>
 
       <div className={styles.guidance}>
-        <b>Privacy + provenance:</b> supported marker rows are extracted from selectable PDF text only. Each result keeps its source page. Names, IDs and free-text patient details are not returned or stored.
+        <b>Privacy + provenance:</b> by default, supported marker rows are extracted from selectable PDF text only. Optional OCR is restricted to pages with no selectable text. Each result keeps its source page; OCR results include confidence and require manual verification.
       </div>
 
       {!apiBase && <p className={styles.warning}>Backend is not connected in this build. Configure NEXT_PUBLIC_API_URL and redeploy.</p>}
@@ -171,7 +182,7 @@ export default function BloodReportInspector() {
                     <tr key={marker.marker + '-' + marker.source_page + '-' + index}>
                       <td>
                         <b>{marker.marker.replaceAll('_', ' ')}</b>
-                        <small>{marker.reported_name}</small>
+                        <small>{marker.reported_name} · {marker.extraction_method === 'ocr' ? 'OCR ' + (marker.ocr_confidence ?? 0) + '% confidence' : 'PDF text'}</small>
                       </td>
                       <td>{marker.reported_value}</td>
                       <td>{marker.unit || 'Not stated'}</td>

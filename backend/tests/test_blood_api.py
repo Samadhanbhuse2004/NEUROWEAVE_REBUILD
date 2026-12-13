@@ -60,11 +60,12 @@ class BloodReportApiTests(unittest.TestCase):
         Base.metadata.drop_all(self.engine)
         self.engine.dispose()
 
-    def request_extract(self, name="lab.pdf", payload=None):
+    def request_extract(self, name="lab.pdf", payload=None, use_ocr=False):
         return self.client.post(
             "/api/v1/blood/extract",
             headers={"Authorization": "Bearer test-token"},
             files={"file": (name, payload if payload is not None else make_pdf([]), "application/pdf")},
+            data={"use_ocr": str(use_ocr).lower()},
         )
 
     def test_extract_endpoint_returns_no_storage(self):
@@ -88,6 +89,22 @@ class BloodReportApiTests(unittest.TestCase):
         with patch.object(settings, "enable_uploads", False):
             response = self.request_extract()
         self.assertEqual(response.status_code, 403)
+
+
+    def test_ocr_is_rejected_unless_operator_enables_it(self):
+        with patch.object(settings, "enable_ocr", False):
+            response = self.request_extract(use_ocr=True)
+        self.assertEqual(response.status_code, 403)
+
+    def test_ocr_opt_in_passes_through_only_when_enabled(self):
+        with patch.object(settings, "enable_ocr", True), patch(
+            "app.api.routes.extract_blood_report_pdf",
+            return_value={"ocr_requested": True, "markers": [], "extracted_result_count": 0},
+        ) as extractor:
+            response = self.request_extract(use_ocr=True)
+        self.assertEqual(response.status_code, 200)
+        extractor.assert_called_once()
+        self.assertTrue(extractor.call_args.args[1])
 
 
 if __name__ == "__main__":
