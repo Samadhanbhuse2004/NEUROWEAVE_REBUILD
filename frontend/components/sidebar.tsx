@@ -9,7 +9,8 @@ import {
 
 const links = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
-  { href: '/workspaces', label: 'Choose Workspace', icon: LayoutGrid },\n  { href: '/lab', label: 'Lab Management', icon: Building2 },
+  { href: '/workspaces', label: 'Choose Workspace', icon: LayoutGrid },
+  { href: '/lab', label: 'Lab Management', icon: Building2 },
   { href: '/eeg', label: 'EEG Signal Lab', icon: Activity },
   { href: '/mri', label: 'MRI Research Lab', icon: Scan },
   { href: '/blood', label: 'Blood Analytics', icon: Droplets },
