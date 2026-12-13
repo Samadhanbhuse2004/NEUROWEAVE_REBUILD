@@ -109,7 +109,7 @@ export default function RoleAssistant() {
       setMessages(current => [...current, result.user_message, result.assistant_message]);
       setDraft('');
       if (result.model_status === 'not_configured') {
-        setNotice('Chat is being saved, but AI generation is not active until a private Ollama model is configured on the backend.');
+        setNotice('Your message and reply status are saved. To generate AI answers, the administrator must configure an OpenAI-compatible provider or a private Ollama model on the backend.');
       } else if (result.model_status === 'unavailable') {
         setNotice('Your message was saved, but the configured AI service is currently unavailable.');
       }
@@ -146,6 +146,9 @@ export default function RoleAssistant() {
   const intro = isPatient
     ? 'Ask general questions about neurological terminology, how to organise records, and how to prepare for a clinician visit.'
     : 'Ask about EEG/MRI workflows, signal processing, research methodology, statistics, reproducibility and software engineering.';
+  const quickPrompts = isPatient
+    ? ['What should I write down before a neurology appointment?', 'Explain EEG and MRI in simple language.', 'What information is useful in a symptom diary?']
+    : ['How should I validate a subject-wise EEG train/test split?', 'Explain Welch power spectral density and its limits.', 'How can I document provenance for an MRI dataset?'];
 
   return (
     <main className={styles.page}>
@@ -172,6 +175,15 @@ export default function RoleAssistant() {
               : 'Use synthetic or de-identified research data. The assistant cannot provide patient-specific diagnosis or treatment decisions.'}
           </span>
         </div>
+
+        {!loading && messages.length === 0 && (
+          <div className={styles.quickPrompts}>
+            <span>Suggested prompts</span>
+            <div>{quickPrompts.map(prompt => (
+              <button type="button" key={prompt} onClick={() => setDraft(prompt)} disabled={sending}>{prompt}</button>
+            ))}</div>
+          </div>
+        )}
 
         <div className={styles.messages} aria-live="polite">
           {loading ? <p className={styles.empty}>Loading your saved conversation…</p> : null}

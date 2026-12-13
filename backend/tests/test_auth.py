@@ -146,6 +146,59 @@ class AuthenticationTests(unittest.TestCase):
         )
         self.assertEqual(untrusted_origin.status_code, 403)
 
+    def test_provider_catalog_is_explicit_and_does_not_expose_credentials(self):
+        with patch.object(settings, "google_client_id", None), \
+             patch.object(settings, "google_client_secret", None), \
+             patch.object(settings, "github_client_id", None), \
+             patch.object(settings, "github_client_secret", None), \
+             patch.object(settings, "linkedin_client_id", None), \
+             patch.object(settings, "linkedin_client_secret", None):
+            response = self.client.get("/api/v1/auth/providers")
+
+        self.assertEqual(response.status_code, 200)
+        providers = response.json()["providers"]
+        self.assertEqual({item["id"] for item in providers}, {"google", "github", "linkedin"})
+        self.assertTrue(all(item["configured"] is False for item in providers))
+        self.assertNotIn("client_secret", response.text)
+
+    def test_oauth_connections_are_private_to_the_signed_in_user(self):
+        anonymous = self.client.get("/api/v1/auth/connections")
+        self.assertEqual(anonymous.status_code, 401)
+
+        self.client.post(
+            "/api/v1/auth/register",
+            json={"email": "oauth-owner@example.com", "password": "a-long-test-password"},
+        )
+        self.client.post(
+            "/api/v1/auth/login",
+            json={"email": "oauth-owner@example.com", "password": "a-long-test-password"},
+        )
+        response = self.client.get("/api/v1/auth/connections")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"connections": []})
+
+    def test_unconfigured_oauth_provider_does_not_start_external_redirect(self):
+        with patch.object(settings, "google_client_id", None), \
+             patch.object(settings, "google_client_secret", None):
+            response = self.client.get("/api/v1/auth/oauth/google")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("not configured", response.json()["detail"].lower())
+
+    def test_oauth_callback_rejects_missing_or_mismatched_state(self):
+        with patch.object(settings, "google_client_id", "test-client"), \
+             patch.object(settings, "google_client_secret", "test-secret"):
+            response = self.client.get(
+                "/api/v1/auth/oauth/google/callback?code=example-code&state=attacker-state",
+                follow_redirects=False,
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.headers["location"],
+            settings.public_app_origin.rstrip("/") + "/account?oauth=failed",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

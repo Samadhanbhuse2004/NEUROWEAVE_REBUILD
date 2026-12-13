@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 import httpx
@@ -18,34 +17,33 @@ from app.schemas.assistant import AssistantChatRequest
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 PATIENT_SYSTEM_PROMPT = (
-    "You are the NEUROWEAVE Patient Learning Assistant. The user has a Patient / "
-    "Individual account. Explain health and neurological terminology in plain, calm, "
-    "non-alarming language. Help organise questions for a qualified clinician and "
-    "explain general concepts only. Never diagnose, estimate seizure risk, interpret "
-    "a specific EEG/MRI/lab report as a diagnosis, prescribe or change medicines, "
-    "give dosage instructions, or claim certainty. Encourage the user to discuss "
-    "individual results with their treating clinician. For an emergency or an ongoing "
-    "convulsive seizure lasting more than five minutes, repeated seizures without "
-    "recovery, new one-sided weakness, facial droop, speech or vision changes, advise "
-    "urgent emergency medical assessment. Do not ask for names, addresses, IDs or "
-    "other identifying details. Use short, clear answers."
+    "You are the NEUROWEAVE Patient Learning Assistant. Explain neurological and "
+    "health terminology in calm, plain language and help the user prepare questions "
+    "for a qualified clinician. General health education only. Never diagnose, "
+    "predict seizures, assess personal risk, interpret a specific EEG/MRI/lab report "
+    "as a diagnosis, prescribe or change medicines, or give dosage instructions. "
+    "For an ongoing convulsive seizure lasting over five minutes, repeated seizures "
+    "without recovery, new one-sided weakness, facial droop, or sudden speech/vision "
+    "changes, advise urgent emergency assessment. Do not request names, addresses, "
+    "IDs or identifying details. State when information is uncertain and encourage "
+    "clinician review for personal results."
 )
 
 RESEARCHER_SYSTEM_PROMPT = (
-    "You are the NEUROWEAVE Research Assistant. The user has a Lab / Researcher "
-    "account. Help with research methods, software engineering, reproducible EEG "
-    "signal processing, MRI file formats, laboratory data extraction, statistics, "
-    "model evaluation, data quality, provenance and documentation. Separate verified "
-    "facts from assumptions and explain limitations. Do not turn research outputs into "
-    "patient-specific diagnosis, prognosis, seizure prediction or treatment advice. "
-    "Never invent measurements, citations, datasets or model metrics. Encourage "
-    "de-identified datasets, subject-wise splits, leakage checks and human review."
+    "You are the NEUROWEAVE Research Assistant. Support research methods, software "
+    "engineering, reproducible EEG signal processing, MRI formats, laboratory data "
+    "extraction, statistics, model evaluation, data quality, provenance and "
+    "documentation. Separate verified facts from assumptions, never invent data, "
+    "citations, datasets or metrics, encourage de-identified datasets, subject-wise "
+    "splits, leakage checks and human review. Do not diagnose, predict seizures, "
+    "provide patient-specific prognosis or treatment advice."
 )
 
 NO_MODEL_MESSAGE = (
-    "Your conversation has been saved. The AI model is not connected yet. "
-    "The administrator must configure a private, trusted Ollama service "
-    "(OLLAMA_BASE_URL and OLLAMA_MODEL) on the backend before AI replies can be generated."
+    "Your message has been saved, but AI generation is not configured. The backend "
+    "administrator can configure an OpenAI-compatible provider with AI_API_BASE_URL, "
+    "AI_API_KEY and AI_MODEL, or a trusted private Ollama service with OLLAMA_BASE_URL "
+    "and OLLAMA_MODEL. Provider credentials must remain server-side."
 )
 
 
@@ -65,24 +63,65 @@ def _system_prompt(account_type: str) -> str:
     return PATIENT_SYSTEM_PROMPT if account_type == "patient" else RESEARCHER_SYSTEM_PROMPT
 
 
+def _conversation_messages(
+    account_type: str,
+    history: list[AssistantChatMessage],
+    message: str,
+) -> list[dict[str, str]]:
+    messages = [{"role": "system", "content": _system_prompt(account_type)}]
+    for row in history[-12:]:
+        if row.speaker not in {"user", "assistant"}:
+            continue
+        messages.append({
+            "role": "user" if row.speaker == "user" else "assistant",
+            "content": row.content[:2000],
+        })
+    messages.append({"role": "user", "content": message[:2000]})
+    return messages
+
+
 async def _generate_reply(
     account_type: str,
     history: list[AssistantChatMessage],
     message: str,
 ) -> tuple[str | None, str, str | None]:
-    """Use only the backend-configured model URL; never accept a URL from a browser."""
+    """Use only operator-configured private endpoints; never accept a model URL from a browser."""
+    prompt_messages = _conversation_messages(account_type, history, message)
+
+    if settings.ai_api_base_url and settings.ai_api_key:
+        try:
+            async with httpx.AsyncClient(
+                timeout=settings.ollama_timeout_seconds,
+                trust_env=False,
+            ) as client:
+                response = await client.post(
+                    settings.ai_api_base_url.rstrip("/") + "/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {settings.ai_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": settings.ai_model,
+                        "messages": prompt_messages,
+                        "temperature": 0.2,
+                        "stream": False,
+                    },
+                )
+                response.raise_for_status()
+                payload = response.json()
+            choices = payload.get("choices") if isinstance(payload, dict) else None
+            first = choices[0] if isinstance(choices, list) and choices else None
+            message_payload = first.get("message") if isinstance(first, dict) else None
+            answer = message_payload.get("content") if isinstance(message_payload, dict) else None
+            if not isinstance(answer, str) or not answer.strip():
+                raise ValueError("The configured AI provider returned an empty response")
+            model_name = payload.get("model") or settings.ai_model
+            return answer.strip()[:12000], "available", f"api/{str(model_name)[:110]}"
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
+            return None, "unavailable", f"api/{settings.ai_model[:110]}"
+
     if not settings.ollama_base_url:
         return None, "not_configured", None
-
-    prompt_messages = [{"role": "system", "content": _system_prompt(account_type)}]
-    for row in history[-12:]:
-        if row.speaker not in {"user", "assistant"}:
-            continue
-        prompt_messages.append({
-            "role": "user" if row.speaker == "user" else "assistant",
-            "content": row.content[:2000],
-        })
-    prompt_messages.append({"role": "user", "content": message[:2000]})
 
     try:
         async with httpx.AsyncClient(
@@ -100,7 +139,6 @@ async def _generate_reply(
             )
             response.raise_for_status()
             payload = response.json()
-
         message_payload = payload.get("message") if isinstance(payload, dict) else None
         answer = message_payload.get("content") if isinstance(message_payload, dict) else None
         if not isinstance(answer, str) or not answer.strip():
@@ -168,7 +206,7 @@ async def send_assistant_message(
     if answer is None:
         answer = (
             NO_MODEL_MESSAGE if model_status == "not_configured"
-            else "Your message has been saved, but the configured AI service is temporarily unavailable. Please try again later."
+            else "Your message has been saved, but the configured AI service is temporarily unavailable. Please retry later."
         )
 
     assistant_row = AssistantChatMessage(

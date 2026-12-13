@@ -1,22 +1,26 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { apiUrl, fetchWithTimeout } from '@/lib/api';
+import styles from './auth-gate.module.css';
 
 type Account = { account_type: 'patient' | 'researcher' };
 
-/** Backend session is authoritative; this gate only improves navigation UX. */
+/** The API remains authoritative; this gate only controls first-visit navigation. */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  const isLanding = normalizedPath === '/';
+  const [showWelcome, setShowWelcome] = useState(isLanding);
 
   useEffect(() => {
-    const normalizedPath = pathname.replace(/\/+$/, '') || '/';
-    const isPublicRoute = [
-      '/', '/account', '/team', '/workspaces',
-    ].includes(normalizedPath);
-    if (isPublicRoute) return;
+    if (normalizedPath === '/account') {
+      setShowWelcome(false);
+      return;
+    }
 
     const controller = new AbortController();
     let active = true;
@@ -31,24 +35,27 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
         if (!active) return;
         if (response.status === 401 || response.status === 403) {
-          router.replace('/account');
+          if (isLanding) setShowWelcome(true);
+          else router.replace('/account');
           return;
         }
-        if (!response.ok) return;
+        if (!response.ok) {
+          if (isLanding) setShowWelcome(true);
+          return;
+        }
 
         const account = await response.json() as Account;
-        const isPatientOnlyRoute = normalizedPath === '/patient';
-        const isResearcherOnlyRoute =
-          normalizedPath === '/lab' || normalizedPath === '/models';
-
-        if (account.account_type === 'patient' && isResearcherOnlyRoute) {
+        setShowWelcome(false);
+        const patientOnly = normalizedPath === '/patient';
+        const researcherOnly = normalizedPath === '/lab' || normalizedPath === '/models';
+        if (account.account_type === 'patient' && researcherOnly) {
           router.replace('/patient');
-        } else if (account.account_type === 'researcher' && isPatientOnlyRoute) {
+        } else if (account.account_type === 'researcher' && patientOnly) {
           router.replace('/lab');
         }
       } catch {
-        // Keep the interface available during an API cold start. API endpoints
-        // still enforce authentication and ownership before returning data.
+        // Keep the landing animation visible during a backend cold start.
+        if (active && isLanding) setShowWelcome(true);
       }
     }
 
@@ -57,7 +64,26 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       active = false;
       controller.abort();
     };
-  }, [pathname, router]);
+  }, [isLanding, normalizedPath, pathname, router]);
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      {isLanding && showWelcome && (
+        <div className={styles.overlay} role="presentation">
+          <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+            <span className={styles.kicker}>NEUROSCIENCE · DATA · RESEARCH</span>
+            <div className={styles.mark} aria-hidden="true">NW</div>
+            <h2 id="welcome-title">Welcome to NEUROWEAVE</h2>
+            <p>Sign in to continue, or create a new account. After registration, you will choose Patient / Individual or Lab / Researcher.</p>
+            <div className={styles.actions}>
+              <Link className={styles.primary} href="/account">Sign in</Link>
+              <Link className={styles.secondary} href="/account?mode=register">Create account</Link>
+            </div>
+            <small>Educational research prototype · Not a medical device</small>
+          </section>
+        </div>
+      )}
+    </>
+  );
 }

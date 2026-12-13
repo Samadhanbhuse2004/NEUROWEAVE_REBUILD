@@ -206,7 +206,7 @@ The `/assistant` workspace provides a shared chat interface with server-selected
 - `GET /api/v1/assistant/history` returns only the current user's messages. `POST /api/v1/assistant/chat` stores user and assistant/system messages. `DELETE /api/v1/assistant/history` clears only the current user's history and requires CSRF verification.
 - Chat history is stored in the `assistant_chat_messages` PostgreSQL table. Alembic revision `9bd7a4c1e2f0` is applied automatically by the backend Docker startup command.
 
-AI generation remains intentionally disabled until the backend operator configures a trusted private Ollama service with `OLLAMA_BASE_URL` and `OLLAMA_MODEL`. When no model is configured, the API saves the user's message and returns an explicit status instead of pretending an AI answer was generated. Never expose the Ollama endpoint or accept its URL from a browser request.
+AI generation remains disabled until the backend operator configures either an OpenAI-compatible chat endpoint (`AI_API_BASE_URL`, `AI_API_KEY`, `AI_MODEL`) or a trusted private Ollama service (`OLLAMA_BASE_URL`, `OLLAMA_MODEL`). The browser never supplies a model URL or provider secret. When no model is configured or the provider is unavailable, the API saves the message and returns an explicit status instead of pretending an AI answer was generated.
 
 ## Current hosting layout
 
@@ -216,3 +216,16 @@ AI generation remains intentionally disabled until the backend operator configur
 - The previous GitHub Pages URL is now a redirect to the Vercel production site; it is not the application hosting target.
 
 The Render Blueprint is deliberately free-tier and prototype-only. It provisions a free PostgreSQL database, disables durable Vault uploads (`ENABLE_UPLOADS=false`) and does not provide production backups or a persistent private file store. Render's free PostgreSQL plan can expire; do not treat it as long-term storage. Confirm that the Render service has completed its latest deployment and that `DATABASE_URL` is healthy before relying on stored accounts or chat history. Do not enable private medical-file uploads without durable encrypted storage, backup/restore testing, access auditing, retention controls and a privacy/security review.
+
+## First-visit onboarding and social sign-in
+
+- The public landing page keeps the animated neural visual and presents a sign-in / create-account welcome dialog to visitors without an authenticated session.
+- Email registration creates the user first; the first successful registration opens `/onboarding` so the user can choose Patient / Individual or Lab / Researcher. Returning users are routed to the workspace already saved on their account.
+- Google, GitHub and LinkedIn OAuth are supported through backend authorization-code flows. Provider buttons are shown as enabled only when the matching client ID and secret are configured on the backend.
+- Add the provider credentials to the Render service environment, not to the repository or browser build. Register these exact callback URLs with the corresponding OAuth applications:
+  - Google: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback`
+  - GitHub: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback`
+  - LinkedIn: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback`
+- Set `PUBLIC_APP_ORIGIN=https://neuroweave-rebuild.vercel.app` and all relevant `*_CLIENT_ID` / `*_CLIENT_SECRET` values. The OAuth account migration is `4b1a8f0c2d77`; the Docker startup command applies Alembic migrations before the API starts.
+- OAuth provider identity and verified email are stored in the `oauth_accounts` table. Access and refresh tokens are not stored. New OAuth users are sent to the same workspace-choice onboarding as email registrants.
+- The OAuth buttons remain disabled until credentials exist. A deployment cannot complete a provider login merely by showing a logo; each provider application and callback URL must be configured by its owner.
