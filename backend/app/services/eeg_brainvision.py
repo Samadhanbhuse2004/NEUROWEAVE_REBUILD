@@ -20,6 +20,8 @@ from app.services.eeg_edf import (
 MAX_BRAINVISION_ENTRIES = 8
 MAX_BRAINVISION_UNCOMPRESSED_BYTES = 40 * 1024 * 1024
 
+from app.services.eeg_processing import filter_eeg_data, signal_quality_details, validate_filter_settings
+
 
 def _safe_member_name(name: str) -> bool:
     path = PurePosixPath(name)
@@ -58,7 +60,12 @@ def _header_references(header_bytes: bytes) -> tuple[str, str]:
     return data_name, marker_name
 
 
-def analyze_eeg_brainvision_zip(content: bytes) -> dict[str, Any]:
+def analyze_eeg_brainvision_zip(
+    content: bytes,
+    highpass_hz: float = 0.0,
+    lowpass_hz: float = 0.0,
+    notch_hz: float = 0.0,
+) -> dict[str, Any]:
     """Read a flat BrainVision bundle temporarily and return bounded EEG summaries."""
     if not content:
         raise ValueError("The BrainVision ZIP file is empty")
@@ -162,6 +169,9 @@ def analyze_eeg_brainvision_zip(content: bytes) -> dict[str, Any]:
                 raise ValueError(
                     "BrainVision recording exceeds the processing memory limit; use a shorter recording or fewer EEG channels"
                 )
+            filter_settings = validate_filter_settings(
+                sample_rate_hz, highpass_hz, lowpass_hz, notch_hz
+            )
 
             names = [raw.ch_names[index] for index in eeg_picks]
             annotation_count = len(raw.annotations)
@@ -172,15 +182,25 @@ def analyze_eeg_brainvision_zip(content: bytes) -> dict[str, Any]:
                 raise ValueError("BrainVision channel data could not be read consistently")
             if not np.isfinite(data).all():
                 raise ValueError("BrainVision contains non-finite signal samples")
+            data = filter_eeg_data(
+                data, sample_rate_hz, highpass_hz, lowpass_hz, notch_hz
+            )
 
-            channels = [
-                _summarize_channel(names[index], data[index], sample_rate_hz, welch, np)
-                for index in range(data.shape[0])
-            ]
+            channels = []
+            for index in range(data.shape[0]):
+                channel = _summarize_channel(
+                    names[index], data[index], sample_rate_hz, welch, np
+                )
+                details = signal_quality_details(data[index], sample_rate_hz)
+                channel["preview_values"] = details["preview_values"]
+                channel["quality_metrics"] = details["quality_metrics"]
+                channel["quality_flags"].extend(details["quality_flags"])
+                channels.append(channel)
             nyquist = sample_rate_hz / 2.0
             notes = [
                 "MNE-Python converts BrainVision EEG physical values to SI volts; band powers are reported in V^2.",
                 "Marker/annotation count is returned; marker text is not exposed.",
+                "Quality metrics are simple signal heuristics and do not perform validated artifact rejection.",
                 "The three BrainVision component files are processed temporarily and not saved to the NEUROWEAVE vault.",
                 "No diagnosis, seizure prediction or treatment recommendation is produced.",
             ]
@@ -199,6 +219,7 @@ def analyze_eeg_brainvision_zip(content: bytes) -> dict[str, Any]:
                 "channel_count": len(channels),
                 "frequency_resolution_hz": round(sample_rate_hz / min(2048, sample_count), 6),
                 "annotation_count": annotation_count,
+                "filter_settings": filter_settings,
                 "channels": channels,
                 "notes": notes,
             }
