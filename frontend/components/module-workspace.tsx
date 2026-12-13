@@ -1,6 +1,10 @@
 'use client';
 
 import EegSignalLab from "./eeg-signal-lab";
+import EegCsvAnalyzer from "./eeg-csv-analyzer";
+import MriInspector from "./mri-inspector";
+import BloodReportInspector from "./blood-report-inspector";
+import MedicalVault from "./medical-vault";
 import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   Activity, CheckCircle2, FileImage, FileText, Info,
@@ -73,7 +77,17 @@ export default function ModuleWorkspace(props: Props) {
 
       <div className="demo-banner">
         <Info size={16} />
-        <span><b>Demo mode:</b> sample values are synthetic. Selected files stay in this browser session only; this screen does not upload or store medical records.</span>
+        {isEeg ? (
+          <span><b>Research mode:</b> the waveform is synthetic. The CSV/EDF analyzer below sends a selected recording to your authenticated backend for temporary processing; the source file is not saved to the NEUROWEAVE file store. The separate file queue remains local.</span>
+        ) : isMri ? (
+          <span><b>MRI research mode:</b> the inspector below sends one NIfTI volume, DICOM image or single-series DICOM ZIP to your authenticated backend for temporary metadata and slice-preview generation. The source is not saved; the separate file queue remains local.</span>
+        ) : isBlood ? (
+          <span><b>Blood research mode:</b> the sample table is fictional. The PDF extractor below sends a selected text-based report to the authenticated backend for temporary extraction; it is not saved to the vault. The separate file queue stays local.</span>
+        ) : isVault ? (
+          <span><b>Private vault:</b> uploaded files are stored in the authenticated backend's private directory. Listing, download and deletion are restricted to the signed-in owner. No file is published to the static website.</span>
+        ) : (
+          <span><b>Demo mode:</b> sample values are synthetic. Selected files stay in this browser session only; this screen does not upload or store medical records.</span>
+        )}
       </div>
 
       <section className="module-metrics">
@@ -91,7 +105,7 @@ export default function ModuleWorkspace(props: Props) {
           <div className="card-heading">
             <div className="card-icon"><UploadCloud size={18} /></div>
             <div>
-              <h2>{isVault ? 'Add to your file queue' : 'Load a local file'}</h2>
+              <h2>{isVault ? 'Optional local preview' : 'Load a local file'}</h2>
               <p>Choose supported files to preview their metadata.</p>
             </div>
           </div>
@@ -153,7 +167,7 @@ export default function ModuleWorkspace(props: Props) {
               <h2>{isEeg ? 'Signal preview' : isMri ? 'Slice navigator' : isBlood ? 'Example report values' : 'Vault overview'}</h2>
               <p>
                 {isEeg ? 'Illustrative waveform — not a recorded EEG.' :
-                  isMri ? 'Viewer integration is the next engineering milestone.' :
+                  isMri ? 'Upload a scan in the MRI inspector below to generate a temporary central-slice preview.' :
                     isBlood ? 'Fictional values for interface testing only.' :
                       'A safe starting point for document organization.'}
               </p>
@@ -201,6 +215,11 @@ export default function ModuleWorkspace(props: Props) {
           )}
         </section>
       </div>
+
+      {isEeg && <EegCsvAnalyzer />}
+      {isMri && <MriInspector />}
+      {isBlood && <BloodReportInspector />}
+      {isVault && <MedicalVault />}
 
       <section className="workflow-strip">
         <div><span className="workflow-number">01</span><b>Import</b><small>Validate file and format</small></div>

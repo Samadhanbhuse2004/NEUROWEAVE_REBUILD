@@ -1,0 +1,257 @@
+'use client';
+
+import { useEffect, useState, type ChangeEvent } from 'react';
+import { Download, FileText, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
+import styles from './medical-vault.module.css';
+
+type VaultFile = {
+  id: number;
+  original_name: string;
+  mime_type: string;
+  size_bytes: number;
+  sha256: string;
+  created_at: string;
+};
+
+type CsrfResponse = { csrf_token: string };
+type ListResponse = { files: VaultFile[] };
+type ApiError = { detail?: string };
+
+const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+export default function MedicalVault() {
+  const [files, setFiles] = useState<VaultFile[]>([]);
+  const [selected, setSelected] = useState<File[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function loadFiles(quiet = false) {
+    if (!apiBase) {
+      setLoading(false);
+      if (!quiet) setError('Backend URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild the frontend.');
+      return;
+    }
+    if (!quiet) setLoading(true);
+    try {
+      const response = await fetch(apiBase + '/uploads', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      const payload = (await response.json().catch(() => ({}))) as ListResponse & ApiError;
+      if (!response.ok) {
+        throw new Error(
+          response.status === 401
+            ? 'Sign in from the Account page to open your private vault.'
+            : payload.detail || ('Could not load vault files (HTTP ' + response.status + ').'),
+        );
+      }
+      setFiles(payload.files || []);
+      if (!quiet) setError('');
+    } catch (reason) {
+      if (!quiet) setError(reason instanceof Error ? reason.message : 'Unable to load your private vault.');
+    } finally {
+      if (!quiet) setLoading(false);
+    }
+  }
+
+  async function getCsrfToken() {
+    if (!apiBase) throw new Error('Backend URL is not configured.');
+    const response = await fetch(apiBase + '/auth/csrf', {
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    const payload = (await response.json().catch(() => ({}))) as CsrfResponse & ApiError;
+    if (!response.ok || !payload.csrf_token) {
+      throw new Error(payload.detail || 'Your session is missing or expired. Sign in again.');
+    }
+    return payload.csrf_token;
+  }
+
+  useEffect(() => {
+    void loadFiles();
+  }, []);
+
+  function selectFiles(event: ChangeEvent<HTMLInputElement>) {
+    const incoming = Array.from(event.target.files || []);
+    setSelected(incoming);
+    setError('');
+    setNotice('');
+    event.target.value = '';
+  }
+
+  async function uploadSelected() {
+    setError('');
+    setNotice('');
+    if (!selected.length) {
+      setError('Choose one or more files to upload.');
+      return;
+    }
+    const oversized = selected.find(file => file.size > MAX_FILE_BYTES);
+    if (oversized) {
+      setError(oversized.name + ' exceeds the 20 MB default upload limit.');
+      return;
+    }
+
+    setBusy(true);
+    let uploaded = 0;
+    try {
+      const csrfToken = await getCsrfToken();
+      for (const file of selected) {
+        const body = new FormData();
+        body.append('file', file);
+        const response = await fetch(apiBase + '/uploads', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'X-CSRF-Token': csrfToken },
+          body,
+        });
+        const payload = (await response.json().catch(() => ({}))) as ApiError;
+        if (!response.ok) {
+          throw new Error(payload.detail || ('Upload failed for ' + file.name + ' (HTTP ' + response.status + ').'));
+        }
+        uploaded += 1;
+      }
+      setSelected([]);
+      setNotice(uploaded + ' file(s) stored in your private backend vault.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to upload selected files.');
+    } finally {
+      await loadFiles(true);
+      setBusy(false);
+    }
+  }
+
+  async function downloadFile(file: VaultFile) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch(apiBase + '/uploads/' + file.id + '/download', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as ApiError;
+        throw new Error(payload.detail || 'Could not download this file.');
+      }
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = file.original_name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to download this file.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteFile(file: VaultFile) {
+    if (!window.confirm('Delete "' + file.original_name + '" from your private vault?')) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const csrfToken = await getCsrfToken();
+      const response = await fetch(apiBase + '/uploads/' + file.id, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'X-CSRF-Token': csrfToken },
+      });
+      const payload = (await response.json().catch(() => ({}))) as ApiError & { storage_cleanup_pending?: boolean };
+      if (!response.ok) {
+        throw new Error(payload.detail || 'Could not delete this file.');
+      }
+      setNotice(payload.storage_cleanup_pending
+        ? 'File record deleted. Server storage cleanup still needs attention.'
+        : 'File deleted from your private vault.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to delete this file.');
+    } finally {
+      await loadFiles(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={styles.panel} aria-labelledby="medical-vault-title">
+      <div className={styles.heading}>
+        <div>
+          <span className={styles.eyebrow}>AUTHENTICATED · OWNER-SCOPED · PRIVATE STORAGE</span>
+          <h2 id="medical-vault-title">Your private file vault</h2>
+          <p>Upload and manage research files in the backend's private storage. Files are not published to GitHub Pages.</p>
+        </div>
+        <button className={styles.refresh} type="button" onClick={() => void loadFiles()} disabled={loading || busy} aria-label="Refresh vault">
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
+
+      <div className={styles.uploadRow}>
+        <label className={styles.fileField}>
+          <span>Select research files</span>
+          <input
+            type="file"
+            multiple
+            accept=".pdf,.png,.jpg,.jpeg,.csv,.edf,.nii,.nii.gz,.dcm,.zip,.gz"
+            onChange={selectFiles}
+          />
+          <small>{selected.length ? selected.map(file => file.name).join(', ') : 'PDF, CSV, EDF, NIfTI, DICOM, ZIP and image files · 20 MB each'}</small>
+        </label>
+        <button type="button" className={styles.submit} onClick={() => void uploadSelected()} disabled={busy || selected.length === 0}>
+          <UploadCloud size={14} /> {busy ? 'Working…' : 'Upload privately'}
+        </button>
+      </div>
+
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {notice && <p className={styles.success} role="status">{notice}</p>}
+
+      <div className={styles.listHeading}>
+        <b>Stored files</b>
+        <span>{files.length} items</span>
+      </div>
+
+      {loading ? (
+        <p className={styles.empty}>Loading your private file list…</p>
+      ) : files.length === 0 ? (
+        <p className={styles.empty}>No files stored yet. Sign in and upload a de-identified research file.</p>
+      ) : (
+        <div className={styles.fileList}>
+          {files.map(file => (
+            <article className={styles.file} key={file.id}>
+              <span className={styles.fileIcon}><FileText size={17} /></span>
+              <div className={styles.fileCopy}>
+                <b title={file.original_name}>{file.original_name}</b>
+                <small>{formatBytes(file.size_bytes)} · {file.mime_type} · {new Date(file.created_at).toLocaleString()}</small>
+                <small>SHA-256 · {file.sha256.slice(0, 16)}…</small>
+              </div>
+              <div className={styles.actions}>
+                <button type="button" onClick={() => void downloadFile(file)} disabled={busy} aria-label={'Download ' + file.original_name}>
+                  <Download size={14} />
+                </button>
+                <button type="button" onClick={() => void deleteFile(file)} disabled={busy} aria-label={'Delete ' + file.original_name}>
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <p className={styles.disclaimer}>
+        Access is restricted to the signed-in owner for list, download and delete. Do not upload identifiable patient records to this student research prototype. Production use still requires operational security review, encrypted backups, access audit logs and retention policies.
+      </p>
+    </section>
+  );
+}

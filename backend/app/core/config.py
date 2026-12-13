@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     private_upload_dir: str = "private_uploads"
     cors_origins: str = "http://localhost:3000,http://localhost:3001"
     enable_uploads: bool = False
+    enable_ocr: bool = False
     database_url: str = "postgresql+psycopg://localhost/neuroweave_dev"
     jwt_secret: str = "dev-only-change-me"
     jwt_algorithm: str = "HS256"
@@ -19,6 +20,9 @@ class Settings(BaseSettings):
     session_expire_minutes: int = Field(default=60, gt=0)
     session_cookie_secure: bool = False
     session_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    ollama_base_url: str | None = None
+    ollama_model: str = "qwen2.5:7b"
+    ollama_timeout_seconds: int = Field(default=90, ge=5, le=300)
 
     @field_validator("database_url")
     @classmethod

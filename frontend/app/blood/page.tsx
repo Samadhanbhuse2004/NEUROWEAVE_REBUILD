@@ -6,13 +6,13 @@ export default function Page() {
     eyebrow="NEUROWEAVE / LAB INTELLIGENCE"
     title="Blood Report Analytics"
     description="A careful workflow for extracting laboratory values while preserving units, source reference intervals and review history."
-    accept=".pdf,.csv,.xlsx,.jpg,.jpeg,.png"
-    formats={['PDF', 'CSV', 'XLSX', 'JPG / PNG']}
+    accept=".pdf"
+    formats={['Searchable PDF text']}
     metrics={[
-      { label: 'REPORT TYPES', value: '04', note: 'Document and table inputs' },
+      { label: 'REPORT INPUT', value: 'PDF', note: 'Selectable text only · no OCR' },
       { label: 'VALUE REVIEW', value: 'Manual', note: 'Human confirmation required' },
       { label: 'PROVENANCE', value: 'Source', note: 'Keep lab and unit context' },
-      { label: 'CURRENT MODE', value: 'Demo', note: 'Fictional sample values' },
+      { label: 'CURRENT MODE', value: 'Research', note: 'Source-page review required' },
     ]}
   />;
 }

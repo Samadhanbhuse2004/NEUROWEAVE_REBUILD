@@ -1,0 +1,59 @@
+.panel {
+  margin-top: 16px;
+  padding: 20px;
+  border: 1px solid #294354;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #122436, #0e1b2a);
+  color: #dce8ef;
+}
+.heading, .resultTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.eyebrow { color: #70dfca; font: 8px 'DM Mono', monospace; letter-spacing: .13em; }
+.heading h2 { margin: 8px 0 6px; font-size: 17px; }
+.heading p { max-width: 690px; margin: 0; color: #91a6b8; font-size: 10px; line-height: 1.7; }
+.method, .version { flex: 0 0 auto; padding: 6px 9px; border: 1px solid #31574f; border-radius: 20px; color: #83e0cf; font: 8px 'DM Mono', monospace; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr) 180px auto; gap: 12px; align-items: end; margin-top: 18px; }
+.fileField, .rateField { display: grid; gap: 7px; min-width: 0; }
+.fileField > span, .rateField > span { color: #b8c8d3; font-size: 9px; font-weight: 700; }
+.fileField input, .rateField input { width: 100%; min-height: 38px; padding: 9px; border: 1px solid #344c60; border-radius: 7px; background: #0b1724; color: #dce8ef; font: 10px Manrope, sans-serif; }
+.fileField small { color: #8298aa; font-size: 8px; }
+.submit { min-height: 38px; padding: 0 15px; border: 1px solid #68dcc7; border-radius: 7px; background: #68dcc7; color: #092027; font: 700 9px Manrope, sans-serif; cursor: pointer; }
+.submit:disabled { cursor: not-allowed; opacity: .55; }
+.guidance { margin-top: 14px; color: #8399ac; font-size: 9px; line-height: 1.8; }
+.guidance b { color: #c9d7e0; }
+.guidance code { display: inline-block; margin: 0 5px; padding: 2px 6px; border: 1px solid #2d4357; border-radius: 4px; color: #8fe3d4; font: 9px 'DM Mono', monospace; }
+.warning, .error, .success { margin: 12px 0 0; padding: 10px 12px; border-radius: 7px; font-size: 9px; line-height: 1.6; }
+.warning { border: 1px solid #665833; color: #e0c98c; background: #292516; }
+.error { border: 1px solid #754343; color: #ffc0c0; background: #321f23; }
+.success { border: 1px solid #315d54; color: #9ce5d7; background: #132e2d; }
+.results { margin-top: 19px; padding-top: 17px; border-top: 1px solid #2a3f51; }
+.resultTop { align-items: center; }
+.resultTop h3 { margin: 6px 0 0; color: #edf4f7; font-size: 12px; overflow-wrap: anywhere; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+.metrics > div { display: grid; gap: 6px; padding: 10px; border: 1px solid #2a4052; border-radius: 8px; background: #101f2e; }
+.metrics small { color: #8399ac; font: 7px 'DM Mono', monospace; }
+.metrics b { color: #dce9ef; font: 12px 'DM Mono', monospace; }
+.tableWrap { width: 100%; overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; white-space: nowrap; text-align: left; }
+.table th { padding: 9px 8px; border-bottom: 1px solid #385064; color: #8298ab; font: 7px 'DM Mono', monospace; text-transform: uppercase; }
+.table td { padding: 10px 8px; border-bottom: 1px solid #263a4c; color: #c7d6df; font: 8px 'DM Mono', monospace; }
+.table td b { display: block; color: #e6eff3; font-size: 9px; }
+.table td small { display: block; margin-top: 4px; color: #7f96aa; font-size: 7px; }
+.methodNote, .note { margin: 9px 0 0; color: #88a0b2; font-size: 8px; line-height: 1.7; }
+.methodNote { color: #a2b8c8; }
+.disclaimer { margin: 15px 0 0; padding-top: 12px; border-top: 1px solid #293e50; color: #b9aa83; font-size: 8px; line-height: 1.7; }
+@media (max-width: 760px) { .form { grid-template-columns: 1fr 1fr; } .fileField { grid-column: 1 / -1; } .submit { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .panel { padding: 14px; } .heading, .resultTop { display: block; } .method, .version { display: inline-block; margin-top: 10px; } .form, .metrics { grid-template-columns: 1fr 1fr; } .fileField, .submit { grid-column: 1 / -1; } .metrics b { font-size: 10px; } }
+
+
+.rateHint {
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid #344c60;
+  border-radius: 7px;
+  background: #101f2e;
+}
+.rateHint span { color: #8399ac; font-size: 8px; }
+.rateHint b { color: #a9d9d0; font: 9px 'DM Mono', monospace; }
