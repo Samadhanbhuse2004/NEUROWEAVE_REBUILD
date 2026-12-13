@@ -1,11 +1,13 @@
 'use client';
 
+import { API_BASE_URL } from '@/lib/api';
+
 import { useEffect, useState } from 'react';
 import styles from './backend-status.module.css';
 
 type Feature = 'research' | 'vault';
 type Health = { status?: string; research_inspection_enabled?: boolean; uploads_enabled?: boolean; ocr_enabled?: boolean; };
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+const apiBase = API_BASE_URL;
 
 export default function BackendStatus({ feature }: { feature: Feature }) {
   const [state, setState] = useState<'checking' | 'connected' | 'unavailable' | 'not-configured'>('checking');
