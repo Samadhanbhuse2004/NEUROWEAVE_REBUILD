@@ -1,14 +1,19 @@
 # NEUROWEAVE prototype: same-site frontend/API hosts for cookie-based sessions.
-# Free resources are for evaluation only; see README for limits and storage restrictions.
+# Paid API + database + persistent disk retain Vault files; frontend remains on the free web plan.
 services:
   - type: web
     name: neuroweave-api
     runtime: docker
-    plan: free
+    plan: 1c-2g
     region: singapore
     rootDir: backend
+    dockerContext: .
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/v1/health
+    disk:
+      name: neuroweave-private-vault
+      mountPath: /var/data
+      sizeGB: 10
     envVars:
       - key: APP_ENV
         value: production
@@ -21,22 +26,26 @@ services:
       - key: SESSION_COOKIE_SECURE
         value: "true"
       - key: SESSION_COOKIE_SAMESITE
-        value: none
+        value: lax
       - key: CORS_ORIGINS
         value: https://neuroweave-web.onrender.com
+      - key: PRIVATE_UPLOAD_DIR
+        value: /var/data/private_uploads
+      - key: MAX_UPLOAD_MB
+        value: "20"
       - key: ENABLE_EEG_ANALYSIS
         value: "true"
       - key: ENABLE_RESEARCH_INSPECTION
         value: "true"
       - key: ENABLE_UPLOADS
-        value: "false"
+        value: "true"
       - key: ENABLE_OCR
         value: "false"
 
   - type: web
     name: neuroweave-web
     runtime: node
-    plan: free
+    plan: 0.1c-256mb
     region: singapore
     rootDir: frontend
     buildCommand: npm ci && npm run build

@@ -153,3 +153,12 @@ real patient data.
 9. Add deployment hardening, backups and accessibility.
 
 The GitHub Pages workflow builds and publishes the static export from frontend/. The FastAPI backend must be deployed separately; configure the NEXT_PUBLIC_API_URL repository variable and backend CORS/session settings to connect the two.
+
+
+## Render deployment profile and cost
+
+The committed `render.yaml` defines a same-site Next.js web frontend and FastAPI Docker API, plus managed PostgreSQL. The API uses the 1 CPU / 2 GB compute plan and a 10 GB persistent disk mounted at `/var/data`; the Vault upload directory is configured beneath that mount. The database uses the 0.1 CPU / 256 MB paid PostgreSQL plan. The frontend remains on the free web-service plan.
+
+Using Render's published list prices at the time this configuration was prepared, the baseline is approximately **US$33.50/month** before tax and usage-based charges: US$25 for the API, US$6 for PostgreSQL and US$2.50 for the 10 GB service disk; the frontend plan is free. Review the final Render Blueprint plan and billing details before approval. The free API/database configuration was intentionally replaced because free web services have ephemeral filesystems and free PostgreSQL expires after 30 days.
+
+The hosted app uses sibling `onrender.com` frontend/API origins with HTTPS cookies and `SameSite=Lax`. CORS must remain restricted to the exact frontend origin. The Vault stores files on the attached disk, not the container's ephemeral filesystem. Keep using de-identified test/research records only; this prototype is not approved for identifiable patient data.

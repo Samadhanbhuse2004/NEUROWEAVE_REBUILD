@@ -5,7 +5,6 @@ import EegCsvAnalyzer from "./eeg-csv-analyzer";
 import MriInspector from "./mri-inspector";
 import BloodReportInspector from "./blood-report-inspector";
 import MedicalVault from "./medical-vault";
-import { useState } from 'react';
 import {
   Activity, CheckCircle2, FileText, Info, Scan, ShieldCheck, UploadCloud
 } from 'lucide-react';
@@ -54,7 +53,7 @@ export default function ModuleWorkspace(props: Props) {
         ) : isMri ? (
           <span><b>MRI research mode:</b> the inspector below sends one NIfTI volume, DICOM image or single-series DICOM ZIP to your authenticated backend for temporary metadata and slice-preview generation. The source is not saved; select the source in the MRI inspector below.</span>
         ) : isBlood ? (
-          <span><b>Blood research mode:</b> the sample table is fictional. The PDF extractor below sends a selected text-based report to the authenticated backend for temporary extraction; it is not saved to the vault. select the PDF in the report extractor below.</span>
+          <span><b>Blood research mode:</b> the sample table is fictional. The PDF extractor below sends a selected text-based report to the authenticated backend for temporary extraction; it is not saved to the vault. Select the PDF in the report extractor below.</span>
         ) : isVault ? (
           <span><b>Private vault:</b> uploaded files are stored in the authenticated backend's private directory. Listing, download and deletion are restricted to the signed-in owner. No file is published to the static website.</span>
         ) : (
