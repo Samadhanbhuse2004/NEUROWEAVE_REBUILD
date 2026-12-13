@@ -17,14 +17,14 @@ from app.core.security import (
 from app.core.time import utc_now
 from app.db.models import OrganizationMembership, User, UserSession
 from app.db.session import get_db
-from app.schemas.auth import (\n    AccountTypeUpdate,
+from app.schemas.auth import (
+    AccountTypeUpdate,
     CsrfTokenResponse,
     LoginRequest,
     SessionResponse,
     UserCreate,
     UserRead,
 )
-
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
