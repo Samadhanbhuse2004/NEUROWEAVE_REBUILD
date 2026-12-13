@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from pypdf import PdfWriter
 
@@ -115,9 +116,7 @@ class BloodPdfExtractionTests(unittest.TestCase):
 
         content = make_text_pdf([["Hemoglobin 13.8 g/dL 12.0 - 16.0"]])
         with self.assertRaisesRegex(ValueError, "page limit"):
-            with __import__("unittest").mock.patch(
-                "app.services.blood.MAX_PDF_PAGES", 0
-            ):
+            with patch("app.services.blood.MAX_PDF_PAGES", 0):
                 extract_blood_report_pdf(content)
 
     def test_rejects_empty_pdf(self):

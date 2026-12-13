@@ -6,7 +6,7 @@ A student-led, educational neuroscience research workspace focused on organizing
 - Responsive research dashboard with working route-aware navigation.
 - EEG workspace with an illustrative waveform and authenticated CSV + EDF/EDF+ band-power analysis API.
 - MRI workspace with authenticated NIfTI/DICOM metadata inspection and a temporary central axial-slice preview.
-- Blood analytics workspace with fictional sample values and explicit range caveats.
+- Blood analytics workspace with authenticated PDF text extraction, unit/reference interval capture and source-page provenance.
 - Medical vault with browser-local file selection and metadata preview only.
 - Research library links for MNE-Python, OHIF, Orthanc and PhysioNet.
 - Model/tool registry and project team page.
@@ -49,6 +49,14 @@ Limits: 20 MB upload size, 512 DICOM files per ZIP, 128 MB total uncompressed ZI
 
 Source files are processed temporarily; they are not saved to the NEUROWEAVE vault or database. The preview is an intensity-normalized slice for technical inspection, not a radiology viewer or diagnosis.
 
+## Blood laboratory PDF extraction
+
+Endpoint: POST /api/v1/blood/extract with multipart field file. Accepts text-based PDF reports up to 20 MB and 50 pages. Uses pypdf 7.3.1 to extract selectable PDF text; no OCR is performed.
+
+Supported marker names are mapped through a deterministic allowlist. A result row is returned only when its marker and numeric value can be confidently parsed. The output preserves the source-reported name/value, unit if present, reference interval if present, explicit HIGH/LOW flags when included, and the 1-based source page. Missing units and reference ranges remain null; values are never assigned fabricated intervals or automatically classified as abnormal.
+
+Image-only/scanned PDFs may return zero results and a note that OCR is required. This prototype deliberately does not run OCR or infer text from images. Every extracted value and reference interval must be checked against the original report before reuse. Original PDF bytes are processed temporarily and not persisted. No patient identifiers or raw PDF text are returned.
+
 ## Important boundary
 This is an educational research prototype, not a production medical-record system or a clinically validated device. The generic workspace file queue only previews selected file names and sizes in the browser. The separate EEG CSV analyzer transmits a selected CSV to the authenticated API for temporary in-memory processing; it does not save that CSV. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
 
@@ -65,6 +73,7 @@ Open http://localhost:3000.
 - FastAPI backend with registration, Argon2id password hashing and revocable server-side sessions
 - MNE-Python 1.13.2 + SciPy for EDF/EDF+ ingestion and Welch PSD research summaries
 - NiBabel 5.5.0 + pydicom 3.0.2 for NIfTI and DICOM metadata/slice-preview inspection
+- pypdf 7.3.1 for searchable PDF lab-result extraction with source-page tracking
 - Planned: PostgreSQL-backed records, private object storage, Ollama and DICOMweb/OHIF
 
 ## Authentication prototype
@@ -95,7 +104,7 @@ real patient data.
 4. Add authenticated private file storage; never expose uploads through a public static site.
 5. Extend EEG ingestion to BrainVision with MNE-Python, filtering, artifact review and reproducible preprocessing.
 6. Extend MRI preview into a validated multi-planar viewer with image registration and dedicated DICOMweb/OHIF integration.
-7. Add report extraction with source-page references and human confirmation.
+7. Add scanned-report OCR as a separate consented workflow, with image-quality checks, OCR confidence and mandatory human verification.
 8. Add a local AI service through Ollama with explicit model/version and safety boundaries.
 9. Add deployment hardening, backups and accessibility.
 

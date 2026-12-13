@@ -115,7 +115,7 @@ def _parse_result_line(line: str, page_number: int) -> dict[str, Any] | None:
             reference_interval = {"lower": lower, "upper": upper}
             rest = rest[:range_match.start()].strip()
 
-    unit = re.sub(r"[\s,:;]+$", "", rest).strip()
+    unit = re.sub(r"[\s,:;]+$", "", rest).strip() or None
     if unit and not _SAFE_UNIT_RE.fullmatch(unit):
         unit = None
 
@@ -152,7 +152,7 @@ def extract_blood_report_pdf(content: bytes) -> dict[str, Any]:
     if page_count < 1:
         raise ValueError("The PDF contains no pages")
     if page_count > MAX_PDF_PAGES:
-        raise ValueError(f"PDF exceeds the {MAX_PDF_PAGES}-page extraction limit")
+        raise ValueError(f"PDF extraction page limit is {MAX_PDF_PAGES} pages")
 
     results: list[dict[str, Any]] = []
     text_page_count = 0

@@ -3,6 +3,7 @@
 import EegSignalLab from "./eeg-signal-lab";
 import EegCsvAnalyzer from "./eeg-csv-analyzer";
 import MriInspector from "./mri-inspector";
+import BloodReportInspector from "./blood-report-inspector";
 import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   Activity, CheckCircle2, FileImage, FileText, Info,
@@ -79,6 +80,8 @@ export default function ModuleWorkspace(props: Props) {
           <span><b>Research mode:</b> the waveform is synthetic. The CSV/EDF analyzer below sends a selected recording to your authenticated backend for temporary processing; the source file is not saved to the NEUROWEAVE file store. The separate file queue remains local.</span>
         ) : isMri ? (
           <span><b>MRI research mode:</b> the inspector below sends one NIfTI volume, DICOM image or single-series DICOM ZIP to your authenticated backend for temporary metadata and slice-preview generation. The source is not saved; the separate file queue remains local.</span>
+        ) : isBlood ? (
+          <span><b>Blood research mode:</b> the sample table is fictional. The PDF extractor below sends a selected text-based report to the authenticated backend for temporary extraction; it is not saved to the vault. The separate file queue stays local.</span>
         ) : (
           <span><b>Demo mode:</b> sample values are synthetic. Selected files stay in this browser session only; this screen does not upload or store medical records.</span>
         )}
@@ -212,6 +215,7 @@ export default function ModuleWorkspace(props: Props) {
 
       {isEeg && <EegCsvAnalyzer />}
       {isMri && <MriInspector />}
+      {isBlood && <BloodReportInspector />}
 
       <section className="workflow-strip">
         <div><span className="workflow-number">01</span><b>Import</b><small>Validate file and format</small></div>
