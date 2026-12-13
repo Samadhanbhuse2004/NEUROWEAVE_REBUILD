@@ -7,7 +7,7 @@ A student-led, educational neuroscience research workspace focused on organizing
 - EEG workspace with an illustrative waveform and authenticated CSV + EDF/EDF+ band-power analysis API.
 - MRI workspace with authenticated NIfTI/DICOM metadata inspection and a temporary central axial-slice preview.
 - Blood analytics workspace with authenticated PDF text extraction, unit/reference interval capture and source-page provenance.
-- Medical vault with browser-local file selection and metadata preview only.
+- Medical Vault with authenticated private uploads, owner-only file listing/download/delete and path-boundary checks.
 - Research library links for MNE-Python, OHIF, Orthanc and PhysioNet.
 - Model/tool registry and project team page.
 
@@ -56,6 +56,18 @@ Endpoint: POST /api/v1/blood/extract with multipart field file. Accepts text-bas
 Supported marker names are mapped through a deterministic allowlist. A result row is returned only when its marker and numeric value can be confidently parsed. The output preserves the source-reported name/value, unit if present, reference interval if present, explicit HIGH/LOW flags when included, and the 1-based source page. Missing units and reference ranges remain null; values are never assigned fabricated intervals or automatically classified as abnormal.
 
 Image-only/scanned PDFs may return zero results and a note that OCR is required. This prototype deliberately does not run OCR or infer text from images. Every extracted value and reference interval must be checked against the original report before reuse. Original PDF bytes are processed temporarily and not persisted. No patient identifiers or raw PDF text are returned.
+
+## Private Medical Vault API
+
+The backend provides authenticated private file management:
+- POST /api/v1/uploads — stream a bounded file to the private server directory and store metadata/hash in the database.
+- GET /api/v1/uploads — list only the signed-in user's files.
+- GET /api/v1/uploads/{asset_id}/download — owner-only attachment download with no-store and nosniff headers.
+- DELETE /api/v1/uploads/{asset_id} — owner-only deletion with CSRF verification for cookie sessions.
+
+Stored files use UUID-based server filenames, are never served from the frontend static directory, and are path-checked against PRIVATE_UPLOAD_DIR on download/delete. The API rejects cross-user asset access as 404. Delete temporarily quarantines the file while the database row is removed. Uploads remain disabled by default; set ENABLE_UPLOADS=true only in a controlled backend environment.
+
+The vault is not production-ready for identifiable medical records: object-store encryption, backups, retention/consent controls, append-only access auditing, malware scanning, rate limiting and a privacy/security review remain required.
 
 ## Important boundary
 This is an educational research prototype, not a production medical-record system or a clinically validated device. The generic workspace file queue only previews selected file names and sizes in the browser. The separate EEG CSV analyzer transmits a selected CSV to the authenticated API for temporary in-memory processing; it does not save that CSV. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
