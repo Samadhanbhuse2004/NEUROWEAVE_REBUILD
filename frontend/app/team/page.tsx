@@ -8,8 +8,8 @@ export default function Page() {
       <h1 className="page-title">Team & Mission</h1>
       <p className="page-intro">A student-led project exploring how neurological records and research workflows can be made more organized, transparent and understandable.</p>
       <div className="team-grid">
-        <article className="team-card"><div className="team-avatar">SB</div><small>PROJECT ENGINEERING</small><h2>Samadhan Bhuse</h2><p>Platform architecture, data workflows, AI integration and EEG/MRI/Blood module development.</p></article>
-        <article className="team-card"><div className="team-avatar alt">SL</div><small>QUALITY & EXPERIENCE</small><h2>Swayam Lavange</h2><p>Interface review, feature testing, documentation, learning content and presentation support.</p></article>
+        <article className="team-card"><div className="team-avatar">PE</div><small>PROJECT ENGINEERING</small><h2>Platform Engineering</h2><p>Platform architecture, data workflows, AI integration and EEG/MRI/Blood module development.</p></article>
+        <article className="team-card"><div className="team-avatar alt">QE</div><small>QUALITY & EXPERIENCE</small><h2>Quality & Experience</h2><p>Interface review, feature testing, documentation, learning content and presentation support.</p></article>
       </div>
       <div className="section-head"><div><div className="eyebrow">PROJECT PRINCIPLES</div><h2>What guides the build</h2></div></div>
       <div className="principles-grid">
