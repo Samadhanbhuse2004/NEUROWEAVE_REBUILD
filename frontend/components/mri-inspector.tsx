@@ -1,5 +1,7 @@
 'use client';
 
+import { API_BASE_URL } from '@/lib/api';
+
 import { useState, type FormEvent } from 'react';
 import styles from './mri-inspector.module.css';
 import BackendStatus from './backend-status';
@@ -26,7 +28,7 @@ type ApiSuccess = { filename: string; inspection: MriInspection };
 type ApiError = { detail?: string };
 type CsrfResponse = { csrf_token: string };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
+const apiBase = API_BASE_URL;
 
 export default function MriInspector() {
   const [file, setFile] = useState<File | null>(null);
