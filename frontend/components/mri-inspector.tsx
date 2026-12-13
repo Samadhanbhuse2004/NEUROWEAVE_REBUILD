@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import styles from './mri-inspector.module.css';
+import BackendStatus from './backend-status';
 
 type MriInspection = {
   source_format: string;
@@ -25,7 +26,7 @@ type ApiSuccess = { filename: string; inspection: MriInspection };
 type ApiError = { detail?: string };
 type CsrfResponse = { csrf_token: string };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
 
 export default function MriInspector() {
   const [file, setFile] = useState<File | null>(null);
@@ -42,7 +43,7 @@ export default function MriInspector() {
     setInspection(null);
 
     if (!apiBase) {
-      setError('Backend URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild the frontend.');
+      setError('The live backend is not configured. Deploy the API, set NEXT_PUBLIC_API_URL to its HTTPS /api/v1 address, and rebuild the frontend.');
       return;
     }
     if (!file) {
@@ -134,7 +135,7 @@ export default function MriInspector() {
         <b>ZIP rule:</b> include one MR DICOM series only. Archive members are read without extracting paths to disk. Patient identifiers and free-text header fields are not returned.
       </div>
 
-      {!apiBase && <p className={styles.warning}>Backend is not connected in this build. Configure NEXT_PUBLIC_API_URL and redeploy the frontend.</p>}
+      <BackendStatus feature="research" />
       {error && <p className={styles.error} role="alert">{error}</p>}
       {status && <p className={styles.success} role="status">{status}</p>}
 

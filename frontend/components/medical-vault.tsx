@@ -3,6 +3,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, FileText, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import styles from './medical-vault.module.css';
+import BackendStatus from './backend-status';
 
 type VaultFile = {
   id: number;
@@ -17,7 +18,7 @@ type CsrfResponse = { csrf_token: string };
 type ListResponse = { files: VaultFile[] };
 type ApiError = { detail?: string };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 function formatBytes(bytes: number) {
@@ -33,6 +34,7 @@ export default function MedicalVault() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [uploadsEnabled, setUploadsEnabled] = useState(false);
 
   async function loadFiles(quiet = false) {
     if (!apiBase) {
@@ -78,6 +80,13 @@ export default function MedicalVault() {
 
   useEffect(() => {
     void loadFiles();
+    if (!apiBase) return;
+    const controller = new AbortController();
+    fetch(apiBase + '/health', { credentials: 'include', signal: controller.signal })
+      .then(response => { if (!response.ok) throw new Error('Health check failed'); return response.json() as Promise<{ uploads_enabled?: boolean }>; })
+      .then(health => setUploadsEnabled(health.uploads_enabled === true))
+      .catch(() => { if (!controller.signal.aborted) setUploadsEnabled(false); });
+    return () => controller.abort();
   }, []);
 
   function selectFiles(event: ChangeEvent<HTMLInputElement>) {
@@ -91,6 +100,7 @@ export default function MedicalVault() {
   async function uploadSelected() {
     setError('');
     setNotice('');
+    if (!uploadsEnabled) { setError('Private Vault uploads are disabled until durable private storage is configured.'); return; }
     if (!selected.length) {
       setError('Choose one or more files to upload.');
       return;
@@ -198,6 +208,8 @@ export default function MedicalVault() {
         </button>
       </div>
 
+      <BackendStatus feature="vault" />
+
       <div className={styles.uploadRow}>
         <label className={styles.fileField}>
           <span>Select research files</span>
@@ -209,8 +221,8 @@ export default function MedicalVault() {
           />
           <small>{selected.length ? selected.map(file => file.name).join(', ') : 'PDF, CSV, EDF, NIfTI, DICOM, ZIP and image files · 20 MB each'}</small>
         </label>
-        <button type="button" className={styles.submit} onClick={() => void uploadSelected()} disabled={busy || selected.length === 0}>
-          <UploadCloud size={14} /> {busy ? 'Working…' : 'Upload privately'}
+        <button type="button" className={styles.submit} onClick={() => void uploadSelected()} disabled={busy || selected.length === 0 || !uploadsEnabled}>
+          <UploadCloud size={14} /> {busy ? 'Working…' : uploadsEnabled ? 'Upload privately' : 'Storage disabled'}
         </button>
       </div>
 
@@ -250,7 +262,7 @@ export default function MedicalVault() {
       )}
 
       <p className={styles.disclaimer}>
-        Access is restricted to the signed-in owner for list, download and delete. Do not upload identifiable patient records to this student research prototype. Production use still requires operational security review, encrypted backups, access audit logs and retention policies.
+        Stored Vault files are separate from temporary EEG, MRI and PDF inspection uploads. Access is restricted to the signed-in owner for list, download and delete. Do not upload identifiable patient records to this student research prototype. Production use still requires operational security review, encrypted backups, access audit logs and retention policies.
       </p>
     </section>
   );

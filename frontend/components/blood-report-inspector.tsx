@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import styles from './blood-report-inspector.module.css';
+import BackendStatus from './backend-status';
 
 type BloodMarker = {
   marker: string;
@@ -33,7 +34,7 @@ type ApiSuccess = { filename: string; extraction: BloodExtraction };
 type ApiError = { detail?: string };
 type CsrfResponse = { csrf_token: string };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
 
 export default function BloodReportInspector() {
   const [file, setFile] = useState<File | null>(null);
@@ -51,7 +52,7 @@ export default function BloodReportInspector() {
     setExtraction(null);
 
     if (!apiBase) {
-      setError('Backend URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild the frontend.');
+      setError('The live backend is not configured. Deploy the API, set NEXT_PUBLIC_API_URL to its HTTPS /api/v1 address, and rebuild the frontend.');
       return;
     }
     if (!file) {
@@ -109,7 +110,7 @@ export default function BloodReportInspector() {
     <section className={styles.panel} aria-labelledby="blood-extractor-title">
       <div className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>PDF TEXT EXTRACTION · HUMAN REVIEW REQUIRED</span>
+          <span className={styles.eyebrow}>PDF TEXT + OPTIONAL OCR · HUMAN REVIEW REQUIRED</span>
           <h2 id="blood-extractor-title">Laboratory report extractor</h2>
           <p>Extract supported numeric results with their original units, reported reference intervals and source page numbers.</p>
         </div>
@@ -144,7 +145,7 @@ export default function BloodReportInspector() {
         <b>Privacy + provenance:</b> by default, supported marker rows are extracted from selectable PDF text only. Optional OCR is restricted to pages with no selectable text. Each result keeps its source page; OCR results include confidence and require manual verification.
       </div>
 
-      {!apiBase && <p className={styles.warning}>Backend is not connected in this build. Configure NEXT_PUBLIC_API_URL and redeploy.</p>}
+      <BackendStatus feature="research" />
       {error && <p className={styles.error} role="alert">{error}</p>}
       {status && <p className={styles.success} role="status">{status}</p>}
 

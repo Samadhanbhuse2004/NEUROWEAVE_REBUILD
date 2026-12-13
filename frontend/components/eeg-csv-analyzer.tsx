@@ -88,7 +88,7 @@ export default function EegCsvAnalyzer() {
       return;
     }
     if (!file) {
-      setError('Choose a CSV file first.');
+      setError('Choose an EEG recording file first.');
       return;
     }
     const extension = file.name.toLowerCase().split('.').pop();
@@ -100,7 +100,7 @@ export default function EegCsvAnalyzer() {
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
-      setError('The default backend file limit is 20 MB. Choose a smaller CSV.');
+      setError('The default backend file limit is 20 MB. Choose a smaller recording.');
       return;
     }
 
@@ -152,7 +152,7 @@ export default function EegCsvAnalyzer() {
     <section className={styles.panel} aria-labelledby="eeg-csv-title">
       <div className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>REAL CSV PIPELINE · RESEARCH ONLY</span>
+          <span className={styles.eyebrow}>EEG SIGNAL PIPELINE · RESEARCH ONLY</span>
           <h2 id="eeg-csv-title">Analyze an EEG CSV</h2>
           <p>Upload a wide-format CSV, EDF/EDF+ or a BrainVision ZIP bundle (.vhdr, .eeg, .vmrk). CSV needs a sampling-rate entry; EDF and BrainVision read it from their headers.</p>
         </div>
@@ -161,7 +161,7 @@ export default function EegCsvAnalyzer() {
 
       <form className={styles.form} onSubmit={submit}>
         <label className={styles.fileField}>
-          <span>EEG CSV file</span>
+          <span>EEG recording file</span>
           <input
             type="file"
             accept=".csv,.edf,.zip,text/csv,application/zip,application/octet-stream"
@@ -172,7 +172,7 @@ export default function EegCsvAnalyzer() {
               setStatus('');
             }}
           />
-          <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'CSV only · up to 20 MB · at least 64 rows'}</small>
+          <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'CSV (64–100,000 samples), EDF/EDF+ or BrainVision ZIP · up to 20 MB'}</small>
         </label>
 
         {(!file || file.name.toLowerCase().endsWith('.csv')) ? (
@@ -191,12 +191,12 @@ export default function EegCsvAnalyzer() {
         ) : (
           <div className={styles.rateHint}>
             <span>Sampling rate</span>
-            <b>Read from EDF header</b>
+            <b>Read from EDF / BrainVision header</b>
           </div>
         )}
 
         <button className={styles.submit} type="submit" disabled={busy || !file}>
-          {busy ? 'Analyzing CSV…' : 'Run EEG analysis'}
+          {busy ? 'Analyzing recording…' : 'Run EEG analysis'}
         </button>
       </form>
 

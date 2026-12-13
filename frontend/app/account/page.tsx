@@ -6,7 +6,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 type Account = { id: number; email: string; created_at: string };
 type AuthResponse = { user: Account; csrf_token: string };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
 
 export default function AccountPage() {
   const [account, setAccount] = useState<Account | null>(null);

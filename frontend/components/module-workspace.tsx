@@ -5,10 +5,9 @@ import EegCsvAnalyzer from "./eeg-csv-analyzer";
 import MriInspector from "./mri-inspector";
 import BloodReportInspector from "./blood-report-inspector";
 import MedicalVault from "./medical-vault";
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import {
-  Activity, CheckCircle2, FileImage, FileText, Info,
-  Scan, ShieldCheck, Trash2, UploadCloud
+  Activity, CheckCircle2, FileText, Info, Scan, ShieldCheck, UploadCloud
 } from 'lucide-react';
 
 type Kind = 'eeg' | 'mri' | 'blood' | 'vault';
@@ -30,34 +29,7 @@ const sampleBlood = [
   { name: 'Platelets', value: '2.4', unit: 'lakh/µL', range: '1.5–4.5*' },
 ];
 
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export default function ModuleWorkspace(props: Props) {
-  const [files, setFiles] = useState<File[]>([]);
-  const [slice, setSlice] = useState(18);
-  const [notice, setNotice] = useState('');
-
-  const totalSize = useMemo(
-    () => files.reduce((sum, file) => sum + file.size, 0),
-    [files]
-  );
-
-  function addFiles(event: ChangeEvent<HTMLInputElement>) {
-    const incoming = Array.from(event.target.files ?? []);
-    if (incoming.length) {
-      setFiles(current => [...current, ...incoming].slice(0, 10));
-      setNotice('Files added to this browser preview. Nothing has been uploaded.');
-    }
-    event.target.value = '';
-  }
-
-  function removeFile(index: number) {
-    setFiles(current => current.filter((_, fileIndex) => fileIndex !== index));
-  }
 
   const isEeg = props.kind === 'eeg';
   const isMri = props.kind === 'mri';
@@ -78,11 +50,11 @@ export default function ModuleWorkspace(props: Props) {
       <div className="demo-banner">
         <Info size={16} />
         {isEeg ? (
-          <span><b>Research mode:</b> the waveform is synthetic. The CSV/EDF analyzer below sends a selected recording to your authenticated backend for temporary processing; the source file is not saved to the NEUROWEAVE file store. The separate file queue remains local.</span>
+          <span><b>Research mode:</b> the waveform is synthetic. The CSV/EDF analyzer below sends a selected recording to your authenticated backend for temporary processing; the source file is not saved to the NEUROWEAVE file store. Use the dedicated EEG form below; there is no separate browser-only file queue.</span>
         ) : isMri ? (
-          <span><b>MRI research mode:</b> the inspector below sends one NIfTI volume, DICOM image or single-series DICOM ZIP to your authenticated backend for temporary metadata and slice-preview generation. The source is not saved; the separate file queue remains local.</span>
+          <span><b>MRI research mode:</b> the inspector below sends one NIfTI volume, DICOM image or single-series DICOM ZIP to your authenticated backend for temporary metadata and slice-preview generation. The source is not saved; select the source in the MRI inspector below.</span>
         ) : isBlood ? (
-          <span><b>Blood research mode:</b> the sample table is fictional. The PDF extractor below sends a selected text-based report to the authenticated backend for temporary extraction; it is not saved to the vault. The separate file queue stays local.</span>
+          <span><b>Blood research mode:</b> the sample table is fictional. The PDF extractor below sends a selected text-based report to the authenticated backend for temporary extraction; it is not saved to the vault. select the PDF in the report extractor below.</span>
         ) : isVault ? (
           <span><b>Private vault:</b> uploaded files are stored in the authenticated backend's private directory. Listing, download and deletion are restricted to the signed-in owner. No file is published to the static website.</span>
         ) : (
@@ -105,57 +77,20 @@ export default function ModuleWorkspace(props: Props) {
           <div className="card-heading">
             <div className="card-icon"><UploadCloud size={18} /></div>
             <div>
-              <h2>{isVault ? 'Optional local preview' : 'Load a local file'}</h2>
-              <p>Choose supported files to preview their metadata.</p>
+              <h2>{isVault ? 'Private file storage' : isEeg ? 'EEG recording input' : isMri ? 'MRI scan input' : 'Laboratory PDF input'}</h2>
+              <p>{isVault ? 'Use the authenticated Vault panel below to store and manage files.' : isEeg ? 'Choose one supported recording in the EEG analyzer below.' : isMri ? 'Choose one supported NIfTI or DICOM file in the MRI inspector below.' : 'Choose one PDF report in the laboratory extractor below.'}</p>
             </div>
           </div>
-
-          <label className="drop-zone">
-            <input type="file" accept={props.accept} multiple onChange={addFiles} />
+          <div className="drop-zone" aria-label="Dedicated file handling guidance">
             <UploadCloud size={27} />
-            <b>Choose files</b>
-            <span>or browse from this Mac</span>
+            <b>{isVault ? 'Private upload' : isEeg ? 'Run EEG analysis' : isMri ? 'Inspect MRI file' : 'Extract lab results'}</b>
+            <span>{isVault ? 'Owner-only storage and file management' : 'Use the dedicated form further down this page'}</span>
             <small>{props.formats.join(' · ')}</small>
-          </label>
-
+          </div>
           <div className="privacy-note">
             <ShieldCheck size={15} />
-            <span>Local preview only · no network upload · cleared when this page is refreshed</span>
+            <span>{isVault ? 'Files are stored only when durable private storage is enabled.' : 'This is guidance only; the dedicated form below handles the actual file and backend request.'}</span>
           </div>
-
-          {notice && <p className="inline-notice" role="status">{notice}</p>}
-
-          <div className="file-list-heading">
-            <b>Selected files</b>
-            <span>{files.length}/10</span>
-          </div>
-
-          {files.length === 0 ? (
-            <div className="empty-files"><FileText size={19} /><span>No files selected yet</span></div>
-          ) : (
-            <div className="selected-files">
-              {files.map((file, index) => (
-                <div className="selected-file" key={`${file.name}-${file.lastModified}-${index}`}>
-                  <div className="file-kind-icon">
-                    {file.type.startsWith('image/') ? <FileImage size={17} /> : <FileText size={17} />}
-                  </div>
-                  <div className="file-meta">
-                    <b title={file.name}>{file.name}</b>
-                    <small>{formatBytes(file.size)} · {file.type || 'File type not reported'}</small>
-                  </div>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Remove ${file.name}`}
-                    onClick={() => removeFile(index)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              ))}
-              <div className="queue-total">Queue size <b>{formatBytes(totalSize)}</b></div>
-            </div>
-          )}
         </section>
 
         <section className="workspace-card analysis-card">
@@ -164,10 +99,10 @@ export default function ModuleWorkspace(props: Props) {
               {isEeg ? <Activity size={18} /> : isMri ? <Scan size={18} /> : <FileText size={18} />}
             </div>
             <div>
-              <h2>{isEeg ? 'Signal preview' : isMri ? 'Slice navigator' : isBlood ? 'Example report values' : 'Vault overview'}</h2>
+              <h2>{isEeg ? 'Signal preview' : isMri ? 'Imaging preview status' : isBlood ? 'Example report values' : 'Vault overview'}</h2>
               <p>
                 {isEeg ? 'Illustrative waveform — not a recorded EEG.' :
-                  isMri ? 'Upload a scan in the MRI inspector below to generate a temporary central-slice preview.' :
+                  isMri ? 'No scan loaded yet. The MRI inspector below generates axial, coronal and sagittal previews from a supported file.' :
                     isBlood ? 'Fictional values for interface testing only.' :
                       'A safe starting point for document organization.'}
               </p>
@@ -177,14 +112,10 @@ export default function ModuleWorkspace(props: Props) {
           {isEeg && <EegSignalLab />}
 
           {isMri && (
-            <div className="mri-demo">
-              <div className="mri-slice"><span>ILLUSTRATIVE VIEW ONLY</span><div className="mri-brain" /></div>
-              <div className="slice-caption"><span>Axial orientation · sample navigation</span><b>Slice {slice} / 36</b></div>
-              <label className="control-row">
-                <span>Browse slices</span><b>{slice}</b>
-                <input type="range" min="1" max="36" value={slice} onChange={event => setSlice(Number(event.target.value))} />
-              </label>
-              <div className="viewer-footnote">No patient scan is loaded. DICOM/NIfTI rendering and window-level controls will be integrated in a later phase.</div>
+            <div className="vault-benefits">
+              <div><CheckCircle2 size={17} /><span><b>No scan loaded</b><small>Choose a .nii, .nii.gz, .dcm or single-series DICOM ZIP below.</small></span></div>
+              <div><CheckCircle2 size={17} /><span><b>3-plane preview</b><small>The MRI inspector returns axial, coronal and sagittal central slices.</small></span></div>
+              <div><CheckCircle2 size={17} /><span><b>Temporary processing</b><small>Source images are not automatically stored in the Vault.</small></span></div>
             </div>
           )}
 
