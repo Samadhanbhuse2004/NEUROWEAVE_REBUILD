@@ -72,8 +72,8 @@ export function Sidebar() {
       </nav>
 
       <div className="sidebar-bottom">
-        <div className="avatar">SB</div>
-        <div><b>Samadhan Bhuse</b><small>Project workspace</small></div>
+        <div className="avatar" aria-hidden="true">NW</div>
+        <div><b>Research workspace</b><small>Private prototype</small></div>
         <span className="online" title="Local prototype" />
       </div>
     </aside>
