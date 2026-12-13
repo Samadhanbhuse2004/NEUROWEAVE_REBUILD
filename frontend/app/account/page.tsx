@@ -10,9 +10,21 @@ type AuthResponse = { user: Account; csrf_token: string };
 
 const apiConfigured = Boolean(apiUrl('/auth/me'));
 
+async function responseError(response: Response, fallback: string): Promise<string> {
+  try {
+    const payload = await response.json();
+    return typeof payload.detail === 'string' ? payload.detail : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function readableError(reason: unknown, fallback: string): string {
   if (reason instanceof Error && reason.name === 'TimeoutError') {
-    return 'The backend is taking longer than expected to respond. It may be waking from idle. The sign-in form is still available; retry your request.';
+    return 'The backend is taking longer than expected to respond. It may be waking from idle. Wait a moment, then retry.';
+  }
+  if (reason instanceof TypeError) {
+    return 'Cannot reach the API. Check your internet connection and confirm the backend is online. If this continues, the browser may be blocking cross-site requests.';
   }
   return reason instanceof Error ? reason.message : fallback;
 }
@@ -96,8 +108,7 @@ export default function AccountPage() {
           body: JSON.stringify({ email, password, account_type: accountType }),
         });
         if (!registration.ok) {
-          const result = await registration.json();
-          throw new Error(result.detail || 'Registration failed.');
+          throw new Error(await responseError(registration, 'Registration failed. Please check your details and try again.'));
         }
       }
 
@@ -107,10 +118,24 @@ export default function AccountPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.detail || 'Sign in failed.');
+      if (!response.ok) {
+        const message = await responseError(response, 'Sign in failed. Check your email and password.');
+        throw new Error(registering
+          ? `Your account may have been created, but sign-in failed: ${message} You can switch to Sign in and try again.`
+          : message);
+      }
 
-      const session = result as AuthResponse;
+      const session = await response.json() as AuthResponse;
+      // Confirm the browser actually retained and sends the HTTP-only session
+      // cookie. This catches third-party-cookie restrictions before redirecting.
+      const verification = await fetchWithTimeout(apiUrl('/auth/me'), {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!verification.ok) {
+        throw new Error('The API accepted your credentials, but this browser did not send back the session cookie. Cross-site cookie restrictions may be blocking sign-in. Try allowing third-party cookies for this site, or use a same-site deployment.');
+      }
+
       setAccount(session.user);
       setCsrfToken(session.csrf_token);
       setPassword('');
@@ -247,9 +272,10 @@ export default function AccountPage() {
             <button
               className="account-toggle"
               type="button"
-              onClick={() => { setRegistering(value => !value); setError(''); setNotice(''); }}
+              aria-expanded={registering}
+              onClick={() => { setRegistering(value => !value); setError(''); setNotice(''); setPassword(''); }}
             >
-              {registering ? 'Already registered? Sign in' : 'New user? Register'}
+              {registering ? 'Already have an account? Sign in' : 'New here? Create a Patient or Researcher account'}
             </button>
           </>
         )}
