@@ -43,6 +43,65 @@ type ApiHealth = { status: string; eeg_analysis_enabled?: boolean };
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
 
+const BAND_NAMES = ['delta', 'theta', 'alpha', 'beta', 'gamma'] as const;
+
+function safeFileStem(filename: string) {
+  return filename
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .slice(0, 80) || 'eeg-analysis';
+}
+
+function downloadTextFile(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
+function toAnalysisCsv(filename: string, analysis: EegAnalysis) {
+  const escapeCell = (value: string | number | undefined) =>
+    '"' + String(value ?? '').replace(/"/g, '""') + '"';
+  const header = [
+    'file_name', 'processor_version', 'source_format', 'analysis_method',
+    'sample_rate_hz', 'sample_count', 'duration_seconds',
+    'frequency_resolution_hz', 'channel', 'mean', 'standard_deviation',
+    'peak_to_peak', 'signal_units', 'quality_flags',
+    ...BAND_NAMES.map(band => band + '_relative_percent'),
+  ];
+  const rows = analysis.channels.map(channel => [
+    filename,
+    analysis.processor_version,
+    analysis.source_format || 'CSV',
+    analysis.analysis_method,
+    analysis.sample_rate_hz,
+    analysis.sample_count,
+    analysis.duration_seconds,
+    analysis.frequency_resolution_hz,
+    channel.name,
+    channel.mean,
+    channel.standard_deviation,
+    channel.peak_to_peak,
+    channel.signal_units || 'source units',
+    channel.quality_flags.join('; '),
+    ...BAND_NAMES.map(band => (
+      channel.bands[band]?.resolvable
+        ? channel.bands[band].relative_percent
+        : ''
+    )),
+  ]);
+  return '\uFEFF' + [header, ...rows]
+    .map(row => row.map(escapeCell).join(','))
+    .join('\r\n');
+}
+
+
 export default function EegCsvAnalyzer() {
   const [file, setFile] = useState<File | null>(null);
   const [sampleRate, setSampleRate] = useState('256');
@@ -230,6 +289,31 @@ export default function EegCsvAnalyzer() {
               <h3>{filename}</h3>
             </div>
             <span className={styles.version}>Processor {analysis.processor_version}</span>
+          </div>
+
+          <div className={styles.exportActions} aria-label="Export EEG analysis results">
+            <button
+              type="button"
+              className={styles.exportButton}
+              onClick={() => downloadTextFile(
+                safeFileStem(filename) + '_analysis.json',
+                JSON.stringify({ filename, analysis }, null, 2),
+                'application/json;charset=utf-8',
+              )}
+            >
+              Download JSON
+            </button>
+            <button
+              type="button"
+              className={styles.exportButton}
+              onClick={() => downloadTextFile(
+                safeFileStem(filename) + '_analysis.csv',
+                toAnalysisCsv(filename, analysis),
+                'text/csv;charset=utf-8',
+              )}
+            >
+              Download CSV
+            </button>
           </div>
 
           <div className={styles.metrics}>
