@@ -13,7 +13,8 @@ export default function AccountPage() {
   const [csrfToken, setCsrfToken] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [registering, setRegistering] = useState(false);\n  const [accountType, setAccountType] = useState<'patient' | 'researcher'>('patient');
+  const [registering, setRegistering] = useState(false);
+  const [accountType, setAccountType] = useState<'patient' | 'researcher'>('patient');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('Checking session…');
   const [error, setError] = useState('');
@@ -72,7 +73,7 @@ export default function AccountPage() {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email, password, account_type: accountType }),
         });
         if (!registration.ok) {
           const result = await registration.json();
