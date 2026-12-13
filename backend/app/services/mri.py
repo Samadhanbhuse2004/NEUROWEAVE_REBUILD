@@ -325,8 +325,10 @@ def inspect_mri_file(filename: str, content: bytes) -> dict[str, Any]:
                     continue
                 try:
                     payload = archive.read(item)
-                    datasets.append(_read_dicom_dataset(payload))
-                except ValueError:
+                    dataset = _read_dicom_dataset(payload)
+                    if hasattr(dataset, "PixelData") and getattr(dataset, "Modality", None):
+                        datasets.append(dataset)
+                except (ValueError, zipfile.BadZipFile, RuntimeError):
                     continue
         if not datasets:
             raise ValueError("ZIP archive contains no readable DICOM images")
