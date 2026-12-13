@@ -3,12 +3,14 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_csrf
 from app.core.config import settings
-from app.db.models import FileAsset, User
+from app.db.models import Analysis, FileAsset, User
 from app.db.session import get_db
 from app.services.eeg import analyze_eeg_csv
 from app.services.eeg_edf import analyze_eeg_edf
@@ -121,6 +123,134 @@ async def upload_private_file(
     finally:
         if temporary_created:
             temporary_target.unlink(missing_ok=True)
+
+
+
+
+def _private_asset_path(asset: FileAsset) -> Path:
+    root = Path(settings.private_upload_dir).resolve()
+    target = Path(asset.stored_path).resolve()
+    if target.parent != root or target == root:
+        raise HTTPException(status_code=500, detail="Stored file path failed the private-storage boundary check")
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Stored file is missing")
+    return target
+
+
+@router.get("/uploads", tags=["vault"])
+def list_private_files(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """List only file assets owned by the authenticated user."""
+    assets = db.scalars(
+        select(FileAsset)
+        .where(FileAsset.user_id == user.id)
+        .order_by(FileAsset.created_at.desc(), FileAsset.id.desc())
+    ).all()
+    return {
+        "files": [
+            {
+                "id": asset.id,
+                "original_name": asset.original_name,
+                "mime_type": asset.mime_type,
+                "size_bytes": asset.size_bytes,
+                "sha256": asset.sha256,
+                "created_at": asset.created_at.isoformat(),
+            }
+            for asset in assets
+        ]
+    }
+
+
+@router.get("/uploads/{asset_id}/download", tags=["vault"])
+def download_private_file(
+    asset_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Download an owned private asset as an attachment."""
+    asset = db.scalar(
+        select(FileAsset).where(
+            FileAsset.id == asset_id,
+            FileAsset.user_id == user.id,
+        )
+    )
+    if asset is None:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    path = _private_asset_path(asset)
+    return FileResponse(
+        path=path,
+        media_type=asset.mime_type or "application/octet-stream",
+        filename=asset.original_name,
+        headers={
+            "Cache-Control": "no-store, private",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.delete("/uploads/{asset_id}", tags=["vault"])
+def delete_private_file(
+    asset_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_csrf),
+):
+    """Delete only an owned file; temporarily quarantine the path during DB deletion."""
+    asset = db.scalar(
+        select(FileAsset).where(
+            FileAsset.id == asset_id,
+            FileAsset.user_id == user.id,
+        )
+    )
+    if asset is None:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    referenced = db.scalar(
+        select(Analysis.id)
+        .where(
+            Analysis.file_id == asset.id,
+            Analysis.user_id == user.id,
+        )
+        .limit(1)
+    )
+    if referenced is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="File is referenced by an analysis and cannot be deleted yet",
+        )
+
+    path = _private_asset_path(asset)
+    quarantine = path.with_name(f".{path.name}.{uuid4().hex}.deleting")
+    try:
+        path.replace(quarantine)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Could not quarantine the private file for deletion") from exc
+
+    try:
+        db.delete(asset)
+        db.commit()
+    except Exception:
+        db.rollback()
+        try:
+            quarantine.replace(path)
+        except OSError:
+            pass
+        raise
+
+    cleanup_pending = False
+    try:
+        quarantine.unlink(missing_ok=True)
+    except OSError:
+        cleanup_pending = True
+
+    return {
+        "deleted": True,
+        "asset_id": asset_id,
+        "storage_cleanup_pending": cleanup_pending,
+    }
 
 
 @router.post("/eeg/analyze", tags=["eeg"])
