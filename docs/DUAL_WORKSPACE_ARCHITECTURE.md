@@ -204,6 +204,10 @@ The two-workspace milestone is complete only when:
 - No feature description implies validated diagnosis or treatment advice.
 
 
+### Patient dashboard implementation status
+
+The `/patient` page now reads the signed-in user's own Vault metadata and presents a recent-file list, extension-based category counts and Vault-added dates. This is an upload-history view only, not a medical timeline or clinical interpretation. It respects the existing owner-only Vault API; it does not expose files to lab members.
+
 ## 10. Implementation status — 13 December 2026
 
 The following first backend milestone has been added to the repository:
