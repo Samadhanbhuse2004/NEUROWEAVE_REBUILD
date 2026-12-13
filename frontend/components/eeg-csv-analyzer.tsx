@@ -153,7 +153,7 @@ export default function EegCsvAnalyzer() {
       <div className={styles.heading}>
         <div>
           <span className={styles.eyebrow}>EEG SIGNAL PIPELINE · RESEARCH ONLY</span>
-          <h2 id="eeg-csv-title">Analyze an EEG CSV</h2>
+          <h2 id="eeg-csv-title">Analyze an EEG recording</h2>
           <p>Upload a wide-format CSV, EDF/EDF+ or a BrainVision ZIP bundle (.vhdr, .eeg, .vmrk). CSV needs a sampling-rate entry; EDF and BrainVision read it from their headers.</p>
         </div>
         <span className={styles.method}>Welch PSD</span>
@@ -203,6 +203,10 @@ export default function EegCsvAnalyzer() {
       <div className={styles.guidance}>
         <b>CSV format:</b> header row + numeric sample rows, e.g. <code>sample,time_s,Fp1,Fp2</code>. <b>EDF:</b> MNE reads EEG channel types, sample rate and EDF+ annotation count from the recording. <b>BrainVision ZIP:</b> include exactly one flat .vhdr, .eeg and .vmrk triplet. Analysis is limited to 32 EEG channels and a bounded in-memory sample budget.
       </div>
+
+      <p className={styles.methodNote}>
+        New to testing? <a className={styles.sampleDownload} href="https://raw.githubusercontent.com/Samadhanbhuse2004/NEUROWEAVE_REBUILD/main/neuroweave_synthetic_eeg.csv">Download the synthetic 256 Hz CSV sample</a>. It contains 1,024 simulated samples across three channels and is not clinical data.
+      </p>
 
       {!apiBase ? (
         <p className={styles.warning}>Backend not connected: GitHub Pages hosts only this static website. Deploy the FastAPI service, then set the GitHub Actions variable NEXT_PUBLIC_API_URL to its HTTPS API base ending in /api/v1 and redeploy.</p>
