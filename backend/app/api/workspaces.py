@@ -282,6 +282,38 @@ def remove_organization_member(
     return None
 
 
+
+
+@router.post(
+    "/organizations/{organization_id}/leave",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def leave_organization(
+    organization_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_csrf),
+):
+    membership = _membership(db, organization_id, user.id)
+    if membership.role == "owner":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The owner must transfer ownership before leaving the lab",
+        )
+    _write_audit(
+        db,
+        actor_user_id=user.id,
+        organization_id=organization_id,
+        action="organization.member_left",
+        resource_type="user",
+        resource_id=user.id,
+        details={"previous_role": membership.role},
+    )
+    db.delete(membership)
+    db.commit()
+    return None
+
+
 @router.get("/organizations/{organization_id}/audit")
 def list_organization_audit(
     organization_id: int,
