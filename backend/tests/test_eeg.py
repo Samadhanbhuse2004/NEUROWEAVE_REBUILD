@@ -37,7 +37,7 @@ class EegCsvAnalysisTests(unittest.TestCase):
             analyze_eeg_csv(content, 128)
 
     def test_rejects_missing_and_non_finite_values(self):
-        missing = ("Fp1\n" + "\n".join(["0.1"] * 70 + [""]) + "\n").encode()
+        missing = ("Fp1,Fp2\n" + "\n".join(["0.1,0.2"] * 70 + [",0.2"]) + "\n").encode()
         with self.assertRaises(ValueError):
             analyze_eeg_csv(missing, 128)
 
