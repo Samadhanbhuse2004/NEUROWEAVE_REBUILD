@@ -12,6 +12,7 @@ from app.db.models import FileAsset, User
 from app.db.session import get_db
 from app.services.eeg import analyze_eeg_csv
 from app.services.eeg_edf import analyze_eeg_edf
+from app.services.mri import inspect_mri_file
 
 router = APIRouter()
 
@@ -168,6 +169,60 @@ async def analyze_eeg_csv_file(
         return {
             "filename": original_name,
             "analysis": analysis,
+            "storage": "not_persisted",
+        }
+    finally:
+        await file.close()
+
+
+@router.post("/mri/inspect", tags=["mri"])
+async def inspect_mri_upload(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_csrf),
+):
+    """Inspect one NIfTI/DICOM MRI input and return metadata plus a central slice preview."""
+    if not settings.enable_uploads:
+        raise HTTPException(
+            status_code=403,
+            detail="MRI inspection is disabled. Enable uploads only in a controlled research environment.",
+        )
+
+    original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
+    if not original_name or len(original_name) > 255:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+    lower_name = original_name.lower()
+    supported = (
+        lower_name.endswith(".nii")
+        or lower_name.endswith(".nii.gz")
+        or lower_name.endswith(".dcm")
+        or lower_name.endswith(".zip")
+    )
+    if not supported:
+        raise HTTPException(
+            status_code=415,
+            detail="MRI inspection accepts NIfTI (.nii/.nii.gz), DICOM (.dcm) or DICOM ZIP (.zip)",
+        )
+
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    try:
+        content = await file.read(max_bytes + 1)
+        if not content:
+            raise HTTPException(status_code=400, detail="Empty MRI file")
+        if len(content) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds {settings.max_upload_mb} MB limit",
+            )
+        try:
+            result = await run_in_threadpool(inspect_mri_file, original_name, content)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "filename": original_name,
+            "inspection": result,
             "storage": "not_persisted",
         }
     finally:
