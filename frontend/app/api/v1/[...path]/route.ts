@@ -1,4 +1,4 @@
-const API_ORIGIN = (process.env.NEUROWEAVE_API_ORIGIN?.trim() || "https://neuroweave-api-vive.onrender.com").replace(/\\/+$/, "");
+const API_ORIGIN = (process.env.NEUROWEAVE_API_ORIGIN?.trim() || "https://neuroweave-api-vive.onrender.com").replace(/\/+$/, "");
 const PUBLIC_APP_ORIGIN = (process.env.NEUROWEAVE_PUBLIC_ORIGIN?.trim() || "https://neuroweave-rebuild.vercel.app").replace(/\\/+$/, "");
 
 type RouteContext = { params: Promise<{ path: string[] }> };
