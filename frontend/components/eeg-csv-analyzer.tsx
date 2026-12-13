@@ -232,6 +232,31 @@ export default function EegCsvAnalyzer() {
             <span className={styles.version}>Processor {analysis.processor_version}</span>
           </div>
 
+          <div className={styles.exportActions} aria-label="Export EEG analysis results">
+            <button
+              type="button"
+              className={styles.exportButton}
+              onClick={() => downloadTextFile(
+                safeFileStem(filename) + '_analysis.json',
+                JSON.stringify({ filename, analysis }, null, 2),
+                'application/json;charset=utf-8',
+              )}
+            >
+              Download JSON
+            </button>
+            <button
+              type="button"
+              className={styles.exportButton}
+              onClick={() => downloadTextFile(
+                safeFileStem(filename) + '_analysis.csv',
+                toAnalysisCsv(filename, analysis),
+                'text/csv;charset=utf-8',
+              )}
+            >
+              Download CSV
+            </button>
+          </div>
+
           <div className={styles.metrics}>
             <div><small>FORMAT / CHANNELS</small><b>{analysis.source_format || 'CSV'} · {analysis.channel_count}</b></div>
             <div><small>SAMPLES</small><b>{analysis.sample_count.toLocaleString()}</b></div>
