@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import styles from './eeg-csv-analyzer.module.css';
 
 type BandResult = {
@@ -39,8 +39,9 @@ type EegAnalysis = {
 type ApiError = { detail?: string };
 type ApiSuccess = { filename: string; analysis: EegAnalysis };
 type CsrfResponse = { csrf_token: string };
+type ApiHealth = { status: string; eeg_analysis_enabled?: boolean };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
 
 export default function EegCsvAnalyzer() {
   const [file, setFile] = useState<File | null>(null);
@@ -50,6 +51,31 @@ export default function EegCsvAnalyzer() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [backendState, setBackendState] = useState<'checking' | 'connected' | 'unavailable' | 'not-configured'>('checking');
+  const [eegEnabled, setEegEnabled] = useState(false);
+
+  useEffect(() => {
+    if (!apiBase) {
+      setBackendState('not-configured');
+      return;
+    }
+
+    const controller = new AbortController();
+    fetch(apiBase + '/health', { credentials: 'include', signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error('Backend health check failed');
+        return response.json() as Promise<ApiHealth>;
+      })
+      .then(health => {
+        setEegEnabled(health.eeg_analysis_enabled === true);
+        setBackendState('connected');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setBackendState('unavailable');
+      });
+
+    return () => controller.abort();
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,7 +84,7 @@ export default function EegCsvAnalyzer() {
     setAnalysis(null);
 
     if (!apiBase) {
-      setError('Backend URL is not configured. Set NEXT_PUBLIC_API_URL in the frontend deployment and rebuild.');
+      setError('The live API is not configured. Deploy the FastAPI backend, set NEXT_PUBLIC_API_URL to its HTTPS base URL ending in /api/v1, then rebuild the website.');
       return;
     }
     if (!file) {
@@ -178,8 +204,16 @@ export default function EegCsvAnalyzer() {
         <b>CSV format:</b> header row + numeric sample rows, e.g. <code>sample,time_s,Fp1,Fp2</code>. <b>EDF:</b> MNE reads EEG channel types, sample rate and EDF+ annotation count from the recording. <b>BrainVision ZIP:</b> include exactly one flat .vhdr, .eeg and .vmrk triplet. Analysis is limited to 32 EEG channels and a bounded in-memory sample budget.
       </div>
 
-      {!apiBase && (
-        <p className={styles.warning}>Backend is not connected in this frontend build. Configure NEXT_PUBLIC_API_URL and redeploy the frontend.</p>
+      {!apiBase ? (
+        <p className={styles.warning}>Backend not connected: GitHub Pages hosts only this static website. Deploy the FastAPI service, then set the GitHub Actions variable NEXT_PUBLIC_API_URL to its HTTPS API base ending in /api/v1 and redeploy.</p>
+      ) : backendState === 'checking' ? (
+        <p className={styles.methodNote}>Checking the configured NEUROWEAVE API…</p>
+      ) : backendState === 'unavailable' ? (
+        <p className={styles.warning}>The configured API could not be reached. Check that the backend is running, allows this website origin in CORS_ORIGINS, and uses HTTPS.</p>
+      ) : eegEnabled ? (
+        <p className={styles.success}>Backend connected · EEG analysis service enabled.</p>
+      ) : (
+        <p className={styles.warning}>Backend is online, but EEG analysis is disabled. The backend operator must set ENABLE_EEG_ANALYSIS=true and restart the API.</p>
       )}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {status && <p className={styles.success} role="status">{status}</p>}

@@ -70,14 +70,14 @@ class EegAnalysisApiTests(unittest.TestCase):
                 db.close()
 
         app.dependency_overrides[get_db] = override_get_db
-        self.enable_uploads_patch = patch.object(settings, "enable_uploads", True)
+        self.enable_eeg_analysis_patch = patch.object(settings, "enable_eeg_analysis", True)
         self.guard_token_patch = patch(
             "app.core.upload_guard.decode_access_token", return_value="1"
         )
         self.deps_token_patch = patch(
             "app.api.deps.decode_access_token", return_value="1"
         )
-        self.enable_uploads_patch.start()
+        self.enable_eeg_analysis_patch.start()
         self.guard_token_patch.start()
         self.deps_token_patch.start()
         self.client = TestClient(app)
@@ -87,7 +87,7 @@ class EegAnalysisApiTests(unittest.TestCase):
         app.dependency_overrides.clear()
         self.deps_token_patch.stop()
         self.guard_token_patch.stop()
-        self.enable_uploads_patch.stop()
+        self.enable_eeg_analysis_patch.stop()
         Base.metadata.drop_all(self.engine)
         self.engine.dispose()
 
@@ -162,10 +162,32 @@ class EegAnalysisApiTests(unittest.TestCase):
         response = self.request_analysis(sample_rate=None)
         self.assertEqual(response.status_code, 422)
 
-    def test_endpoint_respects_disabled_upload_setting(self):
+    def test_endpoint_respects_disabled_eeg_analysis_setting(self):
+        with patch.object(settings, "enable_eeg_analysis", False):
+            response = self.request_analysis()
+        self.assertEqual(response.status_code, 503)
+
+    def test_eeg_analysis_does_not_require_private_vault_uploads(self):
         with patch.object(settings, "enable_uploads", False):
             response = self.request_analysis()
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+
+    def test_health_reports_eeg_analysis_availability(self):
+        response = self.client.get("/api/v1/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["eeg_analysis_enabled"])
+
+    def test_cors_allows_cross_origin_vault_delete_preflight(self):
+        response = self.client.options(
+            "/api/v1/uploads/1",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": "DELETE",
+                "Access-Control-Request-Headers": "x-csrf-token",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("DELETE", response.headers["access-control-allow-methods"])
 
 
 if __name__ == "__main__":

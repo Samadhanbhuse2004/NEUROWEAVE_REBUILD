@@ -32,6 +32,7 @@ async def health():
         "service": "neuroweave-api",
         "environment": settings.app_env,
         "uploads_enabled": settings.enable_uploads,
+        "eeg_analysis_enabled": settings.enable_eeg_analysis,
     }
 
 
@@ -264,10 +265,10 @@ async def analyze_eeg_csv_file(
     _: None = Depends(require_csrf),
 ):
     """Analyze CSV or EDF/EDF+ data temporarily; source files are not persisted."""
-    if not settings.enable_uploads:
+    if not settings.enable_eeg_analysis:
         raise HTTPException(
-            status_code=403,
-            detail="EEG CSV analysis is disabled. Set ENABLE_UPLOADS=true for controlled research testing.",
+            status_code=503,
+            detail="EEG analysis is disabled by the backend operator. Set ENABLE_EEG_ANALYSIS=true to enable controlled research processing.",
         )
 
     original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
