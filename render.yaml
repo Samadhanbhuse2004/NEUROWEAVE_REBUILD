@@ -45,7 +45,7 @@ services:
   - type: web
     name: neuroweave-web
     runtime: node
-    plan: 0.1c-256mb
+    plan: free
     region: singapore
     rootDir: frontend
     buildCommand: npm ci && npm run build
@@ -58,5 +58,5 @@ databases:
   - name: neuroweave-db
     databaseName: neuroweave
     user: neuroweave
-    plan: free
+    plan: 0.1c-256mb
     region: singapore
