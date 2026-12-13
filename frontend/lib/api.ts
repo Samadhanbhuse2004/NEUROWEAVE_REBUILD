@@ -1,9 +1,23 @@
-const configuredApiBase = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
-const apiRoot = configuredApiBase.replace(/\/api\/v1$/i, "");
+const configuredApiBase = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\\/+$/, "");
+const apiRoot = configuredApiBase.replace(/\\/api\\/v1$/i, "");
 
-// On the Vercel deployment, keep API traffic on the app's own origin.
- // The Vercel server proxies /api/v1/* to the Render API so auth cookies are first-party.
-export const API_BASE_URL = apiRoot ? `${apiRoot}/api/v1` : "/api/v1";
+function isVercelProductionHost(): boolean {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname.toLowerCase();
+  return host === "neuroweave-rebuild.vercel.app" ||
+    (host.startsWith("neuroweave-rebuild-") && host.endsWith(".vercel.app"));
+}
+
+/**
+ * Vercel uses same-origin /api/v1 requests: auth is handled by a Route Handler,
+ * and larger analysis uploads use a Next.js rewrite to the Render API.
+ * GitHub Pages and local development retain NEXT_PUBLIC_API_URL support.
+ */
+export const API_BASE_URL = isVercelProductionHost()
+  ? "/api/v1"
+  : apiRoot
+    ? `${apiRoot}/api/v1`
+    : "/api/v1";
 
 /** Build an API URL without accidentally duplicating or omitting the version prefix. */
 export function apiUrl(path: string): string {
