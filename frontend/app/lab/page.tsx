@@ -371,6 +371,7 @@ export default function LabManagementPage() {
       <section className={styles.nextModules}>
         <div><Activity size={19} /><span><b>Research processing</b><small>Open EEG, MRI and blood analysis tools using synthetic or de-identified data.</small></span></div>
         <div className={styles.moduleLinks}>
+          <Link href="/assistant">Research AI Assistant <ArrowDownToLine size={13} /></Link>
           <Link href="/eeg">EEG <ArrowDownToLine size={13} /></Link>
           <Link href="/mri">MRI <ArrowDownToLine size={13} /></Link>
           <Link href="/blood">Blood <ArrowDownToLine size={13} /></Link>
