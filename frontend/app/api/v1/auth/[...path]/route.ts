@@ -1,6 +1,5 @@
 const API_ORIGIN = (process.env.NEUROWEAVE_API_ORIGIN?.trim() || "https://neuroweave-api-vive.onrender.com").replace(/\/+$/, "");
 const PUBLIC_APP_ORIGIN = (process.env.NEUROWEAVE_PUBLIC_ORIGIN?.trim() || "https://neuroweave-rebuild.vercel.app").replace(/\/+$/, "");
-const UPSTREAM_ALLOWED_ORIGIN = "https://samadhanbhuse2004.github.io";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
@@ -28,10 +27,9 @@ async function proxyAuth(request: Request, context: RouteContext): Promise<Respo
   const targetUrl = `${API_ORIGIN}/api/v1/auth/${encodeURIComponent(path[0])}${incomingUrl.search}`;
   const headers = new Headers(request.headers);
 
-  // Render currently trusts the GitHub Pages origin. The request is already
-  // same-origin and checked above; this fixed upstream Origin preserves the
-  // backend's existing allowlist without relaxing it to arbitrary websites.
-  headers.set("origin", UPSTREAM_ALLOWED_ORIGIN);
+  // Forward the configured first-party Vercel origin. The backend explicitly
+  // allowlists this origin for registration and login.
+  headers.set("origin", PUBLIC_APP_ORIGIN);
   headers.delete("host");
   headers.delete("content-length");
   headers.delete("connection");
