@@ -5,7 +5,7 @@ export default function Page() {
     kind="eeg"
     eyebrow="NEUROWEAVE / SIGNAL INTELLIGENCE"
     title="EEG Signal Lab"
-    description="A workspace for CSV and EDF/EDF+ EEG ingestion, channel quality review and reproducible signal-processing experiments."
+    description="A workspace for CSV, EDF/EDF+ and BrainVision ZIP EEG ingestion, channel quality review, reproducible signal-processing experiments and downloadable research summaries."
     accept=".csv,.edf,.zip"
     formats={['Wide-format CSV', 'EDF / EDF+', 'BrainVision ZIP']}
     metrics={[
