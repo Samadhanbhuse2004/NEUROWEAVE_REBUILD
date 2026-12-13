@@ -142,7 +142,7 @@ export default function WorkspacesPage() {
             <Link href="/mri">MRI analyzer <ArrowRight size={15} /></Link>
             <Link href="/blood">Blood report analyzer <ArrowRight size={15} /></Link>
           </div>
-          <a className={styles.docLink} href="https://github.com/Samadhanbhuse2004/NEUROWEAVE_REBUILD/blob/main/docs/DUAL_WORKSPACE_ARCHITECTURE.md" target="_blank" rel="noreferrer">
+          <a className={styles.docLink} href="/docs/DUAL_WORKSPACE_ARCHITECTURE.md" target="_blank" rel="noreferrer">
             Read the dual-workspace engineering blueprint <ArrowRight size={15} />
           </a>
         </div>
