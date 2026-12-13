@@ -140,7 +140,7 @@ export default function AccountPage() {
       setCsrfToken(session.csrf_token);
       setPassword('');
       setNotice('Signed in. Opening your workspace…');
-      router.replace('/workspaces');
+      router.replace(session.user.account_type === 'researcher' ? '/lab' : '/patient');
     } catch (reason) {
       setNotice('');
       setError(readableError(reason, 'Unable to reach the authentication service.'));
@@ -214,7 +214,7 @@ export default function AccountPage() {
             <h2>{account.email}</h2>
             <p>Your account type is <b>{account.account_type === 'researcher' ? 'Researcher' : 'Patient / Individual'}</b>. Your browser has an HTTP-only session cookie that can be revoked here.</p>
             {account.account_type === 'researcher' && <Link className="back-link" href="/lab">Open Lab &amp; Research Workspace →</Link>}
-            <Link className="btn primary account-submit" href="/workspaces">Continue to workspace</Link>
+            <Link className="btn primary account-submit" href={account.account_type === "researcher" ? "/lab" : "/patient"}>Continue to your workspace</Link>
             <button className="account-toggle" type="button" onClick={changeAccountType} disabled={busy}>
               Switch to {account.account_type === 'patient' ? 'Lab / Researcher' : 'Patient / Individual'} account
             </button>
