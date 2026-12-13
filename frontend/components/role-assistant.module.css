@@ -1,0 +1,44 @@
+.page { max-width: 980px; margin: 0 auto; padding: 28px 22px 44px; color: #e6eef5; }
+.header { position: relative; margin-bottom: 22px; padding: 8px 0 18px; }
+.eyebrow { display: inline-flex; gap: 8px; align-items: center; color: #79ddca; font: 10px 'DM Mono', monospace; letter-spacing: .12em; }
+.header h1 { margin: 13px 0 8px; font-size: clamp(27px, 4vw, 38px); line-height: 1.1; }
+.header p { max-width: 700px; color: #90a5b7; font-size: 13px; line-height: 1.7; }
+.roleTag { display: inline-block; margin-top: 8px; padding: 6px 9px; border: 1px solid #315b58; border-radius: 20px; color: #8ee5d3; font: 9px 'DM Mono', monospace; letter-spacing: .08em; }
+.card { overflow: hidden; border: 1px solid #2a4054; border-radius: 15px; background: #111e2d; }
+.cardHeader { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 19px 20px; border-bottom: 1px solid #263a4d; }
+.cardHeader h2 { margin: 0 0 5px; color: #e7f0f5; font-size: 16px; }
+.cardHeader p { margin: 0; color: #8299ac; font-size: 10px; line-height: 1.6; }
+.clearButton { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #3a4d60; border-radius: 7px; padding: 8px 10px; background: #152638; color: #bac8d3; font-size: 10px; cursor: pointer; }
+.clearButton:disabled { opacity: .4; cursor: not-allowed; }
+.safetyNote { display: flex; gap: 9px; align-items: flex-start; margin: 15px 18px 0; padding: 11px 12px; border: 1px solid #5a5036; border-radius: 9px; background: #292719; color: #d7c99f; font-size: 10px; line-height: 1.7; }
+.safetyNote svg { flex: 0 0 auto; margin-top: 1px; }
+.messages { display: grid; gap: 12px; max-height: 540px; overflow-y: auto; padding: 18px; }
+.empty { display: grid; place-items: center; gap: 9px; min-height: 170px; color: #8da3b4; text-align: center; font-size: 11px; }
+.empty svg { color: #76ddcb; }
+.empty b { color: #dfeaf0; font-size: 13px; }
+.empty span { max-width: 480px; line-height: 1.6; }
+.userMessage, .assistantMessage, .systemMessage { max-width: 88%; padding: 12px 14px; border: 1px solid #2a4054; border-radius: 11px; background: #152638; }
+.userMessage { justify-self: end; border-color: #315b59; background: #14332f; }
+.assistantMessage { justify-self: start; }
+.systemMessage { justify-self: stretch; max-width: 100%; border-color: #65583b; background: #292719; }
+.messageRole { display: inline-flex; align-items: center; gap: 6px; color: #8ce2d1; font: 9px 'DM Mono', monospace; letter-spacing: .06em; }
+.userMessage p, .assistantMessage p, .systemMessage p { margin: 8px 0; color: #dce8ef; white-space: pre-wrap; font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
+.userMessage small, .assistantMessage small, .systemMessage small { color: #7e96a9; font-size: 8px; }
+.composer { padding: 16px 18px 18px; border-top: 1px solid #263a4d; }
+.composer label { display: block; margin-bottom: 8px; color: #c1ced8; font-size: 10px; font-weight: 700; }
+.composer textarea { width: 100%; resize: vertical; min-height: 84px; padding: 12px; border: 1px solid #354c60; border-radius: 8px; outline: none; background: #0d1927; color: #e9f1f6; font: inherit; font-size: 12px; line-height: 1.6; }
+.composer textarea:focus { border-color: #6fddc9; }
+.composerFooter { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.composerFooter small { color: #8197a9; font-size: 9px; }
+.composerFooter button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #438e82; border-radius: 8px; padding: 10px 13px; background: #1b554d; color: #effffb; font-size: 10px; font-weight: 700; cursor: pointer; }
+.composerFooter button:disabled { opacity: .45; cursor: not-allowed; }
+.notice, .error { margin: 0 18px 16px; padding: 10px 12px; border-radius: 8px; font-size: 10px; line-height: 1.6; }
+.notice { border: 1px solid #385e57; background: #152d2b; color: #a5e5d8; }
+.error { border: 1px solid #77474a; background: #311f27; color: #ffc5c9; }
+.footer { margin-top: 17px; color: #758da0; font-size: 9px; line-height: 1.7; }
+@media (max-width: 620px) {
+  .page { padding: 18px 12px 32px; }
+  .cardHeader { align-items: flex-start; flex-direction: column; }
+  .userMessage, .assistantMessage { max-width: 100%; }
+  .messages { padding: 12px; }
+}
