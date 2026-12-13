@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Activity, BrainCircuit, Scan, Droplets, FolderLock,
-  FlaskConical, BookOpen, Users, LayoutDashboard, UserRound
+  FlaskConical, BookOpen, Users, LayoutDashboard, UserRound, LayoutGrid
 } from 'lucide-react';
 
 const links = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
+  { href: '/workspaces', label: 'Choose Workspace', icon: LayoutGrid },
   { href: '/eeg', label: 'EEG Signal Lab', icon: Activity },
   { href: '/mri', label: 'MRI Research Lab', icon: Scan },
   { href: '/blood', label: 'Blood Analytics', icon: Droplets },
@@ -29,7 +30,7 @@ export function Sidebar() {
         <span>NEURO<span className="mint">WEAVE</span><small>RESEARCH INTELLIGENCE</small></span>
       </Link>
 
-      <div className="workspace"><span className="live-dot" /> RESEARCH WORKSPACE</div>
+      <div className="workspace"><span className="live-dot" /> WORKSPACE HUB</div>
 
       <nav aria-label="Main navigation">
         {links.map(({ href, label, icon: Icon }) => {
