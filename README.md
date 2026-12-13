@@ -4,12 +4,28 @@ A student-led, educational neuroscience research workspace focused on organizing
 
 ## Current prototype (UI milestone 0.2)
 - Responsive research dashboard with working route-aware navigation.
-- EEG workspace with a clearly labelled illustrative multi-channel waveform.
+- EEG workspace with an illustrative waveform and authenticated CSV band-power analysis API.
 - MRI workspace with a sample slice-navigation control (not a real scan viewer).
 - Blood analytics workspace with fictional sample values and explicit range caveats.
 - Medical vault with browser-local file selection and metadata preview only.
 - Research library links for MNE-Python, OHIF, Orthanc and PhysioNet.
 - Model/tool registry and project team page.
+
+## EEG CSV research analysis
+
+The backend accepts wide-format CSV files containing one numeric column per EEG channel. Common sample/time columns such as sample and time_s are ignored. The processor calculates basic signal statistics plus Delta, Theta, Alpha, Beta and Gamma band-power estimates using Welch PSD (Hann window, 50% overlap).
+
+Endpoint: POST /api/v1/eeg/analyze. It requires a signed-in account and multipart fields:
+- file: a .csv file
+- sample_rate_hz: the recording sampling rate in Hz
+
+Limits: 20 MB by default, 64–100,000 samples and 1–32 numeric channels. Missing, non-numeric and non-finite channel values are rejected. The CSV is processed for the request and is not written to the NEUROWEAVE file store or database.
+
+For controlled local testing, set ENABLE_UPLOADS=true in backend/.env, configure the database and run the backend. Build the frontend with NEXT_PUBLIC_API_URL set to the API base URL ending in /api/v1; add the exact frontend origin to backend CORS_ORIGINS. Sign in from the Account page before analysis. Use only de-identified or synthetic research data.
+
+Example CSV headers: sample,time_s,Fp1,Fp2.
+
+Band powers are estimates in the units supplied by the CSV. They depend on montage, reference, units, filtering, artifacts and recording conditions. They are not validated clinical measurements and do not diagnose conditions or predict seizures.
 
 ## Important boundary
 This is a local educational prototype, not a production medical-record system or a clinically validated device. The file picker only previews selected file names and sizes in the browser. It does not upload, persist or analyze patient files. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.

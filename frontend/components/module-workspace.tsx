@@ -1,6 +1,7 @@
 'use client';
 
 import EegSignalLab from "./eeg-signal-lab";
+import EegCsvAnalyzer from "./eeg-csv-analyzer";
 import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   Activity, CheckCircle2, FileImage, FileText, Info,
@@ -73,7 +74,11 @@ export default function ModuleWorkspace(props: Props) {
 
       <div className="demo-banner">
         <Info size={16} />
-        <span><b>Demo mode:</b> sample values are synthetic. Selected files stay in this browser session only; this screen does not upload or store medical records.</span>
+        {isEeg ? (
+          <span><b>Research mode:</b> the waveform is synthetic. The CSV analyzer below sends a selected CSV to your authenticated backend for temporary processing; it is not saved to the NEUROWEAVE file store. The separate file queue remains local.</span>
+        ) : (
+          <span><b>Demo mode:</b> sample values are synthetic. Selected files stay in this browser session only; this screen does not upload or store medical records.</span>
+        )}
       </div>
 
       <section className="module-metrics">
@@ -201,6 +206,8 @@ export default function ModuleWorkspace(props: Props) {
           )}
         </section>
       </div>
+
+      {isEeg && <EegCsvAnalyzer />}
 
       <section className="workflow-strip">
         <div><span className="workflow-number">01</span><b>Import</b><small>Validate file and format</small></div>

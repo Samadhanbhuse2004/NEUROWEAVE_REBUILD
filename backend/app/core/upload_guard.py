@@ -25,7 +25,10 @@ class UploadRequestGuard:
         if (
             scope["type"] != "http"
             or scope["method"] != "POST"
-            or scope["path"].rstrip("/") != "/api/v1/uploads"
+            or scope["path"].rstrip("/") not in {
+                "/api/v1/uploads",
+                "/api/v1/eeg/analyze",
+            }
         ):
             await self.app(scope, receive, send)
             return

@@ -2,7 +2,7 @@ import hashlib
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from app.api.deps import get_current_user, require_csrf
 from app.core.config import settings
 from app.db.models import FileAsset, User
 from app.db.session import get_db
+from app.services.eeg import analyze_eeg_csv
 
 router = APIRouter()
 
@@ -117,3 +118,49 @@ async def upload_private_file(
     finally:
         if temporary_created:
             temporary_target.unlink(missing_ok=True)
+
+
+@router.post("/eeg/analyze", tags=["eeg"])
+async def analyze_eeg_csv_file(
+    file: UploadFile = File(...),
+    sample_rate_hz: float = Form(..., ge=2.0, le=4096.0),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_csrf),
+):
+    """Analyze a CSV in memory; the uploaded file is not persisted."""
+    if not settings.enable_uploads:
+        raise HTTPException(
+            status_code=403,
+            detail="EEG CSV analysis is disabled. Set ENABLE_UPLOADS=true for controlled research testing.",
+        )
+
+    original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
+    if not original_name or len(original_name) > 255:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    if Path(original_name).suffix.lower() != ".csv":
+        raise HTTPException(status_code=415, detail="EEG analysis currently accepts CSV files only")
+
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    try:
+        content = await file.read(max_bytes + 1)
+        if not content:
+            raise HTTPException(status_code=400, detail="Empty CSV file")
+        if len(content) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds {settings.max_upload_mb} MB limit",
+            )
+        try:
+            analysis = await run_in_threadpool(
+                analyze_eeg_csv, content, sample_rate_hz
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "filename": original_name,
+            "analysis": analysis,
+            "storage": "not_persisted",
+        }
+    finally:
+        await file.close()
