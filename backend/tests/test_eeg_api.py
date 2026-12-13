@@ -117,6 +117,12 @@ class EegAnalysisApiTests(unittest.TestCase):
             90,
         )
 
+    def test_endpoint_rejects_brainvision_zip_if_bundle_is_invalid(self):
+        response = self.request_analysis(
+            filename="recording.zip", content=b"not a ZIP", sample_rate=None
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_endpoint_accepts_edf_without_user_supplied_sampling_rate(self):
         response = self.request_analysis(
             filename="recording.edf", content=make_edf(), sample_rate=None

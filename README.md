@@ -4,7 +4,7 @@ A student-led, educational neuroscience research workspace focused on organizing
 
 ## Current prototype (UI milestone 0.2)
 - Responsive research dashboard with working route-aware navigation.
-- EEG workspace with an illustrative waveform and authenticated CSV + EDF/EDF+ band-power analysis API.
+- EEG workspace with an illustrative waveform and authenticated CSV, EDF/EDF+ and BrainVision ZIP band-power analysis API.
 - MRI workspace with authenticated NIfTI/DICOM metadata inspection and temporary axial, coronal and sagittal central-slice previews.
 - Blood analytics workspace with authenticated PDF text extraction, unit/reference interval capture and source-page provenance.
 - Medical Vault with authenticated private uploads, owner-only file listing/download/delete and path-boundary checks.
@@ -38,6 +38,12 @@ Endpoint: POST /api/v1/eeg/analyze with multipart field file. Do not send sample
 EDF limits: 20 MB by default, 32 EEG channels, at least 64 samples and a capped total in-memory sample budget. Recordings exceeding the budget are rejected before signal data is loaded. The uploaded EDF is written to a temporary server directory for MNE parsing and removed after analysis; it is not saved to the research vault or database.
 
 MNE returns EEG data in SI volts; EDF channel statistics are therefore in V and band-power estimates in V^2. CSV channel values retain their source units. The API does not infer missing electrode references, correct artifacts or diagnose neurological conditions.
+
+## EEG BrainVision research analysis
+
+The authenticated endpoint POST /api/v1/eeg/analyze also accepts a ZIP bundle containing exactly one flat BrainVision component triplet: one .vhdr header, one .eeg data file and one .vmrk marker file. The header's DataFile and MarkerFile references must match the archive component names. Nested paths, symbolic links, missing components and unsafe header paths are rejected. Upload one acquisition/run per ZIP; do not combine multiple recordings.
+
+MNE-Python reads the BrainVision metadata and signal samples. Sampling rate is taken from the header; no sample_rate_hz field is sent. Only detected EEG channels are analysed, with the same 32-channel, 64-sample, 2–4096 Hz and in-memory sample limits as EDF. Marker/annotation count is returned but marker text is not exposed. ZIP components are written only to a temporary server directory and removed after analysis.
 
 ## MRI NIfTI and DICOM research inspection
 
@@ -125,7 +131,7 @@ real patient data.
 2. Add PostgreSQL data models for patients, records, file metadata and review status.
 3. Harden authentication with rate limiting, account recovery, MFA and a privacy review.
 4. Add authenticated private file storage; never expose uploads through a public static site.
-5. Extend EEG ingestion to BrainVision with MNE-Python, filtering, artifact review and reproducible preprocessing.
+5. Add validated EEG preprocessing pipelines (reference selection, filtering, artifact review and reproducible experiment records) across CSV, EDF and BrainVision.
 6. Extend MRI preview into a validated multi-planar viewer with image registration and dedicated DICOMweb/OHIF integration.
 7. Add scanned-report OCR as a separate consented workflow, with image-quality checks, OCR confidence and mandatory human verification.
 8. Add a local AI service through Ollama with explicit model/version and safety boundaries.

@@ -14,6 +14,7 @@ from app.db.models import Analysis, FileAsset, User
 from app.db.session import get_db
 from app.services.eeg import analyze_eeg_csv
 from app.services.eeg_edf import analyze_eeg_edf
+from app.services.eeg_brainvision import analyze_eeg_brainvision_zip
 from app.services.mri import inspect_mri_file
 from app.services.blood import extract_blood_report_pdf
 from app.services.research_copilot import answer_research_question
@@ -273,8 +274,9 @@ async def analyze_eeg_csv_file(
     if not original_name or len(original_name) > 255:
         raise HTTPException(status_code=400, detail="Invalid filename")
     suffix = Path(original_name).suffix.lower()
-    if suffix not in {".csv", ".edf"}:
-        raise HTTPException(status_code=415, detail="EEG analysis accepts CSV and EDF/EDF+ files only")
+    if suffix not in {".csv", ".edf", ".zip"}:
+        raise HTTPException(status_code=415, detail="EEG analysis accepts CSV, EDF/EDF+ and BrainVision ZIP bundles")
+
     if suffix == ".csv" and sample_rate_hz is None:
         raise HTTPException(status_code=422, detail="sample_rate_hz is required for CSV files")
 
@@ -294,8 +296,10 @@ async def analyze_eeg_csv_file(
                     analyze_eeg_csv, content, sample_rate_hz
                 )
                 analysis["source_format"] = "CSV"
-            else:
+            elif suffix == ".edf":
                 analysis = await run_in_threadpool(analyze_eeg_edf, content)
+            else:
+                analysis = await run_in_threadpool(analyze_eeg_brainvision_zip, content)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 

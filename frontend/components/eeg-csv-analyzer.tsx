@@ -68,8 +68,9 @@ export default function EegCsvAnalyzer() {
     const extension = file.name.toLowerCase().split('.').pop();
     const isCsv = extension === 'csv';
     const isEdf = extension === 'edf';
-    if (!isCsv && !isEdf) {
-      setError('Choose a CSV or EDF/EDF+ file.');
+    const isBrainVision = extension === 'zip';
+    if (!isCsv && !isEdf && !isBrainVision) {
+      setError('Choose a CSV, EDF/EDF+ or BrainVision ZIP bundle.');
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
@@ -113,7 +114,7 @@ export default function EegCsvAnalyzer() {
 
       setAnalysis(payload.analysis);
       setFilename(payload.filename);
-      setStatus((isCsv ? 'CSV' : 'EDF/EDF+') + ' processed successfully. The temporary analysis file was not saved to the NEUROWEAVE file store.');
+      setStatus((isCsv ? 'CSV' : isEdf ? 'EDF/EDF+' : 'BrainVision ZIP') + ' processed successfully. The temporary source files were not saved to the NEUROWEAVE file store.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to complete EEG analysis.');
     } finally {
@@ -127,7 +128,7 @@ export default function EegCsvAnalyzer() {
         <div>
           <span className={styles.eyebrow}>REAL CSV PIPELINE · RESEARCH ONLY</span>
           <h2 id="eeg-csv-title">Analyze an EEG CSV</h2>
-          <p>Upload a wide-format CSV or EDF/EDF+ recording. CSV needs a sampling-rate entry; EDF sampling rate and channel metadata are read from its header.</p>
+          <p>Upload a wide-format CSV, EDF/EDF+ or a BrainVision ZIP bundle (.vhdr, .eeg, .vmrk). CSV needs a sampling-rate entry; EDF and BrainVision read it from their headers.</p>
         </div>
         <span className={styles.method}>Welch PSD</span>
       </div>
@@ -137,7 +138,7 @@ export default function EegCsvAnalyzer() {
           <span>EEG CSV file</span>
           <input
             type="file"
-            accept=".csv,.edf,text/csv,application/octet-stream"
+            accept=".csv,.edf,.zip,text/csv,application/zip,application/octet-stream"
             onChange={event => {
               setFile(event.target.files?.[0] ?? null);
               setAnalysis(null);
@@ -174,7 +175,7 @@ export default function EegCsvAnalyzer() {
       </form>
 
       <div className={styles.guidance}>
-        <b>CSV format:</b> header row + numeric sample rows, e.g. <code>sample,time_s,Fp1,Fp2</code>. <b>EDF:</b> MNE reads EEG channel types, sample rate and EDF+ annotation count from the recording. Analysis is limited to 32 EEG channels and a bounded in-memory sample budget.
+        <b>CSV format:</b> header row + numeric sample rows, e.g. <code>sample,time_s,Fp1,Fp2</code>. <b>EDF:</b> MNE reads EEG channel types, sample rate and EDF+ annotation count from the recording. <b>BrainVision ZIP:</b> include exactly one flat .vhdr, .eeg and .vmrk triplet. Analysis is limited to 32 EEG channels and a bounded in-memory sample budget.
       </div>
 
       {!apiBase && (
