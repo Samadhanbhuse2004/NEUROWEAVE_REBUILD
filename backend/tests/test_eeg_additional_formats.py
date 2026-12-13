@@ -99,7 +99,7 @@ class EegAdditionalFormatsTests(unittest.TestCase):
 
     def test_mat_requires_numeric_matrix_and_sampling_rate(self):
         stream = io.BytesIO()
-        savemat(stream, {"metadata": np.array([[1, 2], [3, 4]])})
+        savemat(stream, {"metadata": "not an EEG matrix"})
         with self.assertRaisesRegex(ValueError, "sampling rate"):
             analyze_eeg_mat(stream.getvalue())
         with self.assertRaisesRegex(ValueError, "numeric 2-D matrix"):
