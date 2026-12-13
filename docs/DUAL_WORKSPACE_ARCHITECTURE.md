@@ -29,10 +29,10 @@ The current codebase already includes:
 
 Important current limitations:
 
-- The user model does not yet contain workspace roles or lab-organization membership.
+- User accounts now have a self-selected `patient` or `researcher` type. Lab organizations and owner/admin/researcher/technician/reviewer memberships are implemented, including backend membership checks.
 - The hosted free deployment sets `ENABLE_UPLOADS=false`; persistent Vault uploads are therefore disabled there.
 - The free deployment uses temporary analysis processing and does not provide production-grade durable medical-file storage.
-- There is no completed patient timeline, multi-tenant lab workspace, organisation-level audit model or clinical validation.
+- Patient longitudinal timeline and lab-shared file/dataset storage are not yet implemented. Organization management has an application-level audit log for lab creation and membership changes; clinical validation is not present.
 - The public UI is not itself a private patient portal. Use synthetic or properly de-identified test data only.
 
 ## 3. Workspace journeys
@@ -202,3 +202,22 @@ The two-workspace milestone is complete only when:
 - Every derived result can be traced to its exact source.
 - Synthetic/demo status is visible wherever real patient data is not supported.
 - No feature description implies validated diagnosis or treatment advice.
+
+
+## 10. Implementation status — 13 December 2026
+
+The following first backend milestone has been added to the repository:
+
+- Account registration stores `patient` or `researcher`; existing accounts can switch type only while they have no lab memberships.
+- Researcher accounts can create organizations and become their `owner`.
+- Organizations support `owner`, `admin`, `researcher`, `technician` and `reviewer` memberships.
+- Organization owners/admins can add an already registered Researcher account; only owners can appoint or remove admins.
+- Members can view their own organization's roster. Non-members receive a not-found response rather than organization details.
+- Owners/admins can review the latest organization creation and membership events in the application audit log.
+- Alembic migration `8c4f2d9a1b70` adds account types, organizations, memberships and audit events.
+- The `/lab` frontend route provides organization creation, roster management, member removal and audit review.
+
+Important boundary: this does not yet implement shared file access or cross-member dataset ownership. Existing Vault files remain private to the uploading user. No invitation email is sent; a Researcher must create an account before being added. The audit log is application-level and does not yet record every file read/download or provide database-level tamper-proof storage.
+
+The next work should add lab-scoped dataset records and per-action audit events, then a consent-aware Patient record timeline. Do not enable real patient records until durable encrypted storage, backups, retention/deletion controls, security review and required governance are in place.
+
