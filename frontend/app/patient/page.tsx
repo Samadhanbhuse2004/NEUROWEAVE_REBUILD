@@ -1,5 +1,7 @@
 'use client';
 
+import { API_BASE_URL } from '@/lib/api';
+
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -18,7 +20,7 @@ type VaultFile = {
 };
 type HealthStatus = { uploads_enabled?: boolean };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
+const apiBase = API_BASE_URL;
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
