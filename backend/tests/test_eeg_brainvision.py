@@ -4,6 +4,9 @@ import zipfile
 from unittest.mock import patch
 
 import numpy as np
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from pybv import write_brainvision
 
 from app.services.eeg_brainvision import analyze_eeg_brainvision_zip
 
@@ -95,6 +98,37 @@ class BrainVisionAnalysisTests(unittest.TestCase):
         self.assertTrue(fake.closed)
         reader.assert_called_once()
         self.assertTrue(reader.call_args.args[0].endswith("sample.vhdr"))
+
+
+    def test_mne_reads_a_real_brainvision_triplet_generated_by_pybv(self):
+        sample_rate = 256
+        times = np.arange(1024, dtype=float) / sample_rate
+        signals = np.vstack([
+            np.sin(2 * np.pi * 10 * times),
+            0.8 * np.sin(2 * np.pi * 3 * times),
+        ])
+        with TemporaryDirectory() as folder:
+            write_brainvision(
+                data=signals,
+                sfreq=sample_rate,
+                ch_names=["Fp1", "Fp2"],
+                fname_base="integration",
+                folder_out=folder,
+                unit="µV",
+            )
+            archive_buffer = io.BytesIO()
+            with zipfile.ZipFile(archive_buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                for path in Path(folder).iterdir():
+                    archive.write(path, arcname=path.name)
+
+            result = analyze_eeg_brainvision_zip(archive_buffer.getvalue())
+
+        self.assertEqual(result["source_format"], "BrainVision")
+        self.assertEqual(result["sample_rate_hz"], 256)
+        self.assertEqual(result["channel_count"], 2)
+        self.assertEqual([channel["name"] for channel in result["channels"]], ["Fp1", "Fp2"])
+        self.assertGreater(result["channels"][0]["bands"]["alpha"]["relative_percent"], 90)
+        self.assertGreater(result["channels"][1]["bands"]["delta"]["relative_percent"], 90)
 
     def test_rejects_invalid_zip_and_missing_components(self):
         with self.assertRaisesRegex(ValueError, "valid BrainVision ZIP"):
