@@ -1,5 +1,7 @@
 'use client';
 
+import { API_BASE_URL } from '@/lib/api';
+
 import { useEffect, useState, type FormEvent } from 'react';
 import styles from './eeg-csv-analyzer.module.css';
 
@@ -44,7 +46,7 @@ type ApiSuccess = { filename: string; analysis: EegAnalysis };
 type CsrfResponse = { csrf_token: string };
 type ApiHealth = { status: string; eeg_analysis_enabled?: boolean };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
+const apiBase = API_BASE_URL;
 
 const BAND_NAMES = ['delta', 'theta', 'alpha', 'beta', 'gamma'] as const;
 
