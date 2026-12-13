@@ -3,10 +3,10 @@
 A student-led, educational neuroscience research platform focused on organizing EEG, MRI, blood-report and longitudinal health-record workflows for two distinct user journeys: Patient / Individual and Lab / Researcher.
 
 ## Dual-workspace direction
-- Open the [Workspace Hub](https://samadhanbhuse2004.github.io/NEUROWEAVE_REBUILD/workspaces/) to explore the two user journeys.
+- Open the [Workspace Hub](https://neuroweave-rebuild.vercel.app/workspaces) to explore the two user journeys.
 - Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance, safety gates and delivery milestones.\n- Read the [Platform Reliability Roadmap](docs/PLATFORM_RELIABILITY_ROADMAP.md) for the current authentication entry flow, upload/storage constraints, OAuth prerequisites and AI/ML/NLP research plan.
 - The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
-- The public demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
+- The Vercel production demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
 
 ## Patient personal-record dashboard
 
@@ -195,3 +195,24 @@ The committed `render.yaml` is a FREE-only prototype profile: one Docker-based F
 Expected Render resource compute/database cost: **US$0** while both resources remain on their Free plans and within included usage. Free Postgres expires after 30 days and has no backups; the backend can sleep after 15 minutes idle and has 512 MB RAM. Workspace usage limits and any optional paid add-ons or upgrades are separate. Do not approve an infrastructure plan that includes a paid resource.
 
 The API processes EEG/MRI/Blood files temporarily and does not retain them. Vault uploads and OCR are disabled in this free profile. Use only synthetic or de-identified test data; this is not a production medical-record system.
+
+
+## Role-aware AI Assistant and saved chat history
+
+The `/assistant` workspace provides a shared chat interface with server-selected instructions based on the authenticated account type:
+- Patient / Individual accounts receive general neurological and health-literacy explanations, help preparing clinician questions, and clear medical-safety boundaries. It does not diagnose, predict seizures, prescribe or change medicines, or interpret private files as a clinical conclusion.
+- Lab / Researcher accounts receive support for reproducible methods, EEG/MRI workflows, data quality, statistics, model evaluation and research software. It does not generate patient-specific clinical decisions.
+- The backend determines the role from the signed-in user record; the browser cannot choose a more privileged role in the chat request.
+- `GET /api/v1/assistant/history` returns only the current user's messages. `POST /api/v1/assistant/chat` stores user and assistant/system messages. `DELETE /api/v1/assistant/history` clears only the current user's history and requires CSRF verification.
+- Chat history is stored in the `assistant_chat_messages` PostgreSQL table. Alembic revision `9bd7a4c1e2f0` is applied automatically by the backend Docker startup command.
+
+AI generation remains intentionally disabled until the backend operator configures a trusted private Ollama service with `OLLAMA_BASE_URL` and `OLLAMA_MODEL`. When no model is configured, the API saves the user's message and returns an explicit status instead of pretending an AI answer was generated. Never expose the Ollama endpoint or accept its URL from a browser request.
+
+## Current hosting layout
+
+- Frontend: Vercel production at [neuroweave-rebuild.vercel.app](https://neuroweave-rebuild.vercel.app).
+- Backend: FastAPI on the existing Render service at `https://neuroweave-api-vive.onrender.com`.
+- The Vercel frontend uses same-origin `/api/v1` requests. The auth Route Handler forwards session requests to Render; other API paths use the Next.js rewrite. The Vercel-specific API origin defaults are in source so an empty environment does not produce a false "backend not configured" state.
+- The previous GitHub Pages URL is now a redirect to the Vercel production site; it is not the application hosting target.
+
+The Render Blueprint is deliberately free-tier and prototype-only. It provisions a free PostgreSQL database, disables durable Vault uploads (`ENABLE_UPLOADS=false`) and does not provide production backups or a persistent private file store. Render's free PostgreSQL plan can expire; do not treat it as long-term storage. Confirm that the Render service has completed its latest deployment and that `DATABASE_URL` is healthy before relying on stored accounts or chat history. Do not enable private medical-file uploads without durable encrypted storage, backup/restore testing, access auditing, retention controls and a privacy/security review.
