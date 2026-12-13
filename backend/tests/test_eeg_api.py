@@ -1,0 +1,121 @@
+import math
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.api.deps import get_db
+from app.core.config import settings
+from app.db.base import Base
+from app.db.models import User
+from app.main import app
+
+
+def make_csv(sample_rate=256, samples=512):
+    rows = ["sample,time_s,Fp1,Fp2"]
+    for index in range(samples):
+        time_s = index / sample_rate
+        fp1 = math.sin(2 * math.pi * 10 * time_s)
+        fp2 = math.sin(2 * math.pi * 3 * time_s)
+        rows.append(f"{index},{time_s:.8f},{fp1:.8f},{fp2:.8f}")
+    return ("\n".join(rows) + "\n").encode()
+
+
+class EegAnalysisApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(self.engine)
+        self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
+
+        with self.session_factory() as db:
+            db.add(User(email="eeg-api@example.com", hashed_password="test-hash"))
+            db.commit()
+
+        def override_get_db():
+            db = self.session_factory()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        self.enable_uploads_patch = patch.object(settings, "enable_uploads", True)
+        self.guard_token_patch = patch(
+            "app.core.upload_guard.decode_access_token", return_value="1"
+        )
+        self.deps_token_patch = patch(
+            "app.api.deps.decode_access_token", return_value="1"
+        )
+        self.enable_uploads_patch.start()
+        self.guard_token_patch.start()
+        self.deps_token_patch.start()
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        self.client.close()
+        app.dependency_overrides.clear()
+        self.deps_token_patch.stop()
+        self.guard_token_patch.stop()
+        self.enable_uploads_patch.stop()
+        Base.metadata.drop_all(self.engine)
+        self.engine.dispose()
+
+    def request_analysis(self, filename="recording.csv", content=None, sample_rate="256"):
+        return self.client.post(
+            "/api/v1/eeg/analyze",
+            headers={"Authorization": "Bearer test-token"},
+            files={
+                "file": (
+                    filename,
+                    content if content is not None else make_csv(),
+                    "text/csv",
+                )
+            },
+            data={"sample_rate_hz": sample_rate},
+        )
+
+    def test_authenticated_csv_analysis_returns_band_powers_without_storage(self):
+        response = self.request_analysis()
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["storage"], "not_persisted")
+        self.assertEqual(payload["analysis"]["channel_count"], 2)
+        self.assertGreater(
+            payload["analysis"]["channels"][0]["bands"]["alpha"]["relative_percent"],
+            90,
+        )
+
+    def test_endpoint_rejects_unauthenticated_request(self):
+        response = self.client.post(
+            "/api/v1/eeg/analyze",
+            files={"file": ("recording.csv", make_csv(), "text/csv")},
+            data={"sample_rate_hz": "256"},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_endpoint_rejects_non_csv_file(self):
+        response = self.request_analysis(filename="recording.edf")
+        self.assertEqual(response.status_code, 415)
+
+    def test_endpoint_rejects_invalid_csv_and_sampling_rate(self):
+        invalid_csv = self.request_analysis(content=b"label,note\nartifact,none\n")
+        self.assertEqual(invalid_csv.status_code, 422)
+
+        invalid_rate = self.request_analysis(sample_rate="0")
+        self.assertEqual(invalid_rate.status_code, 422)
+
+    def test_endpoint_respects_disabled_upload_setting(self):
+        with patch.object(settings, "enable_uploads", False):
+            response = self.request_analysis()
+        self.assertEqual(response.status_code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

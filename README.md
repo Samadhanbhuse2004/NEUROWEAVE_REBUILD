@@ -23,12 +23,14 @@ Limits: 20 MB by default, 64–100,000 samples and 1–32 numeric channels. Miss
 
 For controlled local testing, set ENABLE_UPLOADS=true in backend/.env, configure the database and run the backend. Build the frontend with NEXT_PUBLIC_API_URL set to the API base URL ending in /api/v1; add the exact frontend origin to backend CORS_ORIGINS. Sign in from the Account page before analysis. Use only de-identified or synthetic research data.
 
+For GitHub Pages builds, define the repository Actions variable NEXT_PUBLIC_API_URL under Settings → Secrets and variables → Actions → Variables. The Pages workflow injects this public API base URL at build time. It is a URL, not a secret. The backend must separately allow the Pages origin in CORS_ORIGINS. For cross-site cookies, configure SESSION_COOKIE_SAMESITE=none and SESSION_COOKIE_SECURE=true, and serve the API over HTTPS.
+
 Example CSV headers: sample,time_s,Fp1,Fp2.
 
 Band powers are estimates in the units supplied by the CSV. They depend on montage, reference, units, filtering, artifacts and recording conditions. They are not validated clinical measurements and do not diagnose conditions or predict seizures.
 
 ## Important boundary
-This is a local educational prototype, not a production medical-record system or a clinically validated device. The file picker only previews selected file names and sizes in the browser. It does not upload, persist or analyze patient files. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
+This is an educational research prototype, not a production medical-record system or a clinically validated device. The generic workspace file queue only previews selected file names and sizes in the browser. The separate EEG CSV analyzer transmits a selected CSV to the authenticated API for temporary in-memory processing; it does not save that CSV. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
 
 ## Run locally
 ```bash
@@ -69,10 +71,10 @@ real patient data.
 2. Add PostgreSQL data models for patients, records, file metadata and review status.
 3. Harden authentication with rate limiting, account recovery, MFA and a privacy review.
 4. Add authenticated private file storage; never expose uploads through a public static site.
-5. Add validated EEG ingestion and signal processing with MNE-Python.
+5. Extend EEG ingestion beyond CSV (EDF/EDF+ and BrainVision) with MNE-Python, filtering, artifact review and reproducible preprocessing.
 6. Add DICOM/NIfTI viewing through a dedicated imaging pipeline.
 7. Add report extraction with source-page references and human confirmation.
 8. Add a local AI service through Ollama with explicit model/version and safety boundaries.
 9. Add deployment hardening, backups and accessibility.
 
-The public GitHub Pages website is separate from this Next.js workspace. The Pages workflow publishes only the repository-root static website.
+The GitHub Pages workflow builds and publishes the static export from frontend/. The FastAPI backend must be deployed separately; configure the NEXT_PUBLIC_API_URL repository variable and backend CORS/session settings to connect the two.
