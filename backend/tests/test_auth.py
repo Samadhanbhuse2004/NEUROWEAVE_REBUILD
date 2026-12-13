@@ -7,7 +7,12 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import settings
-from app.core.security import hash_password, verify_password
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
 from app.db.base import Base
 from app.db.models import User, UserSession
 from app.db.session import get_db
@@ -42,6 +47,11 @@ class AuthenticationTests(unittest.TestCase):
         self.client.close()
         Base.metadata.drop_all(self.engine)
         self.engine.dispose()
+
+    def test_jwt_tokens_round_trip_and_reject_tampering(self):
+        token = create_access_token("123")
+        self.assertEqual(decode_access_token(token), "123")
+        self.assertIsNone(decode_access_token(token + "tampered"))
 
     def test_passwords_use_argon2id(self):
         encoded = hash_password("a-long-test-password")

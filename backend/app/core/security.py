@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import secrets
 
-from jose import JWTError, jwt
+import jwt
 from passlib.context import CryptContext
 
 from app.core.config import settings
@@ -36,7 +36,7 @@ def decode_access_token(token: str) -> str | None:
             token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
         )
         return payload.get("sub")
-    except JWTError:
+    except jwt.PyJWTError:
         return None
 
 
