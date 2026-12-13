@@ -61,6 +61,10 @@ async function proxyAuth(request: Request, context: RouteContext): Promise<Respo
 
     // Preserve each Set-Cookie separately; the browser stores it for this
     // Vercel host, making the session cookie first-party and HTTP-only.
+    responseHeaders.set("Cache-Control", "private, no-store, max-age=0");
+    responseHeaders.set("Pragma", "no-cache");
+    responseHeaders.set("X-Content-Type-Options", "nosniff");
+
     const cookies = upstream.headers.getSetCookie?.() ?? [];
     responseHeaders.delete("set-cookie");
     for (const cookie of cookies) responseHeaders.append("set-cookie", cookie);
