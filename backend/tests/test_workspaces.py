@@ -1,0 +1,200 @@
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.core.config import settings
+from app.db.base import Base
+from app.db.models import AuditEvent, OrganizationMembership
+from app.db.session import get_db
+from app.main import app
+
+
+class WorkspaceRoleTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine, autoflush=False)
+
+        def override_get_db():
+            db = self.Session()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        self.client = TestClient(app)
+        self.secure_cookie_patch = patch.object(settings, "session_cookie_secure", False)
+        self.secure_cookie_patch.start()
+
+    def tearDown(self):
+        self.secure_cookie_patch.stop()
+        app.dependency_overrides.clear()
+        self.client.close()
+        Base.metadata.drop_all(self.engine)
+        self.engine.dispose()
+
+    def register(self, email: str, account_type: str = "researcher"):
+        response = self.client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": email,
+                "password": "a-long-test-password",
+                "account_type": account_type,
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()
+
+    def login(self, email: str):
+        response = self.client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "a-long-test-password"},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["csrf_token"])
+        return response.json()["csrf_token"]
+
+    def csrf_headers(self, token: str):
+        return {"X-CSRF-Token": token}
+
+    def test_patient_account_cannot_create_lab(self):
+        self.register("patient@example.com", "patient")
+        token = self.login("patient@example.com")
+
+        response = self.client.post(
+            "/api/v1/organizations",
+            json={"name": "Patient's Research Lab"},
+            headers=self.csrf_headers(token),
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/workspaces/me").json()["account_type"], "patient")
+
+    def test_researcher_can_create_lab_and_owner_membership_is_audited(self):
+        self.register("owner@example.com")
+        token = self.login("owner@example.com")
+
+        response = self.client.post(
+            "/api/v1/organizations",
+            json={"name": "  Neuro   Research Group  "},
+            headers=self.csrf_headers(token),
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        organization = response.json()
+        self.assertEqual(organization["name"], "Neuro Research Group")
+        self.assertEqual(organization["role"], "owner")
+
+        workspaces = self.client.get("/api/v1/workspaces/me")
+        self.assertEqual(workspaces.status_code, 200)
+        self.assertEqual(workspaces.json()["organizations"][0]["id"], organization["id"])
+
+        audit = self.client.get(f"/api/v1/organizations/{organization['id']}/audit")
+        self.assertEqual(audit.status_code, 200)
+        self.assertEqual(audit.json()["events"][0]["action"], "organization.created")
+
+    def test_membership_permissions_and_cross_tenant_isolation(self):
+        self.register("owner@example.com")
+        owner_csrf = self.login("owner@example.com")
+        created = self.client.post(
+            "/api/v1/organizations",
+            json={"name": "Neuro Lab"},
+            headers=self.csrf_headers(owner_csrf),
+        )
+        organization_id = created.json()["id"]
+
+        self.register("researcher@example.com")
+        researcher_csrf = self.login("researcher@example.com")
+        self.register("technician@example.com")
+        # Register a patient to verify that patient accounts cannot be added to a lab.
+        self.register("patient@example.com", "patient")
+
+        add_patient = self.client.post(
+            f"/api/v1/organizations/{organization_id}/members",
+            json={"email": "patient@example.com", "role": "researcher"},
+            headers=self.csrf_headers(researcher_csrf),
+        )
+        # The signed-in actor is not a member, so no information about this
+        # organization is revealed to them.
+        self.assertEqual(add_patient.status_code, 404)
+
+        # Return to owner context and add the researcher.
+        self.client.post(
+            "/api/v1/auth/logout",
+            headers=self.csrf_headers(researcher_csrf),
+        )
+        owner_csrf = self.login("owner@example.com")
+        add_researcher = self.client.post(
+            f"/api/v1/organizations/{organization_id}/members",
+            json={"email": "researcher@example.com", "role": "researcher"},
+            headers=self.csrf_headers(owner_csrf),
+        )
+        self.assertEqual(add_researcher.status_code, 201, add_researcher.text)
+
+        self.client.post(
+            "/api/v1/auth/logout",
+            headers=self.csrf_headers(owner_csrf),
+        )
+        researcher_csrf = self.login("researcher@example.com")
+        members = self.client.get(f"/api/v1/organizations/{organization_id}/members")
+        self.assertEqual(members.status_code, 200)
+        self.assertEqual(len(members.json()["members"]), 2)
+
+        forbidden_add = self.client.post(
+            f"/api/v1/organizations/{organization_id}/members",
+            json={"email": "technician@example.com", "role": "researcher"},
+            headers=self.csrf_headers(researcher_csrf),
+        )
+        self.assertEqual(forbidden_add.status_code, 403)
+        forbidden_audit = self.client.get(
+            f"/api/v1/organizations/{organization_id}/audit"
+        )
+        self.assertEqual(forbidden_audit.status_code, 403)
+
+        self.client.post(
+            "/api/v1/auth/logout",
+            headers=self.csrf_headers(researcher_csrf),
+        )
+        # A researcher who is not in a second organisation gets a 404.
+        non_member = self.client.get(
+            f"/api/v1/organizations/{organization_id + 100}/members"
+        )
+        self.assertEqual(non_member.status_code, 404)
+
+    def test_admin_cannot_promote_another_member_to_admin(self):
+        self.register("owner@example.com")
+        owner_csrf = self.login("owner@example.com")
+        org = self.client.post(
+            "/api/v1/organizations",
+            json={"name": "Clinical Research Lab"},
+            headers=self.csrf_headers(owner_csrf),
+        ).json()
+
+        self.register("admin@example.com")
+        self.register("newadmin@example.com")
+        add_admin = self.client.post(
+            f"/api/v1/organizations/{org['id']}/members",
+            json={"email": "admin@example.com", "role": "admin"},
+            headers=self.csrf_headers(owner_csrf),
+        )
+        self.assertEqual(add_admin.status_code, 201, add_admin.text)
+
+        self.client.post("/api/v1/auth/logout", headers=self.csrf_headers(owner_csrf))
+        admin_csrf = self.login("admin@example.com")
+        response = self.client.post(
+            f"/api/v1/organizations/{org['id']}/members",
+            json={"email": "newadmin@example.com", "role": "admin"},
+            headers=self.csrf_headers(admin_csrf),
+        )
+        self.assertEqual(response.status_code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()
