@@ -5,12 +5,12 @@ export default function Page() {
     kind="eeg"
     eyebrow="NEUROWEAVE / SIGNAL INTELLIGENCE"
     title="EEG Signal Lab"
-    description="A workspace for CSV EEG ingestion, channel quality review and reproducible signal-processing experiments."
-    accept=".csv"
-    formats={['Wide-format CSV']}
+    description="A workspace for CSV and EDF/EDF+ EEG ingestion, channel quality review and reproducible signal-processing experiments."
+    accept=".csv,.edf"
+    formats={['Wide-format CSV', 'EDF / EDF+']}
     metrics={[
-      { label: 'INPUT FORMAT', value: 'CSV', note: 'Numeric channel columns' },
-      { label: 'CHANNELS', value: '1–32', note: 'Detected automatically' },
+      { label: 'INPUT FORMAT', value: 'CSV + EDF', note: 'EDF/EDF+ via MNE-Python' },
+      { label: 'CHANNELS', value: '1–32', note: 'EEG channels detected automatically' },
       { label: 'PSD METHOD', value: 'Welch', note: 'Hann window · 50% overlap' },
       { label: 'CURRENT MODE', value: 'Research', note: 'No clinical interpretation' },
     ]}

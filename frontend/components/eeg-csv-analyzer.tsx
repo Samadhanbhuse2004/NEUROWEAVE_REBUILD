@@ -30,6 +30,8 @@ type EegAnalysis = {
   frequency_resolution_hz: number;
   channels: ChannelResult[];
   notes: string[];
+  source_format?: string;
+  annotation_count?: number;
 };
 
 type ApiError = { detail?: string };
@@ -61,8 +63,11 @@ export default function EegCsvAnalyzer() {
       setError('Choose a CSV file first.');
       return;
     }
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      setError('This analysis endpoint currently accepts CSV files only.');
+    const extension = file.name.toLowerCase().split('.').pop();
+    const isCsv = extension === 'csv';
+    const isEdf = extension === 'edf';
+    if (!isCsv && !isEdf) {
+      setError('Choose a CSV or EDF/EDF+ file.');
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
@@ -71,8 +76,8 @@ export default function EegCsvAnalyzer() {
     }
 
     const parsedRate = Number(sampleRate);
-    if (!Number.isFinite(parsedRate) || parsedRate < 2 || parsedRate > 4096) {
-      setError('Sampling rate must be between 2 and 4096 Hz.');
+    if (isCsv && (!Number.isFinite(parsedRate) || parsedRate < 2 || parsedRate > 4096)) {
+      setError('CSV sampling rate must be between 2 and 4096 Hz.');
       return;
     }
 
@@ -91,7 +96,7 @@ export default function EegCsvAnalyzer() {
       const csrf = (await csrfResponse.json()) as CsrfResponse;
       const body = new FormData();
       body.append('file', file);
-      body.append('sample_rate_hz', String(parsedRate));
+      if (isCsv) body.append('sample_rate_hz', String(parsedRate));
 
       const response = await fetch(apiBase + '/eeg/analyze', {
         method: 'POST',
@@ -106,7 +111,7 @@ export default function EegCsvAnalyzer() {
 
       setAnalysis(payload.analysis);
       setFilename(payload.filename);
-      setStatus('CSV processed successfully. The backend does not save this file to the NEUROWEAVE file store.');
+      setStatus((isCsv ? 'CSV' : 'EDF/EDF+') + ' processed successfully. The temporary analysis file was not saved to the NEUROWEAVE file store.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to complete EEG analysis.');
     } finally {
@@ -120,7 +125,7 @@ export default function EegCsvAnalyzer() {
         <div>
           <span className={styles.eyebrow}>REAL CSV PIPELINE · RESEARCH ONLY</span>
           <h2 id="eeg-csv-title">Analyze an EEG CSV</h2>
-          <p>Upload a wide-format CSV with one numeric signal column per channel and enter the recording sampling rate.</p>
+          <p>Upload a wide-format CSV or EDF/EDF+ recording. CSV needs a sampling-rate entry; EDF sampling rate and channel metadata are read from its header.</p>
         </div>
         <span className={styles.method}>Welch PSD</span>
       </div>
@@ -130,7 +135,7 @@ export default function EegCsvAnalyzer() {
           <span>EEG CSV file</span>
           <input
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.edf,text/csv,application/octet-stream"
             onChange={event => {
               setFile(event.target.files?.[0] ?? null);
               setAnalysis(null);
@@ -141,18 +146,25 @@ export default function EegCsvAnalyzer() {
           <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'CSV only · up to 20 MB · at least 64 rows'}</small>
         </label>
 
-        <label className={styles.rateField}>
-          <span>Sampling rate (Hz)</span>
-          <input
-            type="number"
-            min="2"
-            max="4096"
-            step="any"
-            value={sampleRate}
-            onChange={event => setSampleRate(event.target.value)}
-            required
-          />
-        </label>
+        {(!file || file.name.toLowerCase().endsWith('.csv')) ? (
+          <label className={styles.rateField}>
+            <span>CSV sampling rate (Hz)</span>
+            <input
+              type="number"
+              min="2"
+              max="4096"
+              step="any"
+              value={sampleRate}
+              onChange={event => setSampleRate(event.target.value)}
+              required
+            />
+          </label>
+        ) : (
+          <div className={styles.rateHint}>
+            <span>Sampling rate</span>
+            <b>Read from EDF header</b>
+          </div>
+        )}
 
         <button className={styles.submit} type="submit" disabled={busy || !file}>
           {busy ? 'Analyzing CSV…' : 'Run EEG analysis'}
@@ -160,8 +172,7 @@ export default function EegCsvAnalyzer() {
       </form>
 
       <div className={styles.guidance}>
-        <b>CSV format:</b> header row + numeric sample rows. Example headers:
-        <code>sample,time_s,Fp1,Fp2</code>. Common sample/time columns are ignored. Blank, non-finite and malformed channel values are rejected.
+        <b>CSV format:</b> header row + numeric sample rows, e.g. <code>sample,time_s,Fp1,Fp2</code>. <b>EDF:</b> MNE reads EEG channel types, sample rate and EDF+ annotation count from the recording. Analysis is limited to 32 EEG channels and a bounded in-memory sample budget.
       </div>
 
       {!apiBase && (
@@ -181,11 +192,14 @@ export default function EegCsvAnalyzer() {
           </div>
 
           <div className={styles.metrics}>
-            <div><small>CHANNELS</small><b>{analysis.channel_count}</b></div>
+            <div><small>FORMAT / CHANNELS</small><b>{analysis.source_format || 'CSV'} · {analysis.channel_count}</b></div>
             <div><small>SAMPLES</small><b>{analysis.sample_count.toLocaleString()}</b></div>
             <div><small>DURATION</small><b>{analysis.duration_seconds.toFixed(2)} s</b></div>
-            <div><small>RESOLUTION</small><b>{analysis.frequency_resolution_hz} Hz</b></div>
+            <div><small>SAMPLING RATE</small><b>{analysis.sample_rate_hz} Hz</b></div>
           </div>
+          {typeof analysis.annotation_count === 'number' && (
+            <p className={styles.methodNote}>EDF+ annotations detected: {analysis.annotation_count}. Annotation text is not exposed.</p>
+          )}
 
           <div className={styles.tableWrap}>
             <table className={styles.table}>
@@ -224,7 +238,7 @@ export default function EegCsvAnalyzer() {
       )}
 
       <p className={styles.disclaimer}>
-        Research signal summaries only. Band-power estimates depend on montage, reference, units, filtering, artifacts and recording conditions. They must not be interpreted as diagnosis or seizure prediction.
+        Research signal summaries only. CSV values retain their input units; MNE converts EDF EEG values to volts and band powers to V². Estimates depend on montage, reference, filtering, artifacts and recording conditions. They are not a diagnosis or seizure prediction.
       </p>
     </section>
   );
