@@ -21,18 +21,20 @@ const nextConfig = {
         images: { unoptimized: true },
       }
     : {
-        // Auth uses its dedicated Route Handler. Other API endpoints are proxied
-        // directly to Render so multipart uploads do not cross browser origins.
+        // Keep larger multipart payloads out of Vercel Functions. These
+        // requests stay same-origin in the browser but stream through the
+        // platform rewrite directly to the FastAPI service.
         async rewrites() {
           return {
             afterFiles: [
-              {
-                source: "/api/v1/:path*",
-                destination: `${internalApiUrl}/:path*`,
-              },
+              { source: "/api/v1/eeg/analyze", destination: `${internalApiUrl}/eeg/analyze` },
+              { source: "/api/v1/mri/inspect", destination: `${internalApiUrl}/mri/inspect` },
+              { source: "/api/v1/blood/extract", destination: `${internalApiUrl}/blood/extract` },
+              { source: "/api/v1/uploads", destination: `${internalApiUrl}/uploads` },
+              { source: "/api/v1/uploads/:path*", destination: `${internalApiUrl}/uploads/:path*` },
             ],
           };
-        },
+        }
       }),
 };
 
