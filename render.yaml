@@ -52,6 +52,8 @@ services:
     startCommand: npm run start
     envVars:
       - key: NEXT_PUBLIC_API_URL
+        value: /api/v1
+      - key: INTERNAL_API_URL
         value: https://neuroweave-api.onrender.com/api/v1
 
 databases:
