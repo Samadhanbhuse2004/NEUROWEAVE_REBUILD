@@ -16,7 +16,10 @@ app = FastAPI(
 
 app.add_middleware(UploadRequestGuard, max_upload_mb=settings.max_upload_mb)
 
-origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
+origins = [x.strip().rstrip("/") for x in settings.cors_origins.split(",") if x.strip()]
+if settings.public_app_origin.strip():
+    origins.append(settings.public_app_origin.strip().rstrip("/"))
+origins = list(dict.fromkeys(origins))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
