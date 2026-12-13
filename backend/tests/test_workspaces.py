@@ -189,6 +189,47 @@ class WorkspaceRoleTests(unittest.TestCase):
         self.assertEqual(non_member.status_code, 404)
         self.logout(technician_csrf)
 
+
+    def test_member_can_leave_but_owner_cannot(self):
+        owner = self.register("owner@example.com")
+        owner_csrf = self.login("owner@example.com")
+        organization = self.create_lab(owner_csrf)
+        self.register("member@example.com")
+
+        added = self.client.post(
+            f"/api/v1/organizations/{organization['id']}/members",
+            json={"email": "member@example.com", "role": "researcher"},
+            headers=self.csrf_headers(owner_csrf),
+        )
+        self.assertEqual(added.status_code, 201, added.text)
+
+        self.logout(owner_csrf)
+        member_csrf = self.login("member@example.com")
+        leave = self.client.post(
+            f"/api/v1/organizations/{organization['id']}/leave",
+            headers=self.csrf_headers(member_csrf),
+        )
+        self.assertEqual(leave.status_code, 204)
+        self.assertEqual(
+            self.client.get("/api/v1/workspaces/me").json()["organizations"],
+            [],
+        )
+
+        owner_csrf = self.login("owner@example.com")
+        owner_leave = self.client.post(
+            f"/api/v1/organizations/{organization['id']}/leave",
+            headers=self.csrf_headers(owner_csrf),
+        )
+        self.assertEqual(owner_leave.status_code, 409)
+
+        audit = self.client.get(
+            f"/api/v1/organizations/{organization['id']}/audit"
+        )
+        self.assertIn(
+            "organization.member_left",
+            [event["action"] for event in audit.json()["events"]],
+        )
+
     def test_admin_cannot_promote_another_member_to_admin(self):
         self.register("owner@example.com")
         owner_csrf = self.login("owner@example.com")
