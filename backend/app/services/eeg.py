@@ -189,11 +189,21 @@ def _channel_result(
         "bands": rounded_bands,
     }
 
-def analyze_eeg_csv(\n    content: bytes,\n    sample_rate_hz: float,\n    highpass_hz: float = 0.0,\n    lowpass_hz: float = 0.0,\n    notch_hz: float = 0.0,\n) -> dict[str, Any]:
+def analyze_eeg_csv(
+    content: bytes,
+    sample_rate_hz: float,
+    highpass_hz: float = 0.0,
+    lowpass_hz: float = 0.0,
+    notch_hz: float = 0.0,
+) -> dict[str, Any]:
     """Parse a wide-format CSV and return per-channel statistics/band power."""
     if not math.isfinite(sample_rate_hz) or not 2.0 <= sample_rate_hz <= MAX_SAMPLE_RATE_HZ:
         raise ValueError(f"Sampling rate must be between 2 and {MAX_SAMPLE_RATE_HZ:g} Hz")
-    from app.services.eeg_processing import validate_filter_settings\n\n    filter_settings = validate_filter_settings(sample_rate_hz, highpass_hz, lowpass_hz, notch_hz)\n    if not content:\n        raise ValueError("The CSV file is empty")
+    from app.services.eeg_processing import validate_filter_settings
+
+    filter_settings = validate_filter_settings(sample_rate_hz, highpass_hz, lowpass_hz, notch_hz)
+    if not content:
+        raise ValueError("The CSV file is empty")
 
     try:
         text = content.decode("utf-8-sig")
@@ -272,7 +282,8 @@ def analyze_eeg_csv(\n    content: bytes,\n    sample_rate_hz: float,\n    highp
     nyquist = sample_rate_hz / 2.0
     notes = [
         "Band-power values are estimates in the input signal's units; they are not calibrated clinical measurements.",
-        "Quality metrics are simple signal heuristics and do not perform validated artifact rejection.",\n        "No diagnosis, seizure prediction, or treatment recommendation is produced.",
+        "Quality metrics are simple signal heuristics and do not perform validated artifact rejection.",
+        "No diagnosis, seizure prediction, or treatment recommendation is produced.",
     ]
     if nyquist < 45.0:
         notes.append(
@@ -282,7 +293,8 @@ def analyze_eeg_csv(\n    content: bytes,\n    sample_rate_hz: float,\n    highp
     segment_length = 1 << (min(sample_count, 2048).bit_length() - 1)
     return {
         "processor_version": "0.4.0",
-        "analysis_method": "Welch PSD with Hann window and 50% overlap; optional Butterworth/notch filtering",\n        "filter_settings": filter_settings,
+        "analysis_method": "Welch PSD with Hann window and 50% overlap; optional Butterworth/notch filtering",
+        "filter_settings": filter_settings,
         "sample_rate_hz": sample_rate_hz,
         "sample_count": sample_count,
         "duration_seconds": round(sample_count / sample_rate_hz, 6),
