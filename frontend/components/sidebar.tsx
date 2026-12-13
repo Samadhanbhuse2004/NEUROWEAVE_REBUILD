@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Activity, BrainCircuit, Scan, Droplets, FolderLock,
-  FlaskConical, BookOpen, Users, LayoutDashboard, UserRound, LayoutGrid, Building2
+  FlaskConical, BookOpen, Users, LayoutDashboard, UserRound, LayoutGrid, Building2, HeartPulse
 } from 'lucide-react';
 
 const links = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
   { href: '/workspaces', label: 'Choose Workspace', icon: LayoutGrid },
+  { href: '/patient', label: 'Patient Workspace', icon: HeartPulse },
   { href: '/lab', label: 'Lab Management', icon: Building2 },
   { href: '/eeg', label: 'EEG Signal Lab', icon: Activity },
   { href: '/mri', label: 'MRI Research Lab', icon: Scan },
