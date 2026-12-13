@@ -38,7 +38,7 @@ class EegProcessingTests(unittest.TestCase):
 
     def test_transient_spike_is_flagged_as_a_heuristic(self):
         signal = np.zeros(1000, dtype=float)
-        signal[500] = 100
+        signal[500:508] = 100
         details = signal_quality_details(signal, 250)
         self.assertGreater(details["quality_metrics"]["outlier_sample_percent"], 0)
         self.assertIn("possible_transient_artifact", details["quality_flags"])
