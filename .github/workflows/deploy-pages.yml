@@ -1,4 +1,4 @@
-name: Build NEUROWEAVE and keep GitHub Pages URL connected
+name: Deploy NEUROWEAVE to GitHub Pages
 
 on:
   push:
@@ -36,6 +36,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      - uses: actions/configure-pages@v5
+
       - name: Install dependencies
         run: npm ci
         working-directory: frontend
@@ -44,57 +46,17 @@ jobs:
         run: npm audit --audit-level=moderate
         working-directory: frontend
 
-      - name: Build the full server-rendered application
+      - name: Build static website
         run: npm run build
         working-directory: frontend
         env:
-          INTERNAL_API_URL: https://neuroweave-api-vive.onrender.com/api/v1
+          GITHUB_PAGES: "true"
+          NEXT_PUBLIC_API_URL: https://neuroweave-api-vive.onrender.com/api/v1
 
-      - name: Prepare GitHub Pages redirect to the authenticated application
-        if: github.event_name != 'pull_request'
-        run: |
-          mkdir -p site
-          cat > site/index.html <<'HTML'
-          <!doctype html>
-          <html lang="en">
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1">
-              <meta name="robots" content="noindex">
-              <title>NEUROWEAVE is moving</title>
-              <style>
-                body{font-family:system-ui,sans-serif;background:#07111f;color:#e8eef7;display:grid;min-height:100vh;place-items:center;margin:0;padding:24px}
-                main{max-width:560px;border:1px solid #26364d;border-radius:20px;padding:32px;background:#101e30}
-                a{color:#83c9ff}p{line-height:1.6;color:#b8c7d9}
-              </style>
-            </head>
-            <body>
-              <main>
-                <h1>NEUROWEAVE has moved</h1>
-                <p>Opening the secure, authenticated NEUROWEAVE application…</p>
-                <p><a id="continue" href="https://neuroweave-rebuild.vercel.app/">Continue to NEUROWEAVE</a></p>
-              </main>
-              <script>
-                (function () {
-                  var prefix = "/NEUROWEAVE_REBUILD";
-                  var path = window.location.pathname;
-                  if (path.indexOf(prefix) === 0) path = path.slice(prefix.length) || "/";
-                  var target = "https://neuroweave-rebuild.vercel.app" + path + window.location.search + window.location.hash;
-                  document.getElementById("continue").href = target;
-                  window.location.replace(target);
-                })();
-              </script>
-              <noscript><p>JavaScript is required to continue. Use the link above.</p></noscript>
-            </body>
-          </html>
-          HTML
-          cp site/index.html site/404.html
-
-      - name: Upload Pages redirect
-        if: github.event_name != 'pull_request'
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: frontend/out
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
