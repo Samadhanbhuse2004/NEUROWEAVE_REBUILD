@@ -43,3 +43,17 @@
 .disclaimer { margin: 15px 0 0; padding-top: 12px; border-top: 1px solid #293e50; color: #b9aa83; font-size: 8px; line-height: 1.7; }
 @media (max-width: 760px) { .form { grid-template-columns: 1fr 1fr; } .fileField { grid-column: 1 / -1; } .submit { grid-column: 1 / -1; } }
 @media (max-width: 520px) { .panel { padding: 14px; } .heading, .resultTop { display: block; } .method, .version { display: inline-block; margin-top: 10px; } .form, .metrics { grid-template-columns: 1fr 1fr; } .fileField, .submit { grid-column: 1 / -1; } .metrics b { font-size: 10px; } }
+
+
+.rateHint {
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid #344c60;
+  border-radius: 7px;
+  background: #101f2e;
+}
+.rateHint span { color: #8399ac; font-size: 8px; }
+.rateHint b { color: #a9d9d0; font: 9px 'DM Mono', monospace; }

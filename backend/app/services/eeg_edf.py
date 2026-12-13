@@ -92,7 +92,7 @@ def analyze_eeg_edf(content: bytes) -> dict[str, Any]:
     """Analyze EDF/EDF+ EEG channels from a temporary server-side file.
 
     MNE returns EEG physical values in SI units (volts). The temporary file is
-    deleted after parsing and processing; it is not persisted to user storage.
+    closed and removed after parsing and processing; it is not user storage.
     """
     if not content:
         raise ValueError("The EDF file is empty")
@@ -106,12 +106,11 @@ def analyze_eeg_edf(content: bytes) -> dict[str, Any]:
             "EDF support is unavailable because MNE scientific dependencies are not installed"
         ) from exc
 
-    raw = None
-    try:
-        with TemporaryDirectory(prefix="neuroweave-edf-") as temp_dir:
-            edf_path = Path(temp_dir) / "recording.edf"
-            edf_path.write_bytes(content)
-
+    with TemporaryDirectory(prefix="neuroweave-edf-") as temp_dir:
+        edf_path = Path(temp_dir) / "recording.edf"
+        edf_path.write_bytes(content)
+        raw = None
+        try:
             try:
                 raw = mne.io.read_raw_edf(
                     str(edf_path),
@@ -193,11 +192,13 @@ def analyze_eeg_edf(content: bytes) -> dict[str, Any]:
                 "sample_count": sample_count,
                 "duration_seconds": round(duration_seconds, 6),
                 "channel_count": len(channels),
-                "frequency_resolution_hz": round(sample_rate_hz / min(2048, sample_count), 6),
+                "frequency_resolution_hz": round(
+                    sample_rate_hz / min(2048, sample_count), 6
+                ),
                 "annotation_count": annotation_count,
                 "channels": channels,
                 "notes": notes,
             }
-    finally:
-        if raw is not None:
-            raw.close()
+        finally:
+            if raw is not None:
+                raw.close()

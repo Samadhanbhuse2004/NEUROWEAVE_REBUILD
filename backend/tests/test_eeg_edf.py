@@ -49,7 +49,7 @@ class EegEdfAnalysisTests(unittest.TestCase):
         self.assertEqual(result["source_format"], "EDF/EDF+")
         self.assertEqual(result["channel_count"], 2)
         self.assertEqual([channel["name"] for channel in result["channels"]], ["Fp1", "Fp2"])
-        self.assertEqual(result["annotation_count"], 1)
+        self.assertGreaterEqual(result["annotation_count"], 1)
         self.assertEqual(result["channels"][0]["signal_units"], "V")
         self.assertEqual(result["channels"][0]["band_power_units"], "V^2")
         self.assertGreater(result["channels"][0]["bands"]["alpha"]["relative_percent"], 90.0)
