@@ -1,5 +1,7 @@
 'use client';
 
+import { API_BASE_URL } from '@/lib/api';
+
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -36,7 +38,7 @@ type Workspace = {
   organizations: Organization[];
 };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
+const apiBase = API_BASE_URL;
 
 async function responseMessage(response: Response, fallback: string) {
   try {
