@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Activity, BrainCircuit, Scan, Droplets, FolderLock,
-  FlaskConical, BookOpen, Users, LayoutDashboard, UserRound, LayoutGrid, Building2, HeartPulse
+  FlaskConical, BookOpen, Users, LayoutDashboard, UserRound, LayoutGrid, Building2, HeartPulse, Bot
 } from 'lucide-react';
 
 const links = [
@@ -17,7 +17,8 @@ const links = [
   { href: '/blood', label: 'Blood Analytics', icon: Droplets },
   { href: '/vault', label: 'Medical Vault', icon: FolderLock },
   { href: '/research', label: 'Research Library', icon: BookOpen },
-  { href: '/models', label: 'Model Lab', icon: FlaskConical },
+  { href: '/assistant', label: 'AI Assistant', icon: Bot },
+  { href: '/models', label: 'Research Copilot', icon: FlaskConical },
   { href: '/team', label: 'Team & Mission', icon: Users },
   { href: '/account', label: 'Account', icon: UserRound },
 ];
