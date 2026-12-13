@@ -10,6 +10,10 @@ class UserCreate(BaseModel):
     account_type: Literal["patient", "researcher"] = "patient"
 
 
+class AccountTypeUpdate(BaseModel):
+    account_type: Literal[\"patient\", \"researcher\"]
+
+
 class UserRead(BaseModel):
     id: int
     email: EmailStr
