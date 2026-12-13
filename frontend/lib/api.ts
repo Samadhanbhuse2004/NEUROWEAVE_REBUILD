@@ -11,12 +11,12 @@ function isVercelProductionHost(): boolean {
 export const API_BASE_URL = isVercelProductionHost()
   ? "/api/v1"
   : apiRoot
-    ? \`\${apiRoot}/api/v1\`
+    ? apiRoot + "/api/v1"
     : "/api/v1";
 
 export function apiUrl(path: string): string {
-  const suffix = path.startsWith("/") ? path : \`/\${path}\`;
-  return \`\${API_BASE_URL}\${suffix}\`;
+  const suffix = path.startsWith("/") ? path : "/" + path;
+  return API_BASE_URL + suffix;
 }
 
 export async function fetchWithTimeout(
@@ -41,9 +41,7 @@ export async function fetchWithTimeout(
     return await fetch(input, { ...init, signal: controller.signal });
   } catch (error) {
     if (timedOut) {
-      const timeoutError = new Error(
-        \`The server did not respond within \${Math.round(timeoutMs / 1000)} seconds.\`,
-      );
+      const timeoutError = new Error("The server did not respond within " + Math.round(timeoutMs / 1000) + " seconds.");
       timeoutError.name = "TimeoutError";
       throw timeoutError;
     }
