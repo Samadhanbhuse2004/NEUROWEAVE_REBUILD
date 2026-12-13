@@ -22,6 +22,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    // Keep the project overview pages publicly readable, as in the original
+    // app. Only personal/research workspaces require an authenticated session.
+    const isPublicRoute = ['/', '/team', '/workspaces'].includes(normalizedPath);
+    if (isPublicRoute && !isLanding) {
+      setShowWelcome(false);
+      return;
+    }
+
     const controller = new AbortController();
     let active = true;
 
