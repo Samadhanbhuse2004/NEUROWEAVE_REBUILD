@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     max_upload_mb: int = 20
     private_upload_dir: str = "private_uploads"
     cors_origins: str = "http://localhost:3000,http://localhost:3001"
+    public_app_origin: str = "https://neuroweave-rebuild.vercel.app"
     enable_uploads: bool = False
     # EEG signal analysis is temporary processing and does not require private-vault storage.
     enable_eeg_analysis: bool = False
