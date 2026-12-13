@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bot, Send, Trash2, ShieldCheck, UserRound } from 'lucide-react';
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 import styles from './role-assistant.module.css';
 
 type AccountType = 'patient' | 'researcher';
@@ -27,7 +27,7 @@ type ChatResponse = {
 };
 type ApiError = { detail?: string };
 
-async function messageFor(response: Response, fallback: string) {
+function readableNetworkError(reason: unknown): string {\n  if (reason instanceof Error && reason.name === 'TimeoutError') {\n    return 'The backend is waking from idle or responding slowly. Please wait a moment and retry.';\n  }\n  if (reason instanceof TypeError) {\n    return 'NEUROWEAVE could not reach the API proxy. Refresh the page; if this continues, the deployment may still be updating.';\n  }\n  return reason instanceof Error ? reason.message : 'The request could not be completed.';\n}\n\nasync function messageFor(response: Response, fallback: string) {
   const body = await response.json().catch(() => ({})) as ApiError;
   return body.detail || fallback;
 }
@@ -46,8 +46,8 @@ export default function RoleAssistant() {
     setError('');
     try {
       const [accountResponse, historyResponse] = await Promise.all([
-        fetch(API_BASE_URL + '/auth/me', { credentials: 'include', cache: 'no-store' }),
-        fetch(API_BASE_URL + '/assistant/history?limit=60', { credentials: 'include', cache: 'no-store' }),
+        fetchWithTimeout(API_BASE_URL + '/auth/me', { credentials: 'include', cache: 'no-store' }),
+        fetchWithTimeout(API_BASE_URL + '/assistant/history?limit=60', { credentials: 'include', cache: 'no-store' }),
       ]);
       if (accountResponse.status === 401 || historyResponse.status === 401) {
         throw new Error('Sign in to use your private assistant conversation.');
@@ -59,7 +59,7 @@ export default function RoleAssistant() {
       setAccountType(account.account_type);
       setMessages(history.messages || []);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not load assistant.');
+      setError(readableNetworkError(reason));
     } finally {
       setLoading(false);
     }
@@ -68,7 +68,7 @@ export default function RoleAssistant() {
   useEffect(() => { void loadConversation(); }, []);
 
   async function csrfHeader() {
-    const response = await fetch(API_BASE_URL + '/auth/csrf', {
+    const response = await fetchWithTimeout(API_BASE_URL + '/auth/csrf', {
       credentials: 'include',
       cache: 'no-store',
     });
@@ -87,7 +87,7 @@ export default function RoleAssistant() {
     setNotice('');
     try {
       const headers = await csrfHeader();
-      const response = await fetch(API_BASE_URL + '/assistant/chat', {
+      const response = await fetchWithTimeout(API_BASE_URL + '/assistant/chat', {
         method: 'POST',
         credentials: 'include',
         headers: { ...headers, 'Content-Type': 'application/json' },
@@ -104,7 +104,7 @@ export default function RoleAssistant() {
         setNotice('Your message was saved, but the configured AI service is currently unavailable.');
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not send the message.');
+      setError(readableNetworkError(reason));
     } finally {
       setSending(false);
     }
@@ -116,7 +116,7 @@ export default function RoleAssistant() {
     setError('');
     try {
       const headers = await csrfHeader();
-      const response = await fetch(API_BASE_URL + '/assistant/history', {
+      const response = await fetchWithTimeout(API_BASE_URL + '/assistant/history', {
         method: 'DELETE',
         credentials: 'include',
         headers,
@@ -125,7 +125,7 @@ export default function RoleAssistant() {
       setMessages([]);
       setNotice('Your saved assistant conversation has been cleared.');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not clear chat history.');
+      setError(readableNetworkError(reason));
     } finally {
       setSending(false);
     }
