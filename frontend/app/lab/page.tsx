@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowDownToLine, Building2, ClipboardList, LoaderCircle,
   Plus, RefreshCw, ShieldCheck, UserPlus, Users, XCircle,
@@ -331,7 +331,7 @@ export default function LabManagementPage() {
                     <h4><ClipboardList size={16} /> Recent audit events</h4>
                     {events.length === 0 ? <p className={styles.subtle}>No events recorded yet.</p> : events.map(event => (
                       <div className={styles.auditRow} key={event.id}>
-                        <span>{event.action.replaceAll('.', ' ')}</span>
+                        <span>{event.action.replace(/\./g, ' ')}</span>
                         <small>{new Date(event.created_at).toLocaleString()}</small>
                       </div>
                     ))}
@@ -370,6 +370,6 @@ function PageHeading() {
   );
 }
 
-function Notice({ children, tone }: { children: React.ReactNode; tone: 'info' | 'warning' | 'success' }) {
+function Notice({ children, tone }: { children: ReactNode; tone: 'info' | 'warning' | 'success' }) {
   return <div className={styles.notice} data-tone={tone}><ShieldCheck size={17} /><span>{children}</span></div>;
 }
