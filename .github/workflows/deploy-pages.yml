@@ -50,6 +50,7 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_API_URL: https://neuroweave-api-vive.onrender.com/api/v1
+          NEXT_PUBLIC_PRIMARY_APP_URL: https://neuroweave-rebuild.vercel.app
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
