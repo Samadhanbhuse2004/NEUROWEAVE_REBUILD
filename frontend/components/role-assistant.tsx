@@ -27,7 +27,17 @@ type ChatResponse = {
 };
 type ApiError = { detail?: string };
 
-function readableNetworkError(reason: unknown): string {\n  if (reason instanceof Error && reason.name === 'TimeoutError') {\n    return 'The backend is waking from idle or responding slowly. Please wait a moment and retry.';\n  }\n  if (reason instanceof TypeError) {\n    return 'NEUROWEAVE could not reach the API proxy. Refresh the page; if this continues, the deployment may still be updating.';\n  }\n  return reason instanceof Error ? reason.message : 'The request could not be completed.';\n}\n\nasync function messageFor(response: Response, fallback: string) {
+function readableNetworkError(reason: unknown): string {
+  if (reason instanceof Error && reason.name === 'TimeoutError') {
+    return 'The backend is waking from idle or responding slowly. Please wait a moment and retry.';
+  }
+  if (reason instanceof TypeError) {
+    return 'NEUROWEAVE could not reach the API proxy. Refresh the page; if this continues, the deployment may still be updating.';
+  }
+  return reason instanceof Error ? reason.message : 'The request could not be completed.';
+}
+
+async function messageFor(response: Response, fallback: string) {
   const body = await response.json().catch(() => ({})) as ApiError;
   return body.detail || fallback;
 }
