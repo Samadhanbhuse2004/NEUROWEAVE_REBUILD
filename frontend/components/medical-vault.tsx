@@ -1,5 +1,7 @@
 'use client';
 
+import { API_BASE_URL } from '@/lib/api';
+
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, FileText, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import styles from './medical-vault.module.css';
@@ -18,7 +20,7 @@ type CsrfResponse = { csrf_token: string };
 type ListResponse = { files: VaultFile[] };
 type ApiError = { detail?: string };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
+const apiBase = API_BASE_URL;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 function formatBytes(bytes: number) {
