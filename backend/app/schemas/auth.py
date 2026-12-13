@@ -11,7 +11,7 @@ class UserCreate(BaseModel):
 
 
 class AccountTypeUpdate(BaseModel):
-    account_type: Literal[\"patient\", \"researcher\"]
+    account_type: Literal["patient", "researcher"]
 
 
 class UserRead(BaseModel):
