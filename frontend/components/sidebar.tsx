@@ -36,7 +36,7 @@ export function Sidebar() {
       .then(account => { if (active && (account?.account_type === 'patient' || account?.account_type === 'researcher')) setAccountType(account.account_type); })
       .catch(() => undefined);
     return () => { active = false; };
-  }, []);
+  }, [pathname]);
 
   const visibleLinks = links.filter(item => {
     if (accountType === 'patient' && (item.href === '/lab' || item.href === '/models')) return false;
