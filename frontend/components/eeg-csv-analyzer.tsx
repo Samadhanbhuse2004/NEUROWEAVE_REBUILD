@@ -17,6 +17,8 @@ type ChannelResult = {
   standard_deviation: number;
   peak_to_peak: number;
   quality_flags: string[];
+  signal_units?: string;
+  band_power_units?: string;
   bands: Record<string, BandResult>;
 };
 
@@ -217,7 +219,7 @@ export default function EegCsvAnalyzer() {
               <tbody>
                 {analysis.channels.map(channel => (
                   <tr key={channel.name}>
-                    <td><b>{channel.name}</b><small>σ {channel.standard_deviation}</small></td>
+                    <td><b>{channel.name}</b><small>σ {channel.standard_deviation} {channel.signal_units || 'source units'}</small></td>
                     {['delta', 'theta', 'alpha', 'beta', 'gamma'].map(band => (
                       <td key={band}>
                         {channel.bands[band]?.resolvable

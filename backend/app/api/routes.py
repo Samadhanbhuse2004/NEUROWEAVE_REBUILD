@@ -128,7 +128,7 @@ async def analyze_eeg_csv_file(
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
 ):
-    """Analyze a CSV in memory; the uploaded file is not persisted."""
+    """Analyze CSV or EDF/EDF+ data temporarily; source files are not persisted."""
     if not settings.enable_uploads:
         raise HTTPException(
             status_code=403,
@@ -148,7 +148,7 @@ async def analyze_eeg_csv_file(
     try:
         content = await file.read(max_bytes + 1)
         if not content:
-            raise HTTPException(status_code=400, detail="Empty CSV file")
+            raise HTTPException(status_code=400, detail="Empty EEG file")
         if len(content) > max_bytes:
             raise HTTPException(
                 status_code=413,
