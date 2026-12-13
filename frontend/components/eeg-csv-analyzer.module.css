@@ -57,3 +57,6 @@
 }
 .rateHint span { color: #8399ac; font-size: 8px; }
 .rateHint b { color: #a9d9d0; font: 9px 'DM Mono', monospace; }
+
+.sampleDownload { color: #83e0cf; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.sampleDownload:hover { color: #ffffff; }
