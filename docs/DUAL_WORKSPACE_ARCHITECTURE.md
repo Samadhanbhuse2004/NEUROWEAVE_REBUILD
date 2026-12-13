@@ -211,11 +211,11 @@ The following first backend milestone has been added to the repository:
 - Account registration stores `patient` or `researcher`; existing accounts can switch type only while they have no lab memberships.
 - Researcher accounts can create organizations and become their `owner`.
 - Organizations support `owner`, `admin`, `researcher`, `technician` and `reviewer` memberships.
-- Organization owners/admins can add an already registered Researcher account; only owners can appoint or remove admins.
+- Organization owners/admins can add an already registered Researcher account; only owners can appoint or remove admins. Non-owner members can leave their lab; an owner cannot leave until ownership transfer is implemented.
 - Members can view their own organization's roster. Non-members receive a not-found response rather than organization details.
 - Owners/admins can review the latest organization creation and membership events in the application audit log.
 - Alembic migration `8c4f2d9a1b70` adds account types, organizations, memberships and audit events.
-- The `/lab` frontend route provides organization creation, roster management, member removal and audit review.
+- The `/lab` frontend route provides organization creation, roster management, member removal/leave and audit review.
 
 Important boundary: this does not yet implement shared file access or cross-member dataset ownership. Existing Vault files remain private to the uploading user. No invitation email is sent; a Researcher must create an account before being added. The audit log is application-level and does not yet record every file read/download or provide database-level tamper-proof storage.
 
