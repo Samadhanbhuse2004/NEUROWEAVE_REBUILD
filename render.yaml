@@ -1,5 +1,5 @@
 # FREE-only prototype deployment. No paid compute, persistent disk, or Vault storage.
-# Frontend remains on GitHub Pages; this Blueprint provisions only the API and temporary Postgres.
+# Vercel hosts the frontend; this Blueprint provisions only the API and temporary Postgres. The Vercel auth proxy forwards the previously allowlisted GitHub Pages Origin to Render.
 services:
   - type: web
     name: neuroweave-api
