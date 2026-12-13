@@ -77,7 +77,7 @@ The copilot builds bounded, structured evidence from private PDF lab reports, EE
 
 LLM generation is disabled by default. To enable a trusted Ollama service, set OLLAMA_BASE_URL, OLLAMA_MODEL and OLLAMA_TIMEOUT_SECONDS in the backend environment. Keep this endpoint private to the backend network; never accept a model URL from a browser request. If the service is not configured or unavailable, the API returns evidence and a clear status without fabricating an AI answer.
 
-The copilot is for educational research support only. It must not be used to diagnose, predict seizures, recommend treatment or replace qualified clinical interpretation.
+The copilot is for educational research support only. It must not be used to diagnose, predict seizures, recommend treatment or replace qualified clinical interpretation. The current backend extracts structured summaries; it does not run semantic embeddings, vector search or cross-session longitudinal reasoning.
 
 ## Important boundary
 This is an educational research prototype, not a production medical-record system or a clinically validated device. The generic workspace file queue only previews selected file names and sizes in the browser. The separate EEG CSV analyzer transmits a selected CSV to the authenticated API for temporary in-memory processing; it does not save that CSV. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.

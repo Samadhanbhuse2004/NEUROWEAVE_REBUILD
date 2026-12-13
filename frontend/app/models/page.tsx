@@ -3,8 +3,8 @@ import { Activity, BrainCircuit, CheckCircle2, CircleDashed, Cpu, Database } fro
 import ResearchCopilot from '@/components/research-copilot';
 
 const models = [
-  { name: 'Ollama local runtime', role: 'Local model serving', status: 'Installed on developer Mac; runtime check still required', icon: Cpu },
-  { name: 'Qwen vision-language model', role: 'Image and document understanding', status: 'Candidate model; choose a small quantized model after memory testing', icon: BrainCircuit },
+  { name: 'Ollama local runtime', role: 'Optional local model serving', status: 'Backend integration added; disabled until OLLAMA_BASE_URL is configured', icon: Cpu },
+  { name: 'Qwen2.5 7B (default model name)', role: 'Optional research text model', status: 'Default Ollama model name; model pull and backend runtime verification remain operator tasks', icon: BrainCircuit },
   { name: 'MNE-Python', role: 'EEG signal processing', status: 'Planned integration for supported electrophysiology files', icon: Activity },
   { name: 'OHIF + Orthanc', role: 'DICOM image viewing and archive', status: 'Planned imaging integration', icon: Database },
 ];

@@ -188,6 +188,15 @@ def validate_citations(answer: str, evidence: list[dict[str, Any]]) -> dict[str,
 
 async def ask_ollama(question: str, evidence: list[dict[str, Any]]) -> dict[str, Any]:
     """Call only the operator-configured model URL; never a URL supplied by a client."""
+    if not evidence:
+        return {
+            "model_status": "no_evidence",
+            "model": settings.ollama_model if settings.ollama_base_url else None,
+            "answer": None,
+            "citation_check": {"status": "not_run", "references": [], "invalid_references": []},
+            "message": "No supported evidence was extracted from the selected private files.",
+        }
+
     if not settings.ollama_base_url:
         return {
             "model_status": "not_configured",
@@ -205,15 +214,6 @@ async def ask_ollama(question: str, evidence: list[dict[str, Any]]) -> dict[str,
             "answer": None,
             "citation_check": {"status": "not_run", "references": [], "invalid_references": []},
             "message": "OLLAMA_BASE_URL is invalid. Configure a trusted local or private service URL.",
-        }
-
-    if not evidence:
-        return {
-            "model_status": "no_evidence",
-            "model": settings.ollama_model,
-            "answer": None,
-            "citation_check": {"status": "not_run", "references": [], "invalid_references": []},
-            "message": "No supported evidence was extracted from the selected private files.",
         }
 
     system_prompt = (
@@ -253,7 +253,9 @@ async def ask_ollama(question: str, evidence: list[dict[str, Any]]) -> dict[str,
             response.raise_for_status()
             payload = response.json()
 
-        answer = payload.get("message", {}).get("content")
+        if not isinstance(payload, dict) or not isinstance(payload.get("message"), dict):
+            raise ValueError("Local model returned an invalid response structure")
+        answer = payload["message"].get("content")
         if not isinstance(answer, str) or not answer.strip():
             raise ValueError("Local model returned an empty answer")
 
