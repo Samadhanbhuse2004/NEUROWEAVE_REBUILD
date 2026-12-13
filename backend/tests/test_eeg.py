@@ -50,7 +50,7 @@ class EegCsvAnalysisTests(unittest.TestCase):
             analyze_eeg_csv(make_csv(), 0)
 
     def test_rejects_csv_without_numeric_channels(self):
-        content = ("label,note\n" + "\n".join(f"{i},artifact" for i in range(80))).encode()
+        content = ("annotation,notes\n" + "\n".join("artifact,artifact" for _ in range(80))).encode()
         with self.assertRaisesRegex(ValueError, "No numeric EEG channels"):
             analyze_eeg_csv(content, 128)
 

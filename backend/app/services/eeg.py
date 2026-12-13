@@ -28,11 +28,12 @@ TIME_COLUMNS = {
 }
 
 
-def _is_finite_number(value: str | None) -> bool:
+def _is_numeric_token(value: str | None) -> bool:
     if value is None or not value.strip():
         return False
     try:
-        return math.isfinite(float(value))
+        float(value)
+        return True
     except ValueError:
         return False
 
@@ -223,7 +224,7 @@ def analyze_eeg_csv(content: bytes, sample_rate_hz: float) -> dict[str, Any]:
             row.get(header) for row in rows
             if row.get(header) is not None and str(row.get(header)).strip()
         ][:50]
-        if nonempty and all(_is_finite_number(value) for value in nonempty):
+        if nonempty and all(_is_numeric_token(value) for value in nonempty):
             channel_headers.append(header)
 
     if not channel_headers:
