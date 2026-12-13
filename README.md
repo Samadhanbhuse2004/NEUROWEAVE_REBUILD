@@ -14,7 +14,7 @@ The backend now supports two self-selected account types:
 - `patient`: Patient / Individual account; it cannot create or join a research lab.
 - `researcher`: can create lab organizations and can be added to other research teams.
 
-The Account page allows an existing account to switch type while it has no lab memberships. Once it joins a lab, the account type is locked until it leaves all lab workspaces.
+The Account page allows an existing account to switch type while it has no lab memberships. Once it joins a lab, the account type is locked until it leaves all lab workspaces. Non-owner members can leave a lab from the Lab Management page; owners must transfer ownership first (ownership transfer is not implemented yet).
 
 Lab management API:
 - `GET /api/v1/workspaces/me` — current account type and joined organizations.
@@ -22,6 +22,7 @@ Lab management API:
 - `GET /api/v1/organizations/{id}/members` — view the member roster; membership required.
 - `POST /api/v1/organizations/{id}/members` — owner/admin adds an already registered Researcher account with a role.
 - `DELETE /api/v1/organizations/{id}/members/{user_id}` — owner/admin removes a member; the owner cannot be removed.
+- `POST /api/v1/organizations/{id}/leave` — a non-owner leaves a lab; the owner must transfer ownership first.
 - `GET /api/v1/organizations/{id}/audit` — owner/admin reads the latest organization-management events.
 
 Roles are `owner`, `admin`, `researcher`, `technician` and `reviewer`. Only the owner can appoint or remove admins. The prototype does not send invitations; people must register first. All organization reads and writes check membership in the backend, and non-members receive a not-found response.
