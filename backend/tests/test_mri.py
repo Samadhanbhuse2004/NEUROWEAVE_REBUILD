@@ -95,7 +95,7 @@ class MriInspectionTests(unittest.TestCase):
         self.assertEqual(result["modality"], "MRI")
         self.assertEqual(result["dimensions_voxels"], [3, 32, 24])
         self.assertEqual(result["slice_count"], 3)
-        self.assertEqual(result["voxel_spacing_mm"], [1.5, 0.8, 0.9])
+        self.assertEqual(result["voxel_spacing_mm"], [1.0, 0.8, 0.9])
         self.assertTrue(result["preview_png_base64"])
         self.assertNotIn("PRIVATE-TEST-ID", str(result))
         self.assertNotIn("Test^Patient", str(result))

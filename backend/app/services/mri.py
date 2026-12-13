@@ -71,12 +71,13 @@ def _validate_volume_shape(shape: tuple[int, ...] | list[int]) -> tuple[int, int
     return dimensions  # type: ignore[return-value]
 
 
-def _inspect_nifti(content: bytes) -> dict[str, Any]:
+def _inspect_nifti(content: bytes, filename: str) -> dict[str, Any]:
     import nibabel as nib
     import numpy as np
 
     with TemporaryDirectory(prefix="neuroweave-nifti-") as temp_dir:
-        path = Path(temp_dir) / "recording.nii.gz"
+        temporary_name = "recording.nii.gz" if filename.lower().endswith(".nii.gz") else "recording.nii"
+        path = Path(temp_dir) / temporary_name
         path.write_bytes(content)
         try:
             image = nib.load(str(path))
@@ -85,6 +86,7 @@ def _inspect_nifti(content: bytes) -> dict[str, Any]:
 
         canonical = nib.as_closest_canonical(image)
         dimensions = _validate_volume_shape(canonical.shape)
+        # Validate the voxel budget before materialising the proxy-backed volume.
         data = np.asarray(canonical.dataobj, dtype=np.float32)
         if not np.isfinite(data).all():
             raise ValueError("NIfTI volume contains non-finite voxel values")
@@ -301,7 +303,7 @@ def inspect_mri_file(filename: str, content: bytes) -> dict[str, Any]:
 
     lower_name = filename.lower()
     if lower_name.endswith((".nii", ".nii.gz")):
-        return _inspect_nifti(content)
+        return _inspect_nifti(content, filename)
     if lower_name.endswith(".dcm"):
         dataset = _read_dicom_dataset(content)
         return _inspect_dicom_datasets([dataset])
