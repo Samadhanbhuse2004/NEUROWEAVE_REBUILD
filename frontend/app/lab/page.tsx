@@ -180,6 +180,24 @@ export default function LabManagementPage() {
     } finally { setBusy(false); }
   }
 
+
+  async function leaveOrganization() {
+    if (!apiBase || !selectedOrgId) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const headers = await csrfHeaders();
+      const response = await fetch(`${apiBase}/organizations/${selectedOrgId}/leave`, {
+        method: 'POST', credentials: 'include', headers,
+      });
+      if (!response.ok) throw new Error(await responseMessage(response, 'Could not leave this lab.'));
+      setSelectedOrgId(null);
+      setNotice('You have left the lab workspace.');
+      await loadWorkspace();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not leave this lab.');
+    } finally { setBusy(false); }
+  }
+
   async function removeMember(member: Member) {
     if (!apiBase || !selectedOrgId) return;
     setBusy(true); setError(''); setNotice('');
@@ -289,7 +307,12 @@ export default function LabManagementPage() {
               <div className={styles.detail}>
                 <div className={styles.detailHeader}>
                   <div><span className={styles.kicker}>SELECTED LAB</span><h3>{selectedOrganization.name}</h3><p>{selectedOrganization.member_count} members · Your role: {selectedOrganization.role}</p></div>
-                  <span className={styles.roleBadge}>{selectedOrganization.role}</span>
+                  <div className={styles.headerActions}>
+                    <span className={styles.roleBadge}>{selectedOrganization.role}</span>
+                    {selectedOrganization.role !== 'owner' && (
+                      <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => void leaveOrganization()}>Leave lab</button>
+                    )}
+                  </div>
                 </div>
 
                 <div className={styles.memberHeader}><h4><Users size={16} /> Team members</h4><span>{members.length} accounts</span></div>
