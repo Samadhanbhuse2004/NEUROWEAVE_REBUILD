@@ -28,6 +28,9 @@ class User(Base):
     organization_memberships: Mapped[list["OrganizationMembership"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class UserSession(Base):
@@ -41,6 +44,28 @@ class UserSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
     user: Mapped["User"] = relationship(back_populates="sessions")
+
+
+class OAuthAccount(Base):
+    """Persist the provider identity only; OAuth access/refresh tokens are never stored."""
+
+    __tablename__ = "oauth_accounts"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_user_id", name="uq_oauth_provider_subject"),
+        UniqueConstraint("user_id", "provider", name="uq_oauth_user_provider"),
+        Index("ix_oauth_accounts_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider_user_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+    user: Mapped["User"] = relationship(back_populates="oauth_accounts")
 
 
 class Organization(Base):

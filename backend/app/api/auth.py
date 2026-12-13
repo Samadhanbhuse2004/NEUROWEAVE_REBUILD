@@ -1,6 +1,13 @@
-from datetime import timedelta
+from __future__ import annotations
 
+import secrets
+from datetime import timedelta
+from typing import Any
+from urllib.parse import urlencode
+
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,7 +22,7 @@ from app.core.security import (
     verify_password,
 )
 from app.core.time import utc_now
-from app.db.models import OrganizationMembership, User, UserSession
+from app.db.models import OAuthAccount, OrganizationMembership, User, UserSession
 from app.db.session import get_db
 from app.schemas.auth import (
     AccountTypeUpdate,
@@ -25,7 +32,32 @@ from app.schemas.auth import (
     UserCreate,
     UserRead,
 )
+
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+OAUTH_PROVIDERS = {
+    "google": {
+        "client_id_attr": "google_client_id",
+        "client_secret_attr": "google_client_secret",
+        "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+        "token_url": "https://oauth2.googleapis.com/token",
+        "scopes": "openid email profile",
+    },
+    "github": {
+        "client_id_attr": "github_client_id",
+        "client_secret_attr": "github_client_secret",
+        "authorize_url": "https://github.com/login/oauth/authorize",
+        "token_url": "https://github.com/login/oauth/access_token",
+        "scopes": "read:user user:email",
+    },
+    "linkedin": {
+        "client_id_attr": "linkedin_client_id",
+        "client_secret_attr": "linkedin_client_secret",
+        "authorize_url": "https://www.linkedin.com/oauth/v2/authorization",
+        "token_url": "https://www.linkedin.com/oauth/v2/accessToken",
+        "scopes": "openid profile email",
+    },
+}
 
 
 def validate_origin(request: Request) -> None:
@@ -45,6 +77,349 @@ def validate_origin(request: Request) -> None:
         )
 
 
+def _provider_credentials(provider: str) -> tuple[str, str] | None:
+    config = OAUTH_PROVIDERS.get(provider)
+    if not config:
+        return None
+    client_id = getattr(settings, config["client_id_attr"], None)
+    client_secret = getattr(settings, config["client_secret_attr"], None)
+    if not client_id or not client_secret:
+        return None
+    return str(client_id), str(client_secret)
+
+
+def _callback_url(provider: str) -> str:
+    origin = settings.public_app_origin.strip().rstrip("/")
+    return f"{origin}/api/v1/auth/oauth/{provider}/callback"
+
+
+def _start_session(response: Response, user: User, db: Session) -> str:
+    now = utc_now()
+    db.execute(delete(UserSession).where(UserSession.expires_at <= now))
+    session_secret = new_session_secret()
+    db.add(UserSession(
+        token_hash=hash_session_secret(session_secret),
+        user_id=user.id,
+        created_at=now,
+        expires_at=now + timedelta(minutes=settings.session_expire_minutes),
+    ))
+    db.commit()
+    response.set_cookie(
+        key=settings.session_cookie_name,
+        value=session_secret,
+        max_age=settings.session_expire_minutes * 60,
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite=settings.session_cookie_samesite,
+        path="/",
+    )
+    return csrf_token_for_session(session_secret)
+
+
+def _oauth_state_cookie(provider: str) -> str:
+    return f"nw_oauth_state_{provider}"
+
+
+def _oauth_failure(provider: str) -> RedirectResponse:
+    response = RedirectResponse(
+        url=f"{settings.public_app_origin.rstrip('/')}/account?oauth=failed",
+        status_code=302,
+    )
+    response.delete_cookie(
+        key=_oauth_state_cookie(provider),
+        path=f"/api/v1/auth/oauth/{provider}",
+        secure=settings.session_cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+    return response
+
+
+async def _fetch_oauth_identity(
+    provider: str,
+    code: str,
+    client_id: str,
+    client_secret: str,
+) -> tuple[str, str, bool]:
+    callback = _callback_url(provider)
+    async with httpx.AsyncClient(timeout=20, trust_env=False, follow_redirects=False) as client:
+        if provider == "google":
+            token_response = await client.post(
+                OAUTH_PROVIDERS[provider]["token_url"],
+                data={
+                    "code": code,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "redirect_uri": callback,
+                    "grant_type": "authorization_code",
+                },
+                headers={"Accept": "application/json"},
+            )
+            token_response.raise_for_status()
+            access_token = token_response.json().get("access_token")
+            if not access_token:
+                raise ValueError("Provider did not return an access token")
+            profile_response = await client.get(
+                "https://openidconnect.googleapis.com/v1/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            profile_response.raise_for_status()
+            profile = profile_response.json()
+            email = profile.get("email")
+            subject = profile.get("sub")
+            verified = profile.get("email_verified") is True
+
+        elif provider == "github":
+            token_response = await client.post(
+                OAUTH_PROVIDERS[provider]["token_url"],
+                data={
+                    "code": code,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "redirect_uri": callback,
+                },
+                headers={"Accept": "application/json"},
+            )
+            token_response.raise_for_status()
+            access_token = token_response.json().get("access_token")
+            if not access_token:
+                raise ValueError("Provider did not return an access token")
+            headers = {
+                "Authorization": f"Bearer {access_token}",
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+            }
+            profile_response = await client.get("https://api.github.com/user", headers=headers)
+            profile_response.raise_for_status()
+            profile = profile_response.json()
+            subject = str(profile.get("id") or "")
+            emails_response = await client.get("https://api.github.com/user/emails", headers=headers)
+            emails_response.raise_for_status()
+            email_rows = emails_response.json()
+            primary = next(
+                (item for item in email_rows if item.get("primary") and item.get("verified")),
+                None,
+            )
+            if not primary:
+                primary = next(
+                    (item for item in email_rows if item.get("verified")),
+                    None,
+                )
+            email = primary.get("email") if primary else None
+            verified = bool(primary and primary.get("verified"))
+
+        else:  # LinkedIn OpenID Connect
+            token_response = await client.post(
+                OAUTH_PROVIDERS[provider]["token_url"],
+                data={
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "redirect_uri": callback,
+                },
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            token_response.raise_for_status()
+            access_token = token_response.json().get("access_token")
+            if not access_token:
+                raise ValueError("Provider did not return an access token")
+            profile_response = await client.get(
+                "https://api.linkedin.com/v2/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            profile_response.raise_for_status()
+            profile = profile_response.json()
+            email = profile.get("email")
+            subject = profile.get("sub")
+            verified = profile.get("email_verified") is True
+
+    email = str(email or "").strip().lower()
+    subject = str(subject or "").strip()
+    if not email or not subject or not verified or "@" not in email:
+        raise ValueError("Provider did not return a verified email address")
+    return subject, email, True
+
+
+def _user_for_oauth_identity(
+    db: Session,
+    provider: str,
+    provider_user_id: str,
+    email: str,
+) -> tuple[User, bool]:
+    identity = db.scalar(
+        select(OAuthAccount).where(
+            OAuthAccount.provider == provider,
+            OAuthAccount.provider_user_id == provider_user_id,
+        )
+    )
+    if identity:
+        user = db.get(User, identity.user_id)
+        if not user:
+            raise ValueError("Linked account is no longer available")
+        return user, False
+
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    created = user is None
+    if user is None:
+        user = User(
+            email=email,
+            hashed_password=hash_password(secrets.token_urlsafe(48)),
+            account_type="patient",
+        )
+        db.add(user)
+        db.flush()
+
+    db.add(OAuthAccount(
+        user_id=user.id,
+        provider=provider,
+        provider_user_id=provider_user_id,
+        email=email,
+        created_at=utc_now(),
+    ))
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        identity = db.scalar(
+            select(OAuthAccount).where(
+                OAuthAccount.provider == provider,
+                OAuthAccount.provider_user_id == provider_user_id,
+            )
+        )
+        if identity:
+            user = db.get(User, identity.user_id)
+            if user:
+                return user, False
+        raise
+    return user, created
+
+
+@router.get("/providers")
+def list_oauth_providers():
+    return {
+        "providers": [
+            {
+                "id": provider,
+                "label": {"google": "Google", "github": "GitHub", "linkedin": "LinkedIn"}[provider],
+                "configured": _provider_credentials(provider) is not None,
+            }
+            for provider in OAUTH_PROVIDERS
+        ]
+    }
+
+
+@router.get("/connections")
+def list_oauth_connections(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    rows = db.scalars(
+        select(OAuthAccount)
+        .where(OAuthAccount.user_id == user.id)
+        .order_by(OAuthAccount.created_at.asc(), OAuthAccount.id.asc())
+    ).all()
+    return {
+        "connections": [
+            {
+                "provider": row.provider,
+                "email": row.email,
+                "created_at": row.created_at.isoformat() + "Z",
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.get("/oauth/{provider}")
+def start_oauth(provider: str, request: Request):
+    config = OAUTH_PROVIDERS.get(provider)
+    credentials = _provider_credentials(provider)
+    if not config:
+        raise HTTPException(status_code=404, detail="Unknown sign-in provider")
+    if not credentials:
+        raise HTTPException(status_code=503, detail="This sign-in provider is not configured")
+
+    client_id, _ = credentials
+    state = secrets.token_urlsafe(32)
+    params = {
+        "client_id": client_id,
+        "redirect_uri": _callback_url(provider),
+        "response_type": "code",
+        "scope": config["scopes"],
+        "state": state,
+    }
+    if provider == "google":
+        params["access_type"] = "online"
+        params["prompt"] = "select_account"
+    url = config["authorize_url"] + "?" + urlencode(params)
+    response = RedirectResponse(url, status_code=302)
+    response.set_cookie(
+        key=_oauth_state_cookie(provider),
+        value=state,
+        max_age=600,
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite="lax",
+        path=f"/api/v1/auth/oauth/{provider}",
+    )
+    return response
+
+
+@router.get("/oauth/{provider}/callback")
+async def oauth_callback(
+    provider: str,
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    db: Session = Depends(get_db),
+):
+    config = OAUTH_PROVIDERS.get(provider)
+    credentials = _provider_credentials(provider)
+    if not config or not credentials:
+        return _oauth_failure(provider)
+    if error or not code or not state:
+        return _oauth_failure(provider)
+
+    cookie_state = request.cookies.get(_oauth_state_cookie(provider))
+    if not cookie_state or not secrets.compare_digest(cookie_state, state):
+        return _oauth_failure(provider)
+
+    client_id, client_secret = credentials
+    try:
+        provider_user_id, email, _ = await _fetch_oauth_identity(
+            provider, code, client_id, client_secret,
+        )
+        user, is_new_user = _user_for_oauth_identity(
+            db, provider, provider_user_id, email,
+        )
+        db.commit()
+        db.refresh(user)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IntegrityError):
+        db.rollback()
+        return _oauth_failure(provider)
+
+    destination = (
+        "/onboarding" if is_new_user
+        else "/lab" if user.account_type == "researcher"
+        else "/patient"
+    )
+    response = RedirectResponse(
+        url=f"{settings.public_app_origin.rstrip('/')}{destination}",
+        status_code=302,
+    )
+    _start_session(response, user, db)
+    response.delete_cookie(
+        key=_oauth_state_cookie(provider),
+        path=f"/api/v1/auth/oauth/{provider}",
+        secure=settings.session_cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+    return response
+
+
 @router.post("/register", response_model=UserRead, status_code=201)
 def register(
     payload: UserCreate,
@@ -53,9 +428,7 @@ def register(
 ):
     validate_origin(request)
     email = str(payload.email).strip().lower()
-    existing = db.scalar(
-        select(User).where(func.lower(User.email) == email)
-    )
+    existing = db.scalar(select(User).where(func.lower(User.email) == email))
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -94,30 +467,8 @@ def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
-    now = utc_now()
-    db.execute(delete(UserSession).where(UserSession.expires_at <= now))
-    session_secret = new_session_secret()
-    user_session = UserSession(
-        token_hash=hash_session_secret(session_secret),
-        user_id=user.id,
-        created_at=now,
-        expires_at=now + timedelta(minutes=settings.session_expire_minutes),
-    )
-    db.add(user_session)
-    db.commit()
-    response.set_cookie(
-        key=settings.session_cookie_name,
-        value=session_secret,
-        max_age=settings.session_expire_minutes * 60,
-        httponly=True,
-        secure=settings.session_cookie_secure,
-        samesite=settings.session_cookie_samesite,
-        path="/",
-    )
-    return SessionResponse(
-        user=user,
-        csrf_token=csrf_token_for_session(session_secret),
-    )
+    csrf_token = _start_session(response, user, db)
+    return SessionResponse(user=user, csrf_token=csrf_token)
 
 
 @router.get("/me", response_model=UserRead)

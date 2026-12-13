@@ -3,7 +3,15 @@ const PUBLIC_APP_ORIGIN = (process.env.NEUROWEAVE_PUBLIC_ORIGIN?.trim() || "http
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
-const AUTH_PATHS = new Set(["login", "register", "me", "csrf", "logout", "account-type"]);
+const AUTH_PATHS = new Set(["login", "register", "me", "csrf", "logout", "account-type", "providers", "connections"]);
+const OAUTH_PROVIDERS = new Set(["google", "github", "linkedin"]);
+
+function isAllowedPath(path: string[]): boolean {
+  if (path.length === 1) return AUTH_PATHS.has(path[0]);
+  if (path.length === 2) return path[0] === "oauth" && OAUTH_PROVIDERS.has(path[1]);
+  if (path.length === 3) return path[0] === "oauth" && OAUTH_PROVIDERS.has(path[1]) && path[2] === "callback";
+  return false;
+}
 
 async function proxyAuth(request: Request, context: RouteContext): Promise<Response> {
   if (!API_ORIGIN || !PUBLIC_APP_ORIGIN) {
@@ -13,22 +21,25 @@ async function proxyAuth(request: Request, context: RouteContext): Promise<Respo
     );
   }
 
-  const requestOrigin = request.headers.get("origin");
-  if (requestOrigin && requestOrigin !== PUBLIC_APP_ORIGIN) {
-    return Response.json({ detail: "Request origin is not allowed." }, { status: 403 });
-  }
-
   const { path } = await context.params;
-  if (path.length !== 1 || !AUTH_PATHS.has(path[0])) {
+  if (!isAllowedPath(path)) {
     return Response.json({ detail: "Authentication endpoint not found." }, { status: 404 });
   }
 
+  // OAuth callback is a top-level cross-site navigation from the identity provider.
+  // Its CSRF defence is the short-lived, HttpOnly, state cookie verified by FastAPI.
+  const isOAuthCallback = path.length === 3 && path[0] === "oauth" && path[2] === "callback";
+  const requestOrigin = request.headers.get("origin");
+  if (!isOAuthCallback && requestOrigin && requestOrigin !== PUBLIC_APP_ORIGIN) {
+    return Response.json({ detail: "Request origin is not allowed." }, { status: 403 });
+  }
+
   const incomingUrl = new URL(request.url);
-  const targetUrl = `${API_ORIGIN}/api/v1/auth/${encodeURIComponent(path[0])}${incomingUrl.search}`;
+  const suffix = path.map(part => encodeURIComponent(part)).join("/");
+  const targetUrl = `${API_ORIGIN}/api/v1/auth/${suffix}${incomingUrl.search}`;
   const headers = new Headers(request.headers);
 
-  // Forward the configured first-party Vercel origin. The backend explicitly
-  // allowlists this origin for registration and login.
+  // Forward the configured first-party Vercel origin; provider secrets stay on the API.
   headers.set("origin", PUBLIC_APP_ORIGIN);
   headers.delete("host");
   headers.delete("content-length");
@@ -45,20 +56,16 @@ async function proxyAuth(request: Request, context: RouteContext): Promise<Respo
       body,
       cache: "no-store",
       redirect: "manual",
+      signal: AbortSignal.timeout(55_000),
     });
 
     const responseHeaders = new Headers(upstream.headers);
-    responseHeaders.delete("content-length");
-    responseHeaders.delete("content-encoding");
-    responseHeaders.delete("transfer-encoding");
-    responseHeaders.delete("connection");
-    responseHeaders.delete("access-control-allow-origin");
-    responseHeaders.delete("access-control-allow-credentials");
-    responseHeaders.delete("access-control-allow-methods");
-    responseHeaders.delete("access-control-allow-headers");
+    for (const name of [
+      "content-length", "content-encoding", "transfer-encoding", "connection",
+      "access-control-allow-origin", "access-control-allow-credentials",
+      "access-control-allow-methods", "access-control-allow-headers",
+    ]) responseHeaders.delete(name);
 
-    // Preserve each Set-Cookie separately; the browser stores it for this
-    // Vercel host, making the session cookie first-party and HTTP-only.
     responseHeaders.set("Cache-Control", "private, no-store, max-age=0");
     responseHeaders.set("Pragma", "no-cache");
     responseHeaders.set("X-Content-Type-Options", "nosniff");

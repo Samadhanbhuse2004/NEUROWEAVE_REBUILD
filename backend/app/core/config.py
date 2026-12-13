@@ -12,9 +12,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://localhost:3001"
     public_app_origin: str = "https://neuroweave-rebuild.vercel.app"
     enable_uploads: bool = False
-    # EEG signal analysis is temporary processing and does not require private-vault storage.
     enable_eeg_analysis: bool = False
-    # Temporary MRI/PDF processing; does not activate persistent Vault uploads.
     enable_research_inspection: bool = False
     enable_ocr: bool = False
     database_url: str = "postgresql+psycopg://localhost/neuroweave_dev"
@@ -25,6 +23,21 @@ class Settings(BaseSettings):
     session_expire_minutes: int = Field(default=60, gt=0)
     session_cookie_secure: bool = False
     session_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+
+    # OAuth credentials are server-only. Provider login is hidden until both values exist.
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
+    linkedin_client_id: str | None = None
+    linkedin_client_secret: str | None = None
+
+    # Optional OpenAI-compatible chat completion endpoint; never supplied by the browser.
+    ai_api_base_url: str | None = None
+    ai_api_key: str | None = None
+    ai_model: str = "gpt-4o-mini"
+
+    # Optional private Ollama runtime, used when no compatible API endpoint is configured.
     ollama_base_url: str | None = None
     ollama_model: str = "qwen2.5:7b"
     ollama_timeout_seconds: int = Field(default=90, ge=5, le=300)
@@ -32,11 +45,15 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _psycopg_driver(cls, v: str) -> str:
-        # Railway supplies postgresql:// or postgres://; SQLAlchemy needs the psycopg (v3) driver name.
         for prefix in ("postgres://", "postgresql://"):
             if v.startswith(prefix):
                 return "postgresql+psycopg://" + v[len(prefix):]
         return v
+
+    @field_validator("ai_api_base_url")
+    @classmethod
+    def _strip_ai_base_url(cls, v: str | None) -> str | None:
+        return v.strip().rstrip("/") if v else None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
