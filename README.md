@@ -5,7 +5,7 @@ A student-led, educational neuroscience research workspace focused on organizing
 ## Current prototype (UI milestone 0.2)
 - Responsive research dashboard with working route-aware navigation.
 - EEG workspace with an illustrative waveform and authenticated CSV + EDF/EDF+ band-power analysis API.
-- MRI workspace with a sample slice-navigation control (not a real scan viewer).
+- MRI workspace with authenticated NIfTI/DICOM metadata inspection and a temporary central axial-slice preview.
 - Blood analytics workspace with fictional sample values and explicit range caveats.
 - Medical vault with browser-local file selection and metadata preview only.
 - Research library links for MNE-Python, OHIF, Orthanc and PhysioNet.
@@ -39,6 +39,16 @@ EDF limits: 20 MB by default, 32 EEG channels, at least 64 samples and a capped 
 
 MNE returns EEG data in SI volts; EDF channel statistics are therefore in V and band-power estimates in V^2. CSV channel values retain their source units. The API does not infer missing electrode references, correct artifacts or diagnose neurological conditions.
 
+## MRI NIfTI and DICOM research inspection
+
+Endpoint: POST /api/v1/mri/inspect with multipart field file. Accepted inputs are one NIfTI volume (.nii or .nii.gz), one single-image DICOM file (.dcm), or a ZIP containing exactly one MR DICOM series.
+
+The API returns technical metadata, voxel dimensions, voxel spacing and a central-slice PNG preview. It does not return patient names, patient IDs or free-text DICOM fields. DICOM ZIP members are read without extracting file paths to disk. Multiple SeriesInstanceUID values are rejected to prevent accidentally mixing scans.
+
+Limits: 20 MB upload size, 512 DICOM files per ZIP, 128 MB total uncompressed ZIP entries, and 20 million voxels. Only 3D structural NIfTI volumes and MR modality DICOM are supported. Compressed DICOM transfer syntaxes may require additional pixel-data codecs; unsupported encodings are rejected with an error rather than silently misread.
+
+Source files are processed temporarily; they are not saved to the NEUROWEAVE vault or database. The preview is an intensity-normalized slice for technical inspection, not a radiology viewer or diagnosis.
+
 ## Important boundary
 This is an educational research prototype, not a production medical-record system or a clinically validated device. The generic workspace file queue only previews selected file names and sizes in the browser. The separate EEG CSV analyzer transmits a selected CSV to the authenticated API for temporary in-memory processing; it does not save that CSV. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
 
@@ -54,6 +64,7 @@ Open http://localhost:3000.
 - Next.js App Router, React, TypeScript and Tailwind CSS
 - FastAPI backend with registration, Argon2id password hashing and revocable server-side sessions
 - MNE-Python 1.13.2 + SciPy for EDF/EDF+ ingestion and Welch PSD research summaries
+- NiBabel 5.5.0 + pydicom 3.0.2 for NIfTI and DICOM metadata/slice-preview inspection
 - Planned: PostgreSQL-backed records, private object storage, Ollama and DICOMweb/OHIF
 
 ## Authentication prototype
@@ -83,7 +94,7 @@ real patient data.
 3. Harden authentication with rate limiting, account recovery, MFA and a privacy review.
 4. Add authenticated private file storage; never expose uploads through a public static site.
 5. Extend EEG ingestion to BrainVision with MNE-Python, filtering, artifact review and reproducible preprocessing.
-6. Add DICOM/NIfTI viewing through a dedicated imaging pipeline.
+6. Extend MRI preview into a validated multi-planar viewer with image registration and dedicated DICOMweb/OHIF integration.
 7. Add report extraction with source-page references and human confirmation.
 8. Add a local AI service through Ollama with explicit model/version and safety boundaries.
 9. Add deployment hardening, backups and accessibility.
