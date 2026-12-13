@@ -1,18 +1,21 @@
 import hashlib
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_db
 from app.core.config import settings
+from app.core.security import csrf_token_for_session, hash_session_secret
+from app.core.time import utc_now
 from app.db.base import Base
-from app.db.models import FileAsset, User
+from app.db.models import FileAsset, User, UserSession
 from app.main import app
 
 
@@ -26,14 +29,14 @@ class PrivateVaultApiTests(unittest.TestCase):
         Base.metadata.create_all(self.engine)
         self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
         with self.session_factory() as db:
-            self.owner = User(email="vault-owner@example.com", hashed_password="test-hash")
-            self.other = User(email="vault-other@example.com", hashed_password="test-hash")
-            db.add_all([self.owner, self.other])
+            owner = User(email="vault-owner@example.com", hashed_password="test-hash")
+            other = User(email="vault-other@example.com", hashed_password="test-hash")
+            db.add_all([owner, other])
             db.commit()
-            db.refresh(self.owner)
-            db.refresh(self.other)
-            self.owner_id = self.owner.id
-            self.other_id = self.other.id
+            db.refresh(owner)
+            db.refresh(other)
+            self.owner_id = owner.id
+            self.other_id = other.id
 
         self.temp_dir = tempfile.TemporaryDirectory()
         self.private_root = Path(self.temp_dir.name)
@@ -67,8 +70,8 @@ class PrivateVaultApiTests(unittest.TestCase):
         self.root_patch.start()
         self.guard_patch = patch("app.core.upload_guard.decode_access_token", return_value=str(self.owner_id))
         self.deps_patch = patch("app.api.deps.decode_access_token", return_value=str(self.owner_id))
-        self.guard_patch.start()
-        self.deps_patch.start()
+        self.guard_mock = self.guard_patch.start()
+        self.deps_mock = self.deps_patch.start()
         self.client = TestClient(app)
 
     def tearDown(self):
@@ -82,8 +85,8 @@ class PrivateVaultApiTests(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def set_identity(self, user_id):
-        self.guard_patch.return_value = str(user_id)
-        self.deps_patch.return_value = str(user_id)
+        self.guard_mock.return_value = str(user_id)
+        self.deps_mock.return_value = str(user_id)
 
     def test_list_returns_only_the_current_users_files(self):
         self.set_identity(self.owner_id)
@@ -141,13 +144,34 @@ class PrivateVaultApiTests(unittest.TestCase):
         with self.session_factory() as db:
             self.assertIsNone(db.get(FileAsset, self.asset_id))
 
-    def test_delete_requires_csrf_for_cookie_sessions(self):
-        self.set_identity(self.owner_id)
-        response = self.client.delete(
+    def test_cookie_delete_requires_valid_csrf_token(self):
+        session_secret = "vault-session-secret"
+        with self.session_factory() as db:
+            db.add(UserSession(
+                token_hash=hash_session_secret(session_secret),
+                user_id=self.owner_id,
+                created_at=utc_now(),
+                expires_at=utc_now() + timedelta(minutes=10),
+            ))
+            db.commit()
+
+        cookie_header = f"{settings.session_cookie_name}={session_secret}"
+        missing_csrf = self.client.delete(
             f"/api/v1/uploads/{self.asset_id}",
-            headers={"Cookie": f"{settings.session_cookie_name}=not-a-valid-session"},
+            headers={"Cookie": cookie_header},
         )
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(missing_csrf.status_code, 403)
+        self.assertTrue(self.file_path.exists())
+
+        valid_csrf = self.client.delete(
+            f"/api/v1/uploads/{self.asset_id}",
+            headers={
+                "Cookie": cookie_header,
+                "X-CSRF-Token": csrf_token_for_session(session_secret),
+            },
+        )
+        self.assertEqual(valid_csrf.status_code, 200)
+        self.assertFalse(self.file_path.exists())
 
     def test_download_rejects_path_outside_private_root(self):
         outside = Path(tempfile.gettempdir()) / "neuroweave-outside-test.txt"

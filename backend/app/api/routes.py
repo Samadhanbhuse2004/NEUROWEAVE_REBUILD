@@ -4,7 +4,9 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,7 +21,7 @@ from app.services.blood import extract_blood_report_pdf
 
 router = APIRouter()
 
-ALLOWED = {".pdf", ".png", ".jpg", ".jpeg", ".csv", ".edf", ".nii", ".gz", ".dcm"}
+ALLOWED = {".pdf", ".png", ".jpg", ".jpeg", ".csv", ".edf", ".nii", ".gz", ".dcm", ".zip"}
 
 
 @router.get("/health")
