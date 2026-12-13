@@ -191,7 +191,7 @@ class EegAnalysisApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_endpoint_rejects_unsupported_extension(self):
-        response = self.request_analysis(filename="recording.bdf")
+        response = self.request_analysis(filename="recording.xyz")
         self.assertEqual(response.status_code, 415)
 
     def test_endpoint_rejects_invalid_csv_and_sampling_rate(self):
