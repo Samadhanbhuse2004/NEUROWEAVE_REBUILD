@@ -33,6 +33,8 @@ async def health():
         "environment": settings.app_env,
         "uploads_enabled": settings.enable_uploads,
         "eeg_analysis_enabled": settings.enable_eeg_analysis,
+        "research_inspection_enabled": settings.enable_research_inspection,
+        "ocr_enabled": settings.enable_ocr,
     }
 
 
@@ -320,10 +322,10 @@ async def inspect_mri_upload(
     _: None = Depends(require_csrf),
 ):
     """Inspect one NIfTI/DICOM MRI input and return metadata plus a central slice preview."""
-    if not settings.enable_uploads:
+    if not settings.enable_research_inspection:
         raise HTTPException(
-            status_code=403,
-            detail="MRI inspection is disabled. Enable uploads only in a controlled research environment.",
+            status_code=503,
+            detail="MRI inspection is disabled by the backend operator. Set ENABLE_RESEARCH_INSPECTION=true for temporary research processing.",
         )
 
     original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
@@ -375,10 +377,10 @@ async def extract_blood_report(
     _: None = Depends(require_csrf),
 ):
     """Extract reported lab rows from a PDF; OCR is optional and never persisted."""
-    if not settings.enable_uploads:
+    if not settings.enable_research_inspection:
         raise HTTPException(
-            status_code=403,
-            detail="Blood report extraction is disabled. Enable uploads only in a controlled research environment.",
+            status_code=503,
+            detail="Blood report extraction is disabled by the backend operator. Set ENABLE_RESEARCH_INSPECTION=true for temporary research processing.",
         )
 
     original_name = (file.filename or "").replace("\\", "/").split("/")[-1]

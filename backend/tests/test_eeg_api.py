@@ -176,6 +176,9 @@ class EegAnalysisApiTests(unittest.TestCase):
         response = self.client.get("/api/v1/health")
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["eeg_analysis_enabled"])
+        self.assertIn("research_inspection_enabled", response.json())
+        self.assertIn("uploads_enabled", response.json())
+        self.assertIn("ocr_enabled", response.json())
 
     def test_cors_allows_cross_origin_vault_delete_preflight(self):
         response = self.client.options(

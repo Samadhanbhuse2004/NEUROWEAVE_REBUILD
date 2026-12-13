@@ -43,7 +43,7 @@ class BloodReportApiTests(unittest.TestCase):
                 db.close()
 
         app.dependency_overrides[get_db] = override_get_db
-        self.enabled = patch.object(settings, "enable_uploads", True)
+        self.enabled = patch.object(settings, "enable_research_inspection", True)
         self.guard = patch("app.core.upload_guard.decode_access_token", return_value="1")
         self.deps = patch("app.api.deps.decode_access_token", return_value="1")
         self.enabled.start()
@@ -85,10 +85,15 @@ class BloodReportApiTests(unittest.TestCase):
         response = self.request_extract("lab.png", b"not a pdf")
         self.assertEqual(response.status_code, 415)
 
-    def test_extract_endpoint_respects_disabled_uploads(self):
+    def test_extract_endpoint_respects_disabled_research_inspection(self):
+        with patch.object(settings, "enable_research_inspection", False):
+            response = self.request_extract()
+        self.assertEqual(response.status_code, 503)
+
+    def test_blood_extraction_does_not_require_private_vault_uploads(self):
         with patch.object(settings, "enable_uploads", False):
             response = self.request_extract()
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
 
 
     def test_ocr_is_rejected_unless_operator_enables_it(self):

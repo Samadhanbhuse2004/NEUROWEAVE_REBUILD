@@ -21,7 +21,7 @@ Endpoint: POST /api/v1/eeg/analyze. It requires a signed-in account and multipar
 
 Limits: 20 MB by default, 64–100,000 samples and 1–32 numeric channels. Missing, non-numeric and non-finite channel values are rejected. The CSV is processed for the request and is not written to the NEUROWEAVE file store or database.
 
-For controlled local testing, set ENABLE_EEG_ANALYSIS=true in backend/.env to enable temporary EEG analysis. This is separate from ENABLE_UPLOADS, which controls private Vault uploads and other file-ingestion endpoints. Configure the database and run the backend. Build the frontend with NEXT_PUBLIC_API_URL set to the API base URL ending in /api/v1; add the exact frontend origin to backend CORS_ORIGINS. The API CORS policy allows GET, POST and DELETE so the Medical Vault can perform its owner-only delete operation. Sign in from the Account page before analysis. Use only de-identified or synthetic research data.
+For controlled local testing, set ENABLE_EEG_ANALYSIS=true in backend/.env to enable temporary EEG analysis. This is separate from ENABLE_UPLOADS, which controls private Vault uploads and other file-ingestion endpoints. Set ENABLE_RESEARCH_INSPECTION=true for temporary MRI and blood-PDF inspection; this does not enable the private Vault. Configure the database and run the backend. Build the frontend with NEXT_PUBLIC_API_URL set to the API base URL ending in /api/v1; add the exact frontend origin to backend CORS_ORIGINS. The API CORS policy allows GET, POST and DELETE so the Medical Vault can perform its owner-only delete operation. Sign in from the Account page before analysis. Use only de-identified or synthetic research data.
 
 For GitHub Pages builds, first deploy the FastAPI backend and database separately. Set ENABLE_EEG_ANALYSIS=true on the backend, then define the repository Actions variable NEXT_PUBLIC_API_URL under Settings → Secrets and variables → Actions → Variables. Its value must be the public HTTPS API base URL ending in /api/v1 (for example, https://your-api-host.example/api/v1). The Pages workflow injects this public API base URL at build time; without it, EEG analysis cannot connect. The EEG health indicator checks /health and reports whether the API and analysis feature are available. It is a URL, not a secret. The backend must separately allow the Pages origin in CORS_ORIGINS. For cross-site cookies, configure SESSION_COOKIE_SAMESITE=none and SESSION_COOKIE_SECURE=true, and serve the API over HTTPS.
 
@@ -87,6 +87,21 @@ The copilot is for educational research support only. It must not be used to dia
 
 ## Important boundary
 This is an educational research prototype, not a production medical-record system or a clinically validated device. The generic workspace file queue only previews selected file names and sizes in the browser. The separate EEG CSV analyzer transmits a selected CSV to the authenticated API for temporary in-memory processing; it does not save that CSV. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
+
+## Full-stack prototype deployment on Render
+
+The root `render.yaml` defines two HTTPS web services and one PostgreSQL database in Singapore:
+- `neuroweave-web`: Next.js frontend (server-hosted, not the GitHub Pages static export).
+- `neuroweave-api`: FastAPI backend built from `backend/Dockerfile`; startup applies Alembic migrations before Uvicorn starts.
+- `neuroweave-db`: PostgreSQL database referenced through Render Blueprint environment variables.
+
+The frontend calls `https://neuroweave-api.onrender.com/api/v1` and the backend allows `https://neuroweave-web.onrender.com` in CORS. Keeping both HTTPS services on sibling `onrender.com` hostnames makes the browser session-cookie setup same-site. If Render assigns different service hostnames, update `NEXT_PUBLIC_API_URL` and `CORS_ORIGINS` together before deploying.
+
+The Blueprint enables temporary EEG processing (`ENABLE_EEG_ANALYSIS=true`) and temporary MRI/PDF inspection (`ENABLE_RESEARCH_INSPECTION=true`). It deliberately keeps persistent Vault uploads and OCR disabled (`ENABLE_UPLOADS=false`, `ENABLE_OCR=false`). Do not enable Vault storage until durable private storage, encryption, backups, retention/consent controls and access auditing are configured.
+
+**Free-plan limitations:** Render free web services can spin down when idle, and free PostgreSQL databases expire after 30 days and do not include backups. This Blueprint is for synthetic/de-identified prototype testing only, not production or real patient records. Upgrade the database and compute plan and configure durable encrypted storage before long-term account or Vault use. Review Render's current limits before deployment.
+
+To deploy, connect the repository in Render, create a Blueprint from the root `render.yaml`, and review the resources and pricing shown by Render before confirming. The GitHub Pages URL remains a static preview; use the Render-hosted frontend for connected account/API workflows after deployment succeeds.
 
 ## Run locally
 ```bash

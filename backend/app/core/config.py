@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     enable_uploads: bool = False
     # EEG signal analysis is temporary processing and does not require private-vault storage.
     enable_eeg_analysis: bool = False
+    # Temporary MRI/PDF processing; does not activate persistent Vault uploads.
+    enable_research_inspection: bool = False
     enable_ocr: bool = False
     database_url: str = "postgresql+psycopg://localhost/neuroweave_dev"
     jwt_secret: str = "dev-only-change-me"

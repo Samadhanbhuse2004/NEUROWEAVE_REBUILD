@@ -99,14 +99,14 @@ class MriInspectionApiTests(unittest.TestCase):
                 db.close()
 
         app.dependency_overrides[get_db] = override_get_db
-        self.enable_uploads_patch = patch.object(settings, "enable_uploads", True)
+        self.enable_research_patch = patch.object(settings, "enable_research_inspection", True)
         self.guard_token_patch = patch(
             "app.core.upload_guard.decode_access_token", return_value="1"
         )
         self.deps_token_patch = patch(
             "app.api.deps.decode_access_token", return_value="1"
         )
-        self.enable_uploads_patch.start()
+        self.enable_research_patch.start()
         self.guard_token_patch.start()
         self.deps_token_patch.start()
         self.client = TestClient(app)
@@ -116,7 +116,7 @@ class MriInspectionApiTests(unittest.TestCase):
         app.dependency_overrides.clear()
         self.deps_token_patch.stop()
         self.guard_token_patch.stop()
-        self.enable_uploads_patch.stop()
+        self.enable_research_patch.stop()
         Base.metadata.drop_all(self.engine)
         self.engine.dispose()
 
@@ -166,10 +166,15 @@ class MriInspectionApiTests(unittest.TestCase):
         unsupported = self.request_inspection("scan.png", b"not an MRI scan")
         self.assertEqual(unsupported.status_code, 415)
 
-    def test_endpoint_respects_disabled_upload_setting(self):
+    def test_endpoint_respects_disabled_research_inspection_setting(self):
+        with patch.object(settings, "enable_research_inspection", False):
+            response = self.request_inspection()
+        self.assertEqual(response.status_code, 503)
+
+    def test_mri_inspection_does_not_require_private_vault_uploads(self):
         with patch.object(settings, "enable_uploads", False):
             response = self.request_inspection()
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
 
 
 if __name__ == "__main__":
