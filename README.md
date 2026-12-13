@@ -1,6 +1,12 @@
 # NEUROWEAVE — Research Workspace Prototype
 
-A student-led, educational neuroscience research workspace focused on organizing EEG, MRI, blood-report and longitudinal health-record workflows.
+A student-led, educational neuroscience research platform focused on organizing EEG, MRI, blood-report and longitudinal health-record workflows for two distinct user journeys: Patient / Individual and Lab / Researcher.
+
+## Dual-workspace direction
+- Open the [Workspace Hub](https://samadhanbhuse2004.github.io/NEUROWEAVE_REBUILD/workspaces/) to explore the two user journeys.
+- Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance, safety gates and delivery milestones.
+- The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
+- The public demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
 
 ## Current prototype (UI milestone 0.2)
 - Responsive research dashboard with working route-aware navigation.

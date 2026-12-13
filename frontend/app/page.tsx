@@ -98,8 +98,8 @@ export default function Home() {
           <h1>One connected view of <em>neurological evidence.</em></h1>
           <p className={styles.lead}>NEUROWEAVE is a student-built neuroscience research prototype exploring how EEG, MRI, laboratory reports and health documents can be organised into a clearer, source-aware workspace.</p>
           <div className={styles.actions}>
-            <Link className={styles.primaryButton} href="/eeg">Explore EEG Lab <span>↗</span></Link>
-            <a className={styles.secondaryButton} href="/public-demo/index.html">Open Public Demo <span>↗</span></a>
+            <Link className={styles.primaryButton} href="/workspaces">Choose Your Workspace <span>↗</span></Link>
+            <Link className={styles.secondaryButton} href="/eeg">Open EEG Research Lab <span>↗</span></Link>
           </div>
           <div className={styles.heroFoot}><span>BUILT AS A RESEARCH PROTOTYPE</span><span>NOT A MEDICAL DEVICE</span></div>
         </div>
