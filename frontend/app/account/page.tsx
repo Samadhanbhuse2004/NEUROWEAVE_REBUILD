@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { type FormEvent, useEffect, useState } from 'react';
 
-type Account = { id: number; email: string; created_at: string };
+type Account = { id: number; email: string; account_type: 'patient' | 'researcher'; created_at: string };
 type AuthResponse = { user: Account; csrf_token: string };
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
@@ -14,6 +14,7 @@ export default function AccountPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [registering, setRegistering] = useState(false);
+  const [accountType, setAccountType] = useState<'patient' | 'researcher'>('patient');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('Checking session…');
   const [error, setError] = useState('');
@@ -72,7 +73,7 @@ export default function AccountPage() {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email, password, account_type: accountType }),
         });
         if (!registration.ok) {
           const result = await registration.json();
@@ -96,6 +97,31 @@ export default function AccountPage() {
       setNotice('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to reach the authentication service.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+  async function changeAccountType() {
+    if (!apiBase || !account) return;
+    const nextType = account.account_type === 'patient' ? 'researcher' : 'patient';
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch(`${apiBase}/auth/account-type`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({ account_type: nextType }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Could not change account type.');
+      setAccount(result as Account);
+      setNotice('Account type updated. Existing lab memberships must be left before changing it again.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not change account type.');
     } finally {
       setBusy(false);
     }
@@ -141,7 +167,11 @@ export default function AccountPage() {
           <>
             <div className="account-state">SIGNED IN</div>
             <h2>{account.email}</h2>
-            <p>Your browser has an HTTP-only session cookie. The session expires automatically and can be revoked here.</p>
+            <p>Your account type is <b>{account.account_type === 'researcher' ? 'Researcher' : 'Patient / Individual'}</b>. Your browser has an HTTP-only session cookie that can be revoked here.</p>
+            {account.account_type === 'researcher' && <Link className="back-link" href="/lab">Open Lab &amp; Research Workspace →</Link>}
+            <button className="account-toggle" type="button" onClick={changeAccountType} disabled={busy}>
+              Switch to {account.account_type === 'patient' ? 'Lab / Researcher' : 'Patient / Individual'} account
+            </button>
             <button className="btn primary account-submit" type="button" onClick={logout} disabled={busy}>
               {busy ? 'Signing out…' : 'Sign out'}
             </button>
@@ -161,6 +191,20 @@ export default function AccountPage() {
                 onChange={event => setEmail(event.target.value)}
                 required
               />
+              {registering && (
+                <>
+                  <label htmlFor="account-type">Account type</label>
+                  <select
+                    id="account-type"
+                    value={accountType}
+                    onChange={event => setAccountType(event.target.value as 'patient' | 'researcher')}
+                  >
+                    <option value="patient">Patient / Individual</option>
+                    <option value="researcher">Lab / Researcher</option>
+                  </select>
+                  <small>Researcher accounts can create lab workspaces and manage registered team members.</small>
+                </>
+              )}
               <label htmlFor="account-password">Password</label>
               <input
                 id="account-password"

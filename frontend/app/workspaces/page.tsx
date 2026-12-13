@@ -80,7 +80,7 @@ export default function WorkspacesPage() {
           </div>
           <div className={styles.cardFooter}>
             <span>Prototype entry: Vault and modality demos</span>
-            <Link href="/vault">Explore patient record preview <ArrowRight size={16} /></Link>
+            <Link href="/patient">Open patient workspace <ArrowRight size={16} /></Link>
           </div>
         </article>
 
@@ -105,7 +105,7 @@ export default function WorkspacesPage() {
           </div>
           <div className={styles.cardFooter}>
             <span>Prototype entry: research analyzers</span>
-            <Link href="/eeg">Explore research workspace <ArrowRight size={16} /></Link>
+            <Link href="/lab">Manage lab workspace <ArrowRight size={16} /></Link>
           </div>
         </article>
       </section>

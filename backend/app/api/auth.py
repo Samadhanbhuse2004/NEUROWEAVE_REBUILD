@@ -5,7 +5,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_session, get_current_user, require_csrf_session
+from app.api.deps import get_current_session, get_current_user, require_csrf, require_csrf_session
 from app.core.config import settings
 from app.core.security import (
     csrf_token_for_session,
@@ -15,16 +15,16 @@ from app.core.security import (
     verify_password,
 )
 from app.core.time import utc_now
-from app.db.models import User, UserSession
+from app.db.models import OrganizationMembership, User, UserSession
 from app.db.session import get_db
 from app.schemas.auth import (
+    AccountTypeUpdate,
     CsrfTokenResponse,
     LoginRequest,
     SessionResponse,
     UserCreate,
     UserRead,
 )
-
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
@@ -61,6 +61,7 @@ def register(
     user = User(
         email=email,
         hashed_password=hash_password(payload.password),
+        account_type=payload.account_type,
     )
     db.add(user)
     try:
@@ -130,6 +131,29 @@ def csrf_token(
     return CsrfTokenResponse(
         csrf_token=csrf_token_for_session(session_secret)
     )
+
+
+@router.put("/account-type", response_model=UserRead)
+def update_account_type(
+    payload: AccountTypeUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_csrf),
+):
+    membership = db.scalar(
+        select(OrganizationMembership.id).where(
+            OrganizationMembership.user_id == user.id
+        ).limit(1)
+    )
+    if membership is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Leave all lab workspaces before changing this account type",
+        )
+    user.account_type = payload.account_type
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

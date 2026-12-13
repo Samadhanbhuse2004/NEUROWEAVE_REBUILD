@@ -4,8 +4,8 @@ import './globals.css';
 import { Sidebar } from '@/components/sidebar';
 
 export const metadata: Metadata = {
-  title: 'NEUROWEAVE — Research Workspace',
-  description: 'Educational neuroscience research workspace prototype. Not for clinical use.',
+  title: 'NEUROWEAVE — Patient & Research Workspace',
+  description: 'A dual-workspace neuroscience research prototype for personal health-record organisation and lab-based EEG, MRI and laboratory-data research. Not for clinical diagnosis.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

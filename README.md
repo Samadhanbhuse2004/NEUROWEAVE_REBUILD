@@ -8,6 +8,33 @@ A student-led, educational neuroscience research platform focused on organizing 
 - The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
 - The public demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
 
+## Patient personal-record dashboard
+
+The `/patient` route provides a signed-in user's own Vault metadata overview: file count, total stored file size, recent file names, extension-based categories and the date each file was added to the Vault. It does not infer the date of the medical event, parse clinical meaning or create a medical timeline. It uses the existing owner-only `GET /api/v1/uploads` endpoint. In the hosted free deployment, uploads remain disabled and analysis inputs are processed temporarily; the dashboard displays an explicit storage-disabled status.
+
+## Workspace accounts and lab management
+
+The backend now supports two self-selected account types:
+- `patient`: Patient / Individual account; it cannot create or join a research lab.
+- `researcher`: can create lab organizations and can be added to other research teams.
+
+The Account page allows an existing account to switch type while it has no lab memberships. Once it joins a lab, the account type is locked until it leaves all lab workspaces. Non-owner members can leave a lab from the Lab Management page; owners must transfer ownership first (ownership transfer is not implemented yet).
+
+Lab management API:
+- `GET /api/v1/workspaces/me` — current account type and joined organizations.
+- `POST /api/v1/organizations` — create a lab; researcher accounts only.
+- `GET /api/v1/organizations/{id}/members` — view the member roster; membership required.
+- `POST /api/v1/organizations/{id}/members` — owner/admin adds an already registered Researcher account with a role.
+- `DELETE /api/v1/organizations/{id}/members/{user_id}` — owner/admin removes a member; the owner cannot be removed.
+- `POST /api/v1/organizations/{id}/leave` — a non-owner leaves a lab; the owner must transfer ownership first.
+- `GET /api/v1/organizations/{id}/audit` — owner/admin reads the latest organization-management events.
+
+Roles are `owner`, `admin`, `researcher`, `technician` and `reviewer`. Only the owner can appoint or remove admins. The prototype does not send invitations; people must register first. All organization reads and writes check membership in the backend, and non-members receive a not-found response.
+
+The workspace membership foundation does **not** yet share files or datasets across lab members. Existing Vault assets remain owner-scoped; EEG/MRI/Blood processing remains authenticated and temporary. Organization audit records currently cover lab creation and membership additions/removals, not every patient-file access.
+
+The migration `8c4f2d9a1b70` adds account type, organizations, memberships and audit events. Local deployments must run `alembic upgrade head`; the backend Docker startup command runs migrations before starting the API. Keep using synthetic or properly de-identified data only.
+
 ## Current prototype (UI milestone 0.2)
 - Responsive research dashboard with working route-aware navigation.
 - EEG workspace with an illustrative waveform and authenticated CSV, EDF/EDF+ and BrainVision ZIP band-power analysis API.
