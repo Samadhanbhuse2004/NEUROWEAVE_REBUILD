@@ -37,9 +37,7 @@ async function proxyApi(request: Request, context: RouteContext): Promise<Respon
   headers.delete("content-length");
   headers.delete("connection");
   headers.delete("accept-encoding");
-  headers.delete("origin");
-  headers.set("origin", PUBLIC_APP_ORIGIN);
-
+  // This is a server-to-server request. Do not forward a browser Origin header;\n  // CSRF is verified by the backend using the first-party session token.\n  headers.delete("origin");\n
   const hasBody = !["GET", "HEAD"].includes(request.method);
   const body = hasBody ? await request.arrayBuffer() : undefined;
 
