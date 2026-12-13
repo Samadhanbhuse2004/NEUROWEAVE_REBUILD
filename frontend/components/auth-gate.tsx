@@ -16,20 +16,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const authEndpoint = apiUrl('/auth/me');
-  const primaryAppUrl = process.env.NEXT_PUBLIC_PRIMARY_APP_URL?.trim().replace(/\/+$/, "");
-
-  // GitHub Pages cannot host the server-side API proxy required for first-party
-  // session cookies. Send all visitors to the authenticated Vercel deployment.
-  useEffect(() => {
-    if (!primaryAppUrl || typeof window === 'undefined') return;
-    if (!window.location.hostname.endsWith('github.io')) return;
-
-    const path = window.location.pathname.replace(/^\/NEUROWEAVE_REBUILD(?=\/|$)/, '') || '/';
-    window.location.replace(`${primaryAppUrl}${path}${window.location.search}${window.location.hash}`);
-  }, [primaryAppUrl]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.hostname.endsWith('github.io') && primaryAppUrl) return;
     const normalizedPath = pathname.replace(/\/+$/, '') || '/';
     const isPublicRoute =
       normalizedPath === '/' ||
@@ -72,7 +60,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       active = false;
       controller.abort();
     };
-  }, [pathname, router, authEndpoint, primaryAppUrl]);
+  }, [pathname, router, authEndpoint]);
 
   // Render the app immediately; the backend is authoritative for data access.
   return <>{children}</>;
