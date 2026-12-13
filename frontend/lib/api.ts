@@ -1,11 +1,12 @@
 const configuredApiBase = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
 const apiRoot = configuredApiBase.replace(/\/api\/v1$/i, "");
 
-export const API_BASE_URL = apiRoot ? `${apiRoot}/api/v1` : "";
+// On the Vercel deployment, keep API traffic on the app's own origin.
+ // The Vercel server proxies /api/v1/* to the Render API so auth cookies are first-party.
+export const API_BASE_URL = apiRoot ? `${apiRoot}/api/v1` : "/api/v1";
 
 /** Build an API URL without accidentally duplicating or omitting the version prefix. */
 export function apiUrl(path: string): string {
-  if (!API_BASE_URL) return "";
   const suffix = path.startsWith("/") ? path : `/${path}`;
   return `${API_BASE_URL}${suffix}`;
 }
