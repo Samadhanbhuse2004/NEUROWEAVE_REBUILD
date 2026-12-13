@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
+from scipy.io import savemat
 from edfio import Edf, EdfSignal
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -112,10 +113,52 @@ class EegAnalysisApiTests(unittest.TestCase):
         payload = response.json()
         self.assertEqual(payload["storage"], "not_persisted")
         self.assertEqual(payload["analysis"]["channel_count"], 2)
+        self.assertLessEqual(len(payload["analysis"]["channels"][0]["preview_values"]), 600)
+        self.assertIn("quality_metrics", payload["analysis"]["channels"][0])
+        self.assertIn("filter_settings", payload["analysis"])
         self.assertGreater(
             payload["analysis"]["channels"][0]["bands"]["alpha"]["relative_percent"],
             90,
         )
+
+    def test_authenticated_mat_analysis_reads_embedded_sampling_rate(self):
+        times = np.arange(1024, dtype=float) / 256
+        stream = io.BytesIO()
+        savemat(stream, {
+            "data": np.column_stack([
+                np.sin(2 * np.pi * 10 * times),
+                np.sin(2 * np.pi * 3 * times),
+            ]),
+            "srate": 256,
+        })
+        response = self.request_analysis(
+            filename="recording.mat",
+            content=stream.getvalue(),
+            sample_rate=None,
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["analysis"]["source_format"], "MATLAB MAT")
+        self.assertEqual(payload["analysis"]["sample_rate_hz"], 256)
+        self.assertEqual(payload["analysis"]["channel_count"], 2)
+        self.assertEqual(payload["storage"], "not_persisted")
+
+    def test_api_returns_applied_filter_settings(self):
+        response = self.client.post(
+            "/api/v1/eeg/analyze",
+            headers={"Authorization": "Bearer test-token"},
+            files={"file": ("recording.csv", make_csv(), "text/csv")},
+            data={
+                "sample_rate_hz": "256",
+                "highpass_hz": "0.5",
+                "lowpass_hz": "40",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        settings = response.json()["analysis"]["filter_settings"]
+        self.assertEqual(settings["highpass_hz"], 0.5)
+        self.assertEqual(settings["lowpass_hz"], 40.0)
+        self.assertIsNone(settings["notch_hz"])
 
     def test_endpoint_rejects_brainvision_zip_if_bundle_is_invalid(self):
         response = self.request_analysis(
@@ -148,7 +191,7 @@ class EegAnalysisApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_endpoint_rejects_unsupported_extension(self):
-        response = self.request_analysis(filename="recording.bdf")
+        response = self.request_analysis(filename="recording.xyz")
         self.assertEqual(response.status_code, 415)
 
     def test_endpoint_rejects_invalid_csv_and_sampling_rate(self):

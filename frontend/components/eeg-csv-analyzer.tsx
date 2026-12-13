@@ -20,6 +20,8 @@ type ChannelResult = {
   signal_units?: string;
   band_power_units?: string;
   bands: Record<string, BandResult>;
+  preview_values?: number[];
+  quality_metrics?: { outlier_sample_percent: number; flatline_window_percent: number };
 };
 
 type EegAnalysis = {
@@ -34,6 +36,7 @@ type EegAnalysis = {
   notes: string[];
   source_format?: string;
   annotation_count?: number;
+  filter_settings?: { highpass_hz: number | null; lowpass_hz: number | null; notch_hz: number | null };
 };
 
 type ApiError = { detail?: string };
@@ -102,9 +105,34 @@ function toAnalysisCsv(filename: string, analysis: EegAnalysis) {
 }
 
 
+
+function signalPath(values: number[]) {
+  if (!values.length) return '';
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = Math.max(max - min, Number.EPSILON);
+  const left = 8;
+  const width = 884;
+  const top = 10;
+  const height = 160;
+  return values.map((value, index) => {
+    const x = left + (index / Math.max(values.length - 1, 1)) * width;
+    const y = top + (1 - (value - min) / span) * height;
+    return (index === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+  }).join(' ');
+}
+
+function humanizeFlag(flag: string) {
+  return flag.replace(/_/g, ' ');
+}
+
 export default function EegCsvAnalyzer() {
   const [file, setFile] = useState<File | null>(null);
   const [sampleRate, setSampleRate] = useState('256');
+  const [highpassHz, setHighpassHz] = useState('0');
+  const [lowpassHz, setLowpassHz] = useState('0');
+  const [notchHz, setNotchHz] = useState('0');
+  const [selectedChannel, setSelectedChannel] = useState('');
   const [analysis, setAnalysis] = useState<EegAnalysis | null>(null);
   const [filename, setFilename] = useState('');
   const [busy, setBusy] = useState(false);
@@ -150,12 +178,17 @@ export default function EegCsvAnalyzer() {
       setError('Choose an EEG recording file first.');
       return;
     }
-    const extension = file.name.toLowerCase().split('.').pop();
+    const lowerName = file.name.toLowerCase();
+    const extension = lowerName.split('.').pop();
     const isCsv = extension === 'csv';
     const isEdf = extension === 'edf';
     const isBrainVision = extension === 'zip';
-    if (!isCsv && !isEdf && !isBrainVision) {
-      setError('Choose a CSV, EDF/EDF+ or BrainVision ZIP bundle.');
+    const isBdf = extension === 'bdf';
+    const isSet = extension === 'set';
+    const isFif = extension === 'fif' || lowerName.endsWith('.fif.gz');
+    const isMat = extension === 'mat';
+    if (!isCsv && !isEdf && !isBrainVision && !isBdf && !isSet && !isFif && !isMat) {
+      setError('Choose CSV, EDF/EDF+, BrainVision ZIP, BDF, embedded-data SET, FIF/FIF.GZ or MATLAB MAT.');
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
@@ -164,8 +197,19 @@ export default function EegCsvAnalyzer() {
     }
 
     const parsedRate = Number(sampleRate);
-    if (isCsv && (!Number.isFinite(parsedRate) || parsedRate < 2 || parsedRate > 4096)) {
-      setError('CSV sampling rate must be between 2 and 4096 Hz.');
+    if ((isCsv || (isMat && sampleRate.trim())) && (!Number.isFinite(parsedRate) || parsedRate < 2 || parsedRate > 4096)) {
+      setError('Sampling rate must be between 2 and 4096 Hz.');
+      return;
+    }
+    const highpass = Number(highpassHz || 0);
+    const lowpass = Number(lowpassHz || 0);
+    const notch = Number(notchHz || 0);
+    if ([highpass, lowpass, notch].some(value => !Number.isFinite(value) || value < 0)) {
+      setError('Filter cutoffs must be finite non-negative values. Enter 0 to disable a filter.');
+      return;
+    }
+    if (highpass > 0 && lowpass > 0 && highpass >= lowpass) {
+      setError('High-pass cutoff must be lower than low-pass cutoff.');
       return;
     }
 
@@ -184,7 +228,10 @@ export default function EegCsvAnalyzer() {
       const csrf = (await csrfResponse.json()) as CsrfResponse;
       const body = new FormData();
       body.append('file', file);
-      if (isCsv) body.append('sample_rate_hz', String(parsedRate));
+      if (isCsv || (isMat && sampleRate.trim())) body.append('sample_rate_hz', String(parsedRate));
+      if (highpass > 0) body.append('highpass_hz', String(highpass));
+      if (lowpass > 0) body.append('lowpass_hz', String(lowpass));
+      if (notch > 0) body.append('notch_hz', String(notch));
 
       const response = await fetch(apiBase + '/eeg/analyze', {
         method: 'POST',
@@ -199,7 +246,9 @@ export default function EegCsvAnalyzer() {
 
       setAnalysis(payload.analysis);
       setFilename(payload.filename);
-      setStatus((isCsv ? 'CSV' : isEdf ? 'EDF/EDF+' : 'BrainVision ZIP') + ' processed successfully. The temporary source files were not saved to the NEUROWEAVE file store.');
+      setSelectedChannel(payload.analysis.channels[0]?.name ?? '');
+      const formatName = isCsv ? 'CSV' : isEdf ? 'EDF/EDF+' : isBrainVision ? 'BrainVision ZIP' : isBdf ? 'BDF' : isSet ? 'EEGLAB SET' : isFif ? 'FIF' : 'MATLAB MAT';
+      setStatus(formatName + ' processed successfully. The temporary source file was not saved to the NEUROWEAVE Vault.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to complete EEG analysis.');
     } finally {
@@ -213,7 +262,7 @@ export default function EegCsvAnalyzer() {
         <div>
           <span className={styles.eyebrow}>EEG SIGNAL PIPELINE · RESEARCH ONLY</span>
           <h2 id="eeg-csv-title">Analyze an EEG recording</h2>
-          <p>Upload a wide-format CSV, EDF/EDF+ or a BrainVision ZIP bundle (.vhdr, .eeg, .vmrk). CSV needs a sampling-rate entry; EDF and BrainVision read it from their headers.</p>
+          <p>Analyze EEG recordings, inspect the uploaded signal waveform, compare channel band-power summaries and review simple signal-quality flags. Outputs are research summaries, not a diagnosis.</p>
         </div>
         <span className={styles.method}>Welch PSD</span>
       </div>
@@ -223,20 +272,23 @@ export default function EegCsvAnalyzer() {
           <span>EEG recording file</span>
           <input
             type="file"
-            accept=".csv,.edf,.zip,text/csv,application/zip,application/octet-stream"
+            accept=".csv,.edf,.zip,.bdf,.set,.fif,.fif.gz,.mat,text/csv,application/zip,application/octet-stream"
             onChange={event => {
-              setFile(event.target.files?.[0] ?? null);
+              const nextFile = event.target.files?.[0] ?? null;
+              setFile(nextFile);
+              if (nextFile?.name.toLowerCase().endsWith('.mat')) setSampleRate('');
+              else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
               setAnalysis(null);
               setError('');
               setStatus('');
             }}
           />
-          <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'CSV (64–100,000 samples), EDF/EDF+ or BrainVision ZIP · up to 20 MB'}</small>
+          <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'CSV, EDF/EDF+, BrainVision ZIP, BDF, SET, FIF/FIF.GZ or MAT · up to 20 MB'}</small>
         </label>
 
-        {(!file || file.name.toLowerCase().endsWith('.csv')) ? (
+        {(!file || file.name.toLowerCase().endsWith('.csv') || file.name.toLowerCase().endsWith('.mat')) ? (
           <label className={styles.rateField}>
-            <span>CSV sampling rate (Hz)</span>
+            <span>{file?.name.toLowerCase().endsWith('.mat') ? 'MAT sampling rate (Hz; optional if stored in file)' : 'CSV sampling rate (Hz)'}</span>
             <input
               type="number"
               min="2"
@@ -244,13 +296,13 @@ export default function EegCsvAnalyzer() {
               step="any"
               value={sampleRate}
               onChange={event => setSampleRate(event.target.value)}
-              required
+              required={!file || file.name.toLowerCase().endsWith('.csv')}
             />
           </label>
         ) : (
           <div className={styles.rateHint}>
             <span>Sampling rate</span>
-            <b>Read from EDF / BrainVision header</b>
+            <b>Read from recording header</b>
           </div>
         )}
 
@@ -259,8 +311,15 @@ export default function EegCsvAnalyzer() {
         </button>
       </form>
 
+      <div className={styles.processingGrid}>
+        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} /><small>0 = off</small></label>
+        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} /><small>0 = off</small></label>
+        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} /><small>Use 50 Hz when below Nyquist</small></label>
+      </div>
+      <p className={styles.filterHelp}>Optional zero-phase filtering is applied before summaries and waveform previews. Cutoffs must be below the recording’s Nyquist frequency. Start with filters disabled unless your research protocol specifies them.</p>
+
       <div className={styles.guidance}>
-        <b>CSV format:</b> header row + numeric sample rows, e.g. <code>sample,time_s,Fp1,Fp2</code>. <b>EDF:</b> MNE reads EEG channel types, sample rate and EDF+ annotation count from the recording. <b>BrainVision ZIP:</b> include exactly one flat .vhdr, .eeg and .vmrk triplet. Analysis is limited to 32 EEG channels and a bounded in-memory sample budget.
+        <b>CSV:</b> wide table with numeric channel columns and a sampling rate. <b>EDF/EDF+:</b> read from headers. <b>BrainVision ZIP:</b> one flat .vhdr/.eeg/.vmrk triplet. <b>BDF/FIF:</b> MNE readers. <b>SET:</b> embedded-data EEGLAB only. <b>MAT:</b> numeric 2-D matrix with samples × channels (or transposed); sampling rate comes from srate/fs or the form. MAT v7.3 and linked external .fdt files are not supported. Maximum 32 EEG channels and 100,000 samples for tabular inputs.
       </div>
 
       <p className={styles.methodNote}>
@@ -325,6 +384,78 @@ export default function EegCsvAnalyzer() {
           {typeof analysis.annotation_count === 'number' && (
             <p className={styles.methodNote}>EDF+ annotations detected: {analysis.annotation_count}. Annotation text is not exposed.</p>
           )}
+
+          {(() => {
+            const activeChannel = analysis.channels.find(channel => channel.name === selectedChannel) ?? analysis.channels[0];
+            if (!activeChannel) return null;
+            const bands = BAND_NAMES.map(band => ({
+              name: band,
+              value: activeChannel.bands[band]?.resolvable ? activeChannel.bands[band].relative_percent : 0,
+              resolvable: Boolean(activeChannel.bands[band]?.resolvable),
+            }));
+            const quality = activeChannel.quality_metrics;
+            return (
+              <div className={styles.visuals}>
+                <section className={styles.visualCard}>
+                  <div className={styles.visualHeading}>
+                    <div><span className={styles.eyebrow}>RECORDED SIGNAL</span><h3>EEG waveform preview</h3></div>
+                    <span>{analysis.duration_seconds.toFixed(2)} s · {activeChannel.signal_units || 'source units'}</span>
+                  </div>
+                  <div className={styles.channelPicker} aria-label="Select EEG channel">
+                    {analysis.channels.map(channel => (
+                      <button key={channel.name} type="button" className={channel.name === activeChannel.name ? styles.channelActive : styles.channelButton} onClick={() => setSelectedChannel(channel.name)} aria-pressed={channel.name === activeChannel.name}>
+                        {channel.name}
+                      </button>
+                    ))}
+                  </div>
+                  {activeChannel.preview_values?.length ? (
+                    <div className={styles.waveform}>
+                      <svg viewBox="0 0 900 180" role="img" aria-label={'Recorded EEG waveform preview for ' + activeChannel.name}>
+                        {[30, 70, 110, 150].map(y => <line key={y} x1="0" x2="900" y1={y} y2={y} className={styles.waveGrid} />)}
+                        <path d={signalPath(activeChannel.preview_values)} className={styles.waveLine} />
+                      </svg>
+                      <div className={styles.waveLabels}><span>0 s</span><span>{(analysis.duration_seconds / 2).toFixed(2)} s</span><span>{analysis.duration_seconds.toFixed(2)} s</span></div>
+                    </div>
+                  ) : (
+                    <p className={styles.methodNote}>Waveform preview is not available for this result.</p>
+                  )}
+                </section>
+
+                <div className={styles.visualRow}>
+                  <section className={styles.visualCard}>
+                    <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SPECTRAL SUMMARY</span><h3>Relative band power</h3></div><span>relative %</span></div>
+                    <div className={styles.bandBars}>
+                      {bands.map(band => (
+                        <div className={styles.bandRow} key={band.name}>
+                          <span>{band.name.toUpperCase()}</span>
+                          <div className={styles.bandTrack}><div className={styles.bandFill} style={{ width: String(Math.max(0, Math.min(100, band.value))) + '%' }} /></div>
+                          <b>{band.resolvable ? band.value.toFixed(1) + '%' : 'N/R'}</b>
+                        </div>
+                      ))}
+                    </div>
+                    <p className={styles.filterHelp}>Welch PSD estimates within the displayed frequency bands; relative values sum to approximately 100% across resolvable bands.</p>
+                  </section>
+
+                  <section className={styles.visualCard}>
+                    <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SIGNAL QUALITY</span><h3>Artifact screening heuristics</h3></div><span>{activeChannel.quality_flags.length ? activeChannel.quality_flags.length + ' flag(s)' : 'No simple flags'}</span></div>
+                    <div className={styles.qualityMetrics}>
+                      <div><small>ROBUST OUTLIER SAMPLES</small><b>{quality?.outlier_sample_percent?.toFixed(2) ?? '0.00'}%</b></div>
+                      <div><small>FLATLINE WINDOWS</small><b>{quality?.flatline_window_percent?.toFixed(2) ?? '0.00'}%</b></div>
+                    </div>
+                    {activeChannel.quality_flags.length ? (
+                      <div className={styles.flagList}>{activeChannel.quality_flags.map(flag => <span key={flag}>{humanizeFlag(flag)}</span>)}</div>
+                    ) : (
+                      <p className={styles.filterHelp}>No simple heuristic flags detected. This does not certify the recording as artifact-free.</p>
+                    )}
+                  </section>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className={styles.filterSummary}>
+            Processing: high-pass {analysis.filter_settings?.highpass_hz ?? 'off'} Hz · low-pass {analysis.filter_settings?.lowpass_hz ?? 'off'} Hz · notch {analysis.filter_settings?.notch_hz ?? 'off'} Hz
+          </div>
 
           <div className={styles.tableWrap}>
             <table className={styles.table}>

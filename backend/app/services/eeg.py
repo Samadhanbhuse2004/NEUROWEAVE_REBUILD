@@ -114,13 +114,25 @@ def _welch_psd(values: list[float], sample_rate_hz: float) -> tuple[list[float],
     return frequencies, psd, segment_length
 
 
-def _channel_result(name: str, values: list[float], sample_rate_hz: float) -> dict[str, Any]:
-    count = len(values)
-    mean = sum(values) / count
-    variance = sum((value - mean) ** 2 for value in values) / count
+def _channel_result(
+    name: str,
+    values: list[float],
+    sample_rate_hz: float,
+    highpass_hz: float = 0.0,
+    lowpass_hz: float = 0.0,
+    notch_hz: float = 0.0,
+) -> dict[str, Any]:
+    from app.services.eeg_processing import filter_eeg_data, signal_quality_details
+
+    filtered = filter_eeg_data(
+        [values], sample_rate_hz, highpass_hz, lowpass_hz, notch_hz
+    )[0].tolist()
+    count = len(filtered)
+    mean = sum(filtered) / count
+    variance = sum((value - mean) ** 2 for value in filtered) / count
     standard_deviation = math.sqrt(variance)
 
-    frequencies, psd, segment_length = _welch_psd(values, sample_rate_hz)
+    frequencies, psd, segment_length = _welch_psd(filtered, sample_rate_hz)
     frequency_step = sample_rate_hz / segment_length
     nyquist = sample_rate_hz / 2.0
     bands: dict[str, dict[str, float | bool]] = {}
@@ -148,15 +160,17 @@ def _channel_result(name: str, values: list[float], sample_rate_hz: float) -> di
         if item["resolvable"] and total_band_power > 0.0:
             item["relative_percent"] = float(item["power"]) / total_band_power * 100.0
 
+    quality_details = signal_quality_details(filtered, sample_rate_hz)
     quality_flags: list[str] = []
     if standard_deviation <= 1e-12:
         quality_flags.append("constant_or_flatline_channel")
+    quality_flags.extend(quality_details["quality_flags"])
 
     rounded_bands = {
         key: {
             "lower_hz": round(float(value["lower_hz"]), 3),
             "upper_hz": round(float(value["upper_hz"]), 3),
-            "power": round(float(value["power"]), 8),
+            "power": round(float(value["power"]), 14),
             "relative_percent": round(float(value["relative_percent"]), 3),
             "resolvable": bool(value["resolvable"]),
         }
@@ -164,18 +178,30 @@ def _channel_result(name: str, values: list[float], sample_rate_hz: float) -> di
     }
     return {
         "name": name,
-        "mean": round(mean, 8),
-        "standard_deviation": round(standard_deviation, 8),
-        "peak_to_peak": round(max(values) - min(values), 8),
+        "mean": round(mean, 12),
+        "standard_deviation": round(standard_deviation, 12),
+        "peak_to_peak": round(max(filtered) - min(filtered), 12),
+        "signal_units": "source units",
+        "band_power_units": "source units squared",
         "quality_flags": quality_flags,
+        "quality_metrics": quality_details["quality_metrics"],
+        "preview_values": quality_details["preview_values"],
         "bands": rounded_bands,
     }
 
-
-def analyze_eeg_csv(content: bytes, sample_rate_hz: float) -> dict[str, Any]:
+def analyze_eeg_csv(
+    content: bytes,
+    sample_rate_hz: float,
+    highpass_hz: float = 0.0,
+    lowpass_hz: float = 0.0,
+    notch_hz: float = 0.0,
+) -> dict[str, Any]:
     """Parse a wide-format CSV and return per-channel statistics/band power."""
     if not math.isfinite(sample_rate_hz) or not 2.0 <= sample_rate_hz <= MAX_SAMPLE_RATE_HZ:
         raise ValueError(f"Sampling rate must be between 2 and {MAX_SAMPLE_RATE_HZ:g} Hz")
+    from app.services.eeg_processing import validate_filter_settings
+
+    filter_settings = validate_filter_settings(sample_rate_hz, highpass_hz, lowpass_hz, notch_hz)
     if not content:
         raise ValueError("The CSV file is empty")
 
@@ -250,12 +276,13 @@ def analyze_eeg_csv(content: bytes, sample_rate_hz: float) -> dict[str, Any]:
                     f"Non-finite value in channel '{header}' at CSV row {row_number}"
                 )
             values.append(value)
-        channels.append(_channel_result(header, values, sample_rate_hz))
+        channels.append(_channel_result(header, values, sample_rate_hz, highpass_hz, lowpass_hz, notch_hz))
 
     sample_count = len(rows)
     nyquist = sample_rate_hz / 2.0
     notes = [
         "Band-power values are estimates in the input signal's units; they are not calibrated clinical measurements.",
+        "Quality metrics are simple signal heuristics and do not perform validated artifact rejection.",
         "No diagnosis, seizure prediction, or treatment recommendation is produced.",
     ]
     if nyquist < 45.0:
@@ -265,8 +292,9 @@ def analyze_eeg_csv(content: bytes, sample_rate_hz: float) -> dict[str, Any]:
 
     segment_length = 1 << (min(sample_count, 2048).bit_length() - 1)
     return {
-        "processor_version": "0.1.0",
-        "analysis_method": "Welch PSD with Hann window, 50% overlap and radix-2 FFT",
+        "processor_version": "0.4.0",
+        "analysis_method": "Welch PSD with Hann window and 50% overlap; optional Butterworth/notch filtering",
+        "filter_settings": filter_settings,
         "sample_rate_hz": sample_rate_hz,
         "sample_count": sample_count,
         "duration_seconds": round(sample_count / sample_rate_hz, 6),
