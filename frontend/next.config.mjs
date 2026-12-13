@@ -21,12 +21,16 @@ const nextConfig = {
       ? {
           // Keep browser API calls same-origin so the session cookie is first-party.
           async rewrites() {
-            return [
-              {
-                source: "/api/v1/:path*",
-                destination: `${internalApiUrl}/:path*`,
-              },
-            ];
+            // Auth has a small dedicated Route Handler that safely forwards the
+            // upstream Origin; remaining API routes proxy directly for large uploads.
+            return {
+              afterFiles: [
+                {
+                  source: "/api/v1/:path*",
+                  destination: `${internalApiUrl}/:path*`,
+                },
+              ],
+            };
           },
         }
       : {}),
