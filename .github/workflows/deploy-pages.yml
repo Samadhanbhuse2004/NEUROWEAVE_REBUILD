@@ -49,7 +49,7 @@ jobs:
         working-directory: frontend
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_API_URL: https://neuroweave-api-vive.onrender.com/api/v1
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
