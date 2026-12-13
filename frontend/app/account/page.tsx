@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 
 type Account = { id: number; email: string; account_type: 'patient' | 'researcher'; created_at: string };
@@ -9,6 +10,7 @@ type AuthResponse = { user: Account; csrf_token: string };
 const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
 
 export default function AccountPage() {
+  const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
   const [csrfToken, setCsrfToken] = useState('');
   const [email, setEmail] = useState('');
@@ -31,9 +33,10 @@ export default function AccountPage() {
       try {
         const response = await fetch(`${apiBase}/auth/me`, {
           credentials: 'include',
+          cache: 'no-store',
         });
         if (response.status === 401) {
-          if (active) setNotice('Sign in to create an authenticated API session.');
+          if (active) setNotice('Sign in or create an account to continue.');
           return;
         }
         if (!response.ok) throw new Error('Could not check the current session.');
@@ -41,6 +44,7 @@ export default function AccountPage() {
         const currentAccount: Account = await response.json();
         const csrfResponse = await fetch(`${apiBase}/auth/csrf`, {
           credentials: 'include',
+          cache: 'no-store',
         });
         if (!csrfResponse.ok) throw new Error('Could not verify the current session.');
         const csrfData: { csrf_token: string } = await csrfResponse.json();
@@ -94,14 +98,14 @@ export default function AccountPage() {
       setAccount(session.user);
       setCsrfToken(session.csrf_token);
       setPassword('');
-      setNotice('');
+      setNotice('Signed in. Opening your workspace…');
+      router.replace('/workspaces');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to reach the authentication service.');
     } finally {
       setBusy(false);
     }
   }
-
 
   async function changeAccountType() {
     if (!apiBase || !account) return;
@@ -155,11 +159,10 @@ export default function AccountPage() {
   return (
     <div className="account-page">
       <div className="eyebrow">ACCOUNT & SECURITY</div>
-      <h1 className="page-title">Authentication</h1>
+      <h1 className="page-title">Welcome to NEUROWEAVE</h1>
       <p className="page-intro">
-        Create an account or sign in to establish a revocable backend session.
-        The research interface remains a public synthetic demo; protected API
-        resources enforce authentication server-side.
+        Sign in or create an account to continue. Choose Patient / Individual or Lab / Researcher during registration.
+        Protected workspaces require a valid backend session.
       </p>
 
       <section className="account-card">
@@ -169,10 +172,11 @@ export default function AccountPage() {
             <h2>{account.email}</h2>
             <p>Your account type is <b>{account.account_type === 'researcher' ? 'Researcher' : 'Patient / Individual'}</b>. Your browser has an HTTP-only session cookie that can be revoked here.</p>
             {account.account_type === 'researcher' && <Link className="back-link" href="/lab">Open Lab &amp; Research Workspace →</Link>}
+            <Link className="btn primary account-submit" href="/workspaces">Continue to workspace</Link>
             <button className="account-toggle" type="button" onClick={changeAccountType} disabled={busy}>
               Switch to {account.account_type === 'patient' ? 'Lab / Researcher' : 'Patient / Individual'} account
             </button>
-            <button className="btn primary account-submit" type="button" onClick={logout} disabled={busy}>
+            <button className="btn account-submit" type="button" onClick={logout} disabled={busy}>
               {busy ? 'Signing out…' : 'Sign out'}
             </button>
           </>
@@ -193,7 +197,7 @@ export default function AccountPage() {
               />
               {registering && (
                 <>
-                  <label htmlFor="account-type">Account type</label>
+                  <label htmlFor="account-type">Choose your workspace</label>
                   <select
                     id="account-type"
                     value={accountType}
@@ -202,7 +206,7 @@ export default function AccountPage() {
                     <option value="patient">Patient / Individual</option>
                     <option value="researcher">Lab / Researcher</option>
                   </select>
-                  <small>Researcher accounts can create lab workspaces and manage registered team members.</small>
+                  <small>You can create a Patient account for personal records or a Researcher account for lab and team tools.</small>
                 </>
               )}
               <label htmlFor="account-password">Password</label>
@@ -217,15 +221,18 @@ export default function AccountPage() {
               />
               {registering && <small>Use at least 12 characters.</small>}
               <button className="btn primary account-submit" type="submit" disabled={busy || !apiBase}>
-                {busy ? 'Working…' : registering ? 'Create account' : 'Sign in'}
+                {busy ? 'Working…' : registering ? 'Create account & sign in' : 'Sign in'}
               </button>
             </form>
+            <div className="medical-disclaimer" style={{ marginTop: 16 }}>
+              Google / GitHub sign-in is not enabled yet. It requires OAuth application credentials and verified callback URLs; no fake social-login buttons are shown.
+            </div>
             <button
               className="account-toggle"
               type="button"
               onClick={() => { setRegistering(value => !value); setError(''); }}
             >
-              {registering ? 'Already registered? Sign in' : 'Need an account? Register'}
+              {registering ? 'Already registered? Sign in' : 'New user? Register'}
             </button>
           </>
         )}
@@ -233,10 +240,9 @@ export default function AccountPage() {
       </section>
 
       <div className="medical-disclaimer">
-        This educational prototype is not a clinical system. Authentication does
-        not make the demo suitable for real patient data.
+        This educational prototype is not a clinical system. Do not upload identifiable patient records or use it for diagnosis or treatment decisions.
       </div>
-      <Link href="/" className="back-link">Return to workspace</Link>
+      <Link href="/" className="back-link">Return to overview</Link>
     </div>
   );
 }
