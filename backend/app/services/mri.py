@@ -95,8 +95,27 @@ def _inspect_nifti(content: bytes, filename: str) -> dict[str, Any]:
         if len(spacing) != 3 or any(not math.isfinite(value) or value <= 0 for value in spacing):
             raise ValueError("NIfTI volume has invalid voxel spacing")
 
-        slice_index = dimensions[2] // 2
-        preview = _encode_grayscale_png(data[:, :, slice_index], np)
+        axial_index = dimensions[2] // 2
+        coronal_index = dimensions[1] // 2
+        sagittal_index = dimensions[0] // 2
+        views = {
+            "axial": {
+                "slice_index": axial_index,
+                "slice_count": dimensions[2],
+                "preview_png_base64": _encode_grayscale_png(data[:, :, axial_index], np),
+            },
+            "coronal": {
+                "slice_index": coronal_index,
+                "slice_count": dimensions[1],
+                "preview_png_base64": _encode_grayscale_png(data[:, coronal_index, :], np),
+            },
+            "sagittal": {
+                "slice_index": sagittal_index,
+                "slice_count": dimensions[0],
+                "preview_png_base64": _encode_grayscale_png(data[sagittal_index, :, :], np),
+            },
+        }
+        preview = views["axial"]["preview_png_base64"]
         percentile_range = np.percentile(data, [1.0, 99.0])
 
         return {
@@ -106,15 +125,16 @@ def _inspect_nifti(content: bytes, filename: str) -> dict[str, Any]:
             "voxel_spacing_mm": spacing,
             "voxel_count": math.prod(dimensions),
             "slice_count": dimensions[2],
-            "preview_slice_index": slice_index,
+            "preview_slice_index": axial_index,
+            "views": views,
             "intensity_percentile_range": [
                 round(float(percentile_range[0]), 5),
                 round(float(percentile_range[1]), 5),
             ],
             "preview_png_base64": preview,
             "notes": [
-                "NIfTI orientation was converted to closest canonical RAS orientation for the axial preview.",
-                "Preview is an intensity-normalized central slice, not a diagnostic display.",
+                "NIfTI orientation was converted to closest canonical RAS orientation before generating axial, coronal and sagittal central-slice previews.",
+                "All three previews are intensity-normalized central slices, not a diagnostic display.",
                 "The source volume is processed temporarily and is not saved to the NEUROWEAVE vault.",
             ],
         }
@@ -266,8 +286,27 @@ def _inspect_dicom_datasets(datasets: list[Any]) -> dict[str, Any]:
 
     if volume.ndim != 3 or not np.isfinite(volume).all():
         raise ValueError("DICOM volume contains invalid image data")
-    slice_index = dimensions[0] // 2
-    preview = _encode_grayscale_png(volume[slice_index], np, invert=invert)
+    axial_index = dimensions[0] // 2
+    coronal_index = dimensions[1] // 2
+    sagittal_index = dimensions[2] // 2
+    views = {
+        "axial": {
+            "slice_index": axial_index,
+            "slice_count": dimensions[0],
+            "preview_png_base64": _encode_grayscale_png(volume[axial_index, :, :], np, invert=invert),
+        },
+        "coronal": {
+            "slice_index": coronal_index,
+            "slice_count": dimensions[1],
+            "preview_png_base64": _encode_grayscale_png(volume[:, coronal_index, :], np, invert=invert),
+        },
+        "sagittal": {
+            "slice_index": sagittal_index,
+            "slice_count": dimensions[2],
+            "preview_png_base64": _encode_grayscale_png(volume[:, :, sagittal_index], np, invert=invert),
+        },
+    }
+    preview = views["axial"]["preview_png_base64"]
     intensity_range = np.percentile(volume, [1.0, 99.0])
 
     return {
@@ -281,7 +320,8 @@ def _inspect_dicom_datasets(datasets: list[Any]) -> dict[str, Any]:
         ],
         "voxel_count": int(volume.size),
         "slice_count": int(dimensions[0]),
-        "preview_slice_index": int(slice_index),
+        "preview_slice_index": int(axial_index),
+        "views": views,
         "intensity_percentile_range": [
             round(float(intensity_range[0]), 5),
             round(float(intensity_range[1]), 5),
@@ -290,7 +330,7 @@ def _inspect_dicom_datasets(datasets: list[Any]) -> dict[str, Any]:
         "notes": [
             "DICOM pixel values were transformed using RescaleSlope and RescaleIntercept when present.",
             "DICOM patient identifiers and free-text header fields are not included in the response.",
-            "Preview is an intensity-normalized central slice, not a diagnostic display.",
+            "Axial, coronal and sagittal previews are intensity-normalized central slices, not a diagnostic display.",
             "The source images are processed in memory and are not saved to the NEUROWEAVE vault.",
         ],
     }

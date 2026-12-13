@@ -141,6 +141,7 @@ class MriInspectionApiTests(unittest.TestCase):
         self.assertEqual(payload["inspection"]["source_format"], "NIfTI")
         self.assertEqual(payload["inspection"]["dimensions_voxels"], [24, 20, 12])
         self.assertTrue(payload["inspection"]["preview_png_base64"])
+        self.assertEqual(set(payload["inspection"]["views"]), {"axial", "coronal", "sagittal"})
 
     def test_authenticated_dicom_series_zip_returns_preview_without_phi(self):
         response = self.request_inspection("mri-series.zip", make_dicom_zip())

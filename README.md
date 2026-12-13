@@ -5,7 +5,7 @@ A student-led, educational neuroscience research workspace focused on organizing
 ## Current prototype (UI milestone 0.2)
 - Responsive research dashboard with working route-aware navigation.
 - EEG workspace with an illustrative waveform and authenticated CSV + EDF/EDF+ band-power analysis API.
-- MRI workspace with authenticated NIfTI/DICOM metadata inspection and a temporary central axial-slice preview.
+- MRI workspace with authenticated NIfTI/DICOM metadata inspection and temporary axial, coronal and sagittal central-slice previews.
 - Blood analytics workspace with authenticated PDF text extraction, unit/reference interval capture and source-page provenance.
 - Medical Vault with authenticated private uploads, owner-only file listing/download/delete and path-boundary checks.
 - Research library links for MNE-Python, OHIF, Orthanc and PhysioNet.
@@ -43,11 +43,11 @@ MNE returns EEG data in SI volts; EDF channel statistics are therefore in V and 
 
 Endpoint: POST /api/v1/mri/inspect with multipart field file. Accepted inputs are one NIfTI volume (.nii or .nii.gz), one single-image DICOM file (.dcm), or a ZIP containing exactly one MR DICOM series.
 
-The API returns technical metadata, voxel dimensions, voxel spacing and a central-slice PNG preview. It does not return patient names, patient IDs or free-text DICOM fields. DICOM ZIP members are read without extracting file paths to disk. Multiple SeriesInstanceUID values are rejected to prevent accidentally mixing scans.
+The API returns technical metadata, voxel dimensions, voxel spacing and three orthogonal central-slice PNG previews (axial, coronal and sagittal). It does not return patient names, patient IDs or free-text DICOM fields. DICOM ZIP members are read without extracting file paths to disk. Multiple SeriesInstanceUID values are rejected to prevent accidentally mixing scans.
 
 Limits: 20 MB upload size, 512 DICOM files per ZIP, 128 MB total uncompressed ZIP entries, and 20 million voxels. Only 3D structural NIfTI volumes and MR modality DICOM are supported. Compressed DICOM transfer syntaxes may require additional pixel-data codecs; unsupported encodings are rejected with an error rather than silently misread.
 
-Source files are processed temporarily; they are not saved to the NEUROWEAVE vault or database. The preview is an intensity-normalized slice for technical inspection, not a radiology viewer or diagnosis.
+Source files are processed temporarily; they are not saved to the NEUROWEAVE vault or database. The three previews are intensity-normalized slices for technical inspection, not a full multi-planar reconstruction workstation, radiology viewer or diagnosis.
 
 ## Blood laboratory PDF extraction
 

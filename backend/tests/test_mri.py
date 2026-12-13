@@ -87,6 +87,9 @@ class MriInspectionTests(unittest.TestCase):
         self.assertEqual(result["voxel_spacing_mm"], [1.0, 1.2, 2.0])
         self.assertEqual(result["slice_count"], 16)
         self.assertTrue(result["preview_png_base64"])
+        self.assertEqual(set(result["views"]), {"axial", "coronal", "sagittal"})
+        self.assertEqual(result["views"]["axial"]["slice_count"], 16)
+        self.assertTrue(all(view["preview_png_base64"] for view in result["views"].values()))
         self.assertNotIn("PatientName", result)
 
     def test_inspects_and_orders_dicom_zip_series(self):
@@ -97,6 +100,9 @@ class MriInspectionTests(unittest.TestCase):
         self.assertEqual(result["slice_count"], 3)
         self.assertEqual(result["voxel_spacing_mm"], [1.0, 0.8, 0.9])
         self.assertTrue(result["preview_png_base64"])
+        self.assertEqual(set(result["views"]), {"axial", "coronal", "sagittal"})
+        self.assertEqual(result["views"]["coronal"]["slice_count"], 32)
+        self.assertEqual(result["views"]["sagittal"]["slice_count"], 24)
         self.assertNotIn("PRIVATE-TEST-ID", str(result))
         self.assertNotIn("Test^Patient", str(result))
 

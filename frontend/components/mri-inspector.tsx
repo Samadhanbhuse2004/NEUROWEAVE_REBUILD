@@ -13,6 +13,11 @@ type MriInspection = {
   preview_slice_index: number;
   intensity_percentile_range: number[];
   preview_png_base64: string;
+  views?: Record<'axial' | 'coronal' | 'sagittal', {
+    slice_index: number;
+    slice_count: number;
+    preview_png_base64: string;
+  }>;
   notes: string[];
 };
 
@@ -100,9 +105,9 @@ export default function MriInspector() {
         <div>
           <span className={styles.eyebrow}>NIFTI + DICOM · TEMPORARY PROCESSING</span>
           <h2 id="mri-inspector-title">MRI volume inspector</h2>
-          <p>Inspect a 3D NIfTI volume, one DICOM image or a ZIP containing a single DICOM MR series.</p>
+          <p>Inspect a 3D NIfTI volume, one DICOM image or a ZIP containing a single DICOM MR series. Three orthogonal central-slice previews are generated.</p>
         </div>
-        <span className={styles.method}>2D preview</span>
+        <span className={styles.method}>3-plane preview</span>
       </div>
 
       <form className={styles.form} onSubmit={submit}>
@@ -150,16 +155,37 @@ export default function MriInspector() {
             <div><small>PREVIEW SLICE</small><b>{inspection.preview_slice_index + 1}</b></div>
           </div>
 
-          <div className={styles.previewWrap}>
-            <img
-              className={styles.preview}
-              src={'data:image/png;base64,' + inspection.preview_png_base64}
-              alt="Intensity-normalized central axial MRI slice preview"
-            />
-            <div className={styles.previewCaption}>
-              Central axial slice · intensity-normalized preview · not for diagnosis
+          {inspection.views ? (
+            <div className={styles.viewsGrid}>
+              {(['axial', 'coronal', 'sagittal'] as const).map(axis => {
+                const view = inspection.views![axis];
+                return (
+                  <div className={styles.previewWrap} key={axis}>
+                    <div className={styles.viewTitle}>{axis} · {view.slice_count} slices</div>
+                    <img
+                      className={styles.preview}
+                      src={'data:image/png;base64,' + view.preview_png_base64}
+                      alt={'Intensity-normalized central ' + axis + ' MRI slice preview'}
+                    />
+                    <div className={styles.previewCaption}>
+                      Central {axis} slice · index {view.slice_index + 1} · not for diagnosis
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          </div>
+          ) : (
+            <div className={styles.previewWrap}>
+              <img
+                className={styles.preview}
+                src={'data:image/png;base64,' + inspection.preview_png_base64}
+                alt="Intensity-normalized central axial MRI slice preview"
+              />
+              <div className={styles.previewCaption}>
+                Central axial slice · intensity-normalized preview · not for diagnosis
+              </div>
+            </div>
+          )}
 
           <div className={styles.metadata}>
             <div><span>Voxel spacing (mm)</span><b>{inspection.voxel_spacing_mm.map(value => value.toFixed(3)).join(' × ')}</b></div>
