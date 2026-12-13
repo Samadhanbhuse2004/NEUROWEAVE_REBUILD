@@ -8,6 +8,10 @@ A student-led, educational neuroscience research platform focused on organizing 
 - The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
 - The public demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
 
+## Patient personal-record dashboard
+
+The `/patient` route provides a signed-in user's own Vault metadata overview: file count, total stored file size, recent file names, extension-based categories and the date each file was added to the Vault. It does not infer the date of the medical event, parse clinical meaning or create a medical timeline. It uses the existing owner-only `GET /api/v1/uploads` endpoint. In the hosted free deployment, uploads remain disabled and analysis inputs are processed temporarily; the dashboard displays an explicit storage-disabled status.
+
 ## Workspace accounts and lab management
 
 The backend now supports two self-selected account types:
