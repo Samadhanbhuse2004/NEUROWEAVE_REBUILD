@@ -1,19 +1,15 @@
-# NEUROWEAVE prototype: same-site frontend/API hosts for cookie-based sessions.
-# Paid API + database + persistent disk retain Vault files; frontend remains on the free web plan.
+# FREE-only prototype deployment. No paid compute, persistent disk, or Vault storage.
+# Frontend remains on GitHub Pages; this Blueprint provisions only the API and temporary Postgres.
 services:
   - type: web
     name: neuroweave-api
     runtime: docker
-    plan: 1c-2g
+    plan: free
     region: singapore
     rootDir: backend
     dockerContext: .
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/v1/health
-    disk:
-      name: neuroweave-private-vault
-      mountPath: /var/data
-      sizeGB: 10
     envVars:
       - key: APP_ENV
         value: production
@@ -26,11 +22,9 @@ services:
       - key: SESSION_COOKIE_SECURE
         value: "true"
       - key: SESSION_COOKIE_SAMESITE
-        value: lax
+        value: none
       - key: CORS_ORIGINS
-        value: https://neuroweave-web.onrender.com
-      - key: PRIVATE_UPLOAD_DIR
-        value: /var/data/private_uploads
+        value: https://samadhanbhuse2004.github.io
       - key: MAX_UPLOAD_MB
         value: "20"
       - key: ENABLE_EEG_ANALYSIS
@@ -38,27 +32,13 @@ services:
       - key: ENABLE_RESEARCH_INSPECTION
         value: "true"
       - key: ENABLE_UPLOADS
-        value: "true"
+        value: "false"
       - key: ENABLE_OCR
         value: "false"
-
-  - type: web
-    name: neuroweave-web
-    runtime: node
-    plan: free
-    region: singapore
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    startCommand: npm run start
-    envVars:
-      - key: NEXT_PUBLIC_API_URL
-        value: /api/v1
-      - key: INTERNAL_API_URL
-        value: https://neuroweave-api.onrender.com/api/v1
 
 databases:
   - name: neuroweave-db
     databaseName: neuroweave
     user: neuroweave
-    plan: 0.1c-256mb
+    plan: free
     region: singapore

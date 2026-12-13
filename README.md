@@ -88,21 +88,19 @@ The copilot is for educational research support only. It must not be used to dia
 ## Important boundary
 This is an educational research prototype, not a production medical-record system or a clinically validated device. The module overview now points to each dedicated analyzer, removing the disconnected local-only file queue. The EEG, MRI and Blood analyzers transmit one selected file to authenticated endpoints for temporary processing; they do not save those files. Persistent Vault uploads are a separate owner-scoped workflow. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
 
-## Full-stack prototype deployment on Render
+## FREE prototype deployment on Render
 
-The root `render.yaml` defines two HTTPS web services and one PostgreSQL database in Singapore:
-- `neuroweave-web`: Next.js frontend (server-hosted, not the GitHub Pages static export).
-- `neuroweave-api`: FastAPI backend built from `backend/Dockerfile`; startup applies Alembic migrations before Uvicorn starts.
-- `neuroweave-db`: PostgreSQL database referenced through Render Blueprint environment variables.
+The root `render.yaml` is intentionally FREE-only and provisions exactly two resources in Singapore:
+- `neuroweave-api`: FastAPI backend built from `backend/Dockerfile`, using Render's Free web-service compute plan.
+- `neuroweave-db`: Free PostgreSQL database, connected through the Blueprint's `DATABASE_URL` reference.
 
-The browser calls the same-origin path `/api/v1`. The Next.js server proxies that path to the FastAPI service using the server-only `INTERNAL_API_URL` variable; the browser never sends session cookies directly to a separate `onrender.com` host. This is important because `onrender.com` is a public-suffix hosting domain, so two service subdomains are not a safe basis for shared `SameSite=Lax` cookies. The API allows the exact frontend origin (`https://neuroweave-web.onrender.com`) in `CORS_ORIGINS`; the proxy forwards the request origin and session cookie to the API. The backend's host-only `SameSite=Lax; Secure` session cookie is received by the browser from the frontend origin.
+The frontend remains on the existing GitHub Pages site: https://samadhanbhuse2004.github.io/NEUROWEAVE_REBUILD/. No Render frontend service, paid compute, persistent disk, worker, or paid database is defined. The backend allows the GitHub Pages origin and uses secure cross-site cookies (`SameSite=None; Secure`). Set the GitHub repository Actions variable `NEXT_PUBLIC_API_URL` to the deployed API URL ending in `/api/v1` under Settings → Secrets and variables → Actions → Variables, then rerun the Pages workflow so the static frontend includes that API URL. The URL is public configuration, not a secret.
 
-The Blueprint enables temporary EEG processing (`ENABLE_EEG_ANALYSIS=true`) and temporary MRI/PDF inspection (`ENABLE_RESEARCH_INSPECTION=true`). It deliberately keeps persistent Vault uploads and OCR disabled (`ENABLE_UPLOADS=false`, `ENABLE_OCR=false`). Do not enable Vault storage until durable private storage, encryption, backups, retention/consent controls and access auditing are configured.
+The Blueprint enables temporary EEG processing (`ENABLE_EEG_ANALYSIS=true`) and temporary MRI/PDF inspection (`ENABLE_RESEARCH_INSPECTION=true`). Persistent Vault uploads and OCR remain disabled (`ENABLE_UPLOADS=false`, `ENABLE_OCR=false`). Uploaded analysis files are processed temporarily; this free configuration has no persistent file storage.
 
-**Free-plan limitations:** Render free web services can spin down when idle, and free PostgreSQL databases expire after 30 days and do not include backups. This Blueprint is for synthetic/de-identified prototype testing only, not production or real patient records. Upgrade the database and compute plan and configure durable encrypted storage before long-term account or Vault use. Review Render's current limits before deployment.
+**Free-tier limitations:** Free web services spin down after 15 minutes without inbound traffic and can take about a minute to wake. Render provides 750 free instance hours per workspace per month, shared across free services. Free PostgreSQL is limited to 1 GB, has no backups, and expires 30 days after creation. The backend has only 512 MB RAM, so larger EEG/MRI files or memory-intensive analysis may fail; the configured upload limit is not a guarantee that every accepted-size file will fit in memory. Cross-site cookie behavior can also depend on browser privacy settings. This setup is for short-lived synthetic/de-identified prototype testing only, not production or identifiable patient records. Review the current Render free-tier limits before applying the Blueprint.
 
-To deploy, connect the repository in Render, create a Blueprint from the root `render.yaml`, and review the resources and pricing shown by Render before confirming. The GitHub Pages URL remains a static preview; use the Render-hosted frontend for connected account/API workflows after deployment succeeds.
-
+To deploy, connect the repository to Render, create a Blueprint from the root `render.yaml`, inspect the plan to confirm both resources show **Free / $0**, and only then choose Apply. Do not approve any plan that shows a paid resource.
 ## Run locally
 ```bash
 cd frontend
@@ -157,8 +155,8 @@ The GitHub Pages workflow builds and publishes the static export from frontend/.
 
 ## Render deployment profile and cost
 
-The committed `render.yaml` defines a same-site Next.js web frontend and FastAPI Docker API, plus managed PostgreSQL. The API uses the 1 CPU / 2 GB compute plan and a 10 GB persistent disk mounted at `/var/data`; the Vault upload directory is configured beneath that mount. The database uses the 0.1 CPU / 256 MB paid PostgreSQL plan. The frontend remains on the free web-service plan.
+The committed `render.yaml` is a FREE-only prototype profile: one Docker-based FastAPI web service on the Free compute plan and one Free PostgreSQL database. The existing frontend remains hosted on GitHub Pages. No paid service, persistent disk, or permanent Vault storage is configured.
 
-Using Render's published list prices at the time this configuration was prepared, the baseline is approximately **US$33.50/month** before tax and usage-based charges: US$25 for the API, US$6 for PostgreSQL and US$2.50 for the 10 GB service disk; the frontend plan is free. Review the final Render Blueprint plan and billing details before approval. The free API/database configuration was intentionally replaced because free web services have ephemeral filesystems and free PostgreSQL expires after 30 days.
+Expected Render resource compute/database cost: **US$0** while both resources remain on their Free plans and within included usage. Free Postgres expires after 30 days and has no backups; the backend can sleep after 15 minutes idle and has 512 MB RAM. Workspace usage limits and any optional paid add-ons or upgrades are separate. Do not approve an infrastructure plan that includes a paid resource.
 
-The hosted app routes `/api/v1/*` through the Next.js server to FastAPI so browser requests and session cookies remain on the frontend origin. `INTERNAL_API_URL` is server-only; `NEXT_PUBLIC_API_URL` is the relative path `/api/v1`. CORS remains restricted to the exact frontend origin. The Vault stores files on the attached persistent disk, not the container's ephemeral filesystem. Keep using de-identified test/research records only; this prototype is not approved for identifiable patient data.
+The API processes EEG/MRI/Blood files temporarily and does not retain them. Vault uploads and OCR are disabled in this free profile. Use only synthetic or de-identified test data; this is not a production medical-record system.
