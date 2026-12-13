@@ -60,7 +60,7 @@ For GitHub Pages builds, the workflow injects the current public API base URL di
 
 Example CSV headers: sample,time_s,Fp1,Fp2.
 
-A deterministic synthetic test file is included at [neuroweave_synthetic_eeg.csv](https://raw.githubusercontent.com/Samadhanbhuse2004/NEUROWEAVE_REBUILD/main/neuroweave_synthetic_eeg.csv). It contains 1,024 simulated samples at 256 Hz across three synthetic channels with values in microvolts. Use it only to test the pipeline; it is not real EEG or clinical data.
+A deterministic synthetic test file is included at [neuroweave_synthetic_eeg.csv](neuroweave_synthetic_eeg.csv). It contains 1,024 simulated samples at 256 Hz across three synthetic channels with values in microvolts. Use it only to test the pipeline; it is not real EEG or clinical data.
 
 Band powers are estimates in the units supplied by the CSV. They depend on montage, reference, units, filtering, artifacts and recording conditions. They are not validated clinical measurements and do not diagnose conditions or predict seizures.
 
