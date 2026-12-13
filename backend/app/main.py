@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth import router as auth_router
 from app.api.routes import router
+from app.api.workspaces import router as workspaces_router
 from app.core.config import settings
 from app.core.upload_guard import UploadRequestGuard
 
@@ -25,6 +26,7 @@ app.add_middleware(
 
 app.include_router(router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(workspaces_router, prefix="/api/v1")
 
 
 @app.get("/")
