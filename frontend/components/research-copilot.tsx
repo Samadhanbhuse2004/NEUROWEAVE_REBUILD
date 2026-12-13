@@ -1,5 +1,7 @@
 'use client';
 
+import { API_BASE_URL } from '@/lib/api';
+
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bot, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import styles from './research-copilot.module.css';
@@ -52,7 +54,7 @@ type CopilotResult = {
 type ApiError = { detail?: string };
 type CsrfResponse = { csrf_token: string };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+const apiBase = API_BASE_URL;
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return bytes + ' B';
