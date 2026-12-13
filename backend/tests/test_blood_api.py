@@ -1,0 +1,94 @@
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from pypdf import PdfWriter
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.api.deps import get_db
+from app.core.config import settings
+from app.db.base import Base
+from app.db.models import User
+from app.main import app
+
+
+def make_pdf(lines):
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    output = __import__("io").BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+class BloodReportApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(self.engine)
+        self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
+        with self.session_factory() as db:
+            db.add(User(email="blood-api@example.com", hashed_password="test-hash"))
+            db.commit()
+
+        def override_get_db():
+            db = self.session_factory()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        self.enabled = patch.object(settings, "enable_uploads", True)
+        self.guard = patch("app.core.upload_guard.decode_access_token", return_value="1")
+        self.deps = patch("app.api.deps.decode_access_token", return_value="1")
+        self.enabled.start()
+        self.guard.start()
+        self.deps.start()
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        self.client.close()
+        app.dependency_overrides.clear()
+        self.deps.stop()
+        self.guard.stop()
+        self.enabled.stop()
+        Base.metadata.drop_all(self.engine)
+        self.engine.dispose()
+
+    def request_extract(self, name="lab.pdf", payload=None):
+        return self.client.post(
+            "/api/v1/blood/extract",
+            headers={"Authorization": "Bearer test-token"},
+            files={"file": (name, payload if payload is not None else make_pdf([]), "application/pdf")},
+        )
+
+    def test_extract_endpoint_returns_no_storage(self):
+        response = self.request_extract()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["storage"], "not_persisted")
+        self.assertEqual(response.json()["extraction"]["extracted_result_count"], 0)
+
+    def test_extract_endpoint_rejects_unauthenticated_request(self):
+        response = self.client.post(
+            "/api/v1/blood/extract",
+            files={"file": ("lab.pdf", make_pdf([]), "application/pdf")},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_extract_endpoint_rejects_non_pdf(self):
+        response = self.request_extract("lab.png", b"not a pdf")
+        self.assertEqual(response.status_code, 415)
+
+    def test_extract_endpoint_respects_disabled_uploads(self):
+        with patch.object(settings, "enable_uploads", False):
+            response = self.request_extract()
+        self.assertEqual(response.status_code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

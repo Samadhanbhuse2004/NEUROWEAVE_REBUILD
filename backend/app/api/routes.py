@@ -13,6 +13,7 @@ from app.db.session import get_db
 from app.services.eeg import analyze_eeg_csv
 from app.services.eeg_edf import analyze_eeg_edf
 from app.services.mri import inspect_mri_file
+from app.services.blood import extract_blood_report_pdf
 
 router = APIRouter()
 
@@ -223,6 +224,49 @@ async def inspect_mri_upload(
         return {
             "filename": original_name,
             "inspection": result,
+            "storage": "not_persisted",
+        }
+    finally:
+        await file.close()
+
+
+@router.post("/blood/extract", tags=["blood"])
+async def extract_blood_report(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_csrf),
+):
+    """Extract explicitly reported lab rows from a text-based PDF without OCR or persistence."""
+    if not settings.enable_uploads:
+        raise HTTPException(
+            status_code=403,
+            detail="Blood report extraction is disabled. Enable uploads only in a controlled research environment.",
+        )
+
+    original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
+    if not original_name or len(original_name) > 255:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    if Path(original_name).suffix.lower() != ".pdf":
+        raise HTTPException(status_code=415, detail="Blood report extraction currently accepts PDF files only")
+
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    try:
+        content = await file.read(max_bytes + 1)
+        if not content:
+            raise HTTPException(status_code=400, detail="Empty PDF file")
+        if len(content) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds {settings.max_upload_mb} MB limit",
+            )
+        try:
+            result = await run_in_threadpool(extract_blood_report_pdf, content)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "filename": original_name,
+            "extraction": result,
             "storage": "not_persisted",
         }
     finally:
