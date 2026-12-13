@@ -102,6 +102,31 @@ export default function AccountPage() {
     }
   }
 
+
+  async function changeAccountType() {
+    if (!apiBase || !account) return;
+    const nextType = account.account_type === 'patient' ? 'researcher' : 'patient';
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch(`${apiBase}/auth/account-type`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({ account_type: nextType }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Could not change account type.');
+      setAccount(result as Account);
+      setNotice('Account type updated. Existing lab memberships must be left before changing it again.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not change account type.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function logout() {
     if (!apiBase) return;
     setBusy(true);
@@ -144,6 +169,9 @@ export default function AccountPage() {
             <h2>{account.email}</h2>
             <p>Your account type is <b>{account.account_type === 'researcher' ? 'Researcher' : 'Patient / Individual'}</b>. Your browser has an HTTP-only session cookie that can be revoked here.</p>
             {account.account_type === 'researcher' && <Link className="back-link" href="/lab">Open Lab &amp; Research Workspace →</Link>}
+            <button className="account-toggle" type="button" onClick={changeAccountType} disabled={busy}>
+              Switch to {account.account_type === 'patient' ? 'Lab / Researcher' : 'Patient / Individual'} account
+            </button>
             <button className="btn primary account-submit" type="button" onClick={logout} disabled={busy}>
               {busy ? 'Signing out…' : 'Sign out'}
             </button>
