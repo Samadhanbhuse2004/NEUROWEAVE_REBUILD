@@ -49,7 +49,7 @@ export default function ModuleWorkspace(props: Props) {
       <div className="demo-banner">
         <Info size={16} />
         {isEeg ? (
-          <span><b>Research mode:</b> the waveform is synthetic. The CSV/EDF analyzer below sends a selected recording to your authenticated backend for temporary processing; the source file is not saved to the NEUROWEAVE file store. Use the dedicated EEG form below; there is no separate browser-only file queue.</span>
+          <span><b>Research mode:</b> the overview waveform is synthetic. The EEG analyzer below temporarily processes supported CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET and MATLAB MAT files through the authenticated backend. Uploaded source recordings are not saved to the NEUROWEAVE Vault.</span>
         ) : isMri ? (
           <span><b>MRI research mode:</b> the inspector below sends one NIfTI volume, DICOM image or single-series DICOM ZIP to your authenticated backend for temporary metadata and slice-preview generation. The source is not saved; select the source in the MRI inspector below.</span>
         ) : isBlood ? (
