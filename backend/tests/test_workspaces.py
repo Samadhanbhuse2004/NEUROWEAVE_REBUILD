@@ -105,6 +105,20 @@ class WorkspaceRoleTests(unittest.TestCase):
             "researcher",
         )
 
+
+    def test_account_type_update_is_allowed_by_browser_cors_preflight(self):
+        response = self.client.options(
+            "/api/v1/auth/account-type",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": "PUT",
+                "Access-Control-Request-Headers": "content-type,x-csrf-token",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        allowed_methods = response.headers.get("access-control-allow-methods", "")
+        self.assertIn("PUT", allowed_methods)
+
     def test_patient_account_cannot_create_lab(self):
         self.register("patient@example.com", "patient")
         token = self.login("patient@example.com")
