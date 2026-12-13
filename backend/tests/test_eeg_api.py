@@ -1,7 +1,10 @@
+import io
 import math
 import unittest
 from unittest.mock import patch
 
+import numpy as np
+from edfio import Edf, EdfSignal
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -22,6 +25,27 @@ def make_csv(sample_rate=256, samples=512):
         fp2 = math.sin(2 * math.pi * 3 * time_s)
         rows.append(f"{index},{time_s:.8f},{fp1:.8f},{fp2:.8f}")
     return ("\n".join(rows) + "\n").encode()
+
+
+def make_edf(samples=1024, sample_rate=256):
+    times = np.arange(samples, dtype=float) / sample_rate
+    edf = Edf([
+        EdfSignal(
+            np.sin(2 * np.pi * 10 * times),
+            sampling_frequency=sample_rate,
+            label="EEG Fp1",
+            physical_dimension="uV",
+        ),
+        EdfSignal(
+            0.8 * np.sin(2 * np.pi * 3 * times),
+            sampling_frequency=sample_rate,
+            label="EEG Fp2",
+            physical_dimension="uV",
+        ),
+    ])
+    stream = io.BytesIO()
+    edf.write(stream)
+    return stream.getvalue()
 
 
 class EegAnalysisApiTests(unittest.TestCase):
@@ -68,6 +92,7 @@ class EegAnalysisApiTests(unittest.TestCase):
         self.engine.dispose()
 
     def request_analysis(self, filename="recording.csv", content=None, sample_rate="256"):
+        data = {"sample_rate_hz": sample_rate} if sample_rate is not None else {}
         return self.client.post(
             "/api/v1/eeg/analyze",
             headers={"Authorization": "Bearer test-token"},
@@ -75,10 +100,10 @@ class EegAnalysisApiTests(unittest.TestCase):
                 "file": (
                     filename,
                     content if content is not None else make_csv(),
-                    "text/csv",
+                    "application/octet-stream",
                 )
             },
-            data={"sample_rate_hz": sample_rate},
+            data=data,
         )
 
     def test_authenticated_csv_analysis_returns_band_powers_without_storage(self):
@@ -92,6 +117,22 @@ class EegAnalysisApiTests(unittest.TestCase):
             90,
         )
 
+    def test_endpoint_accepts_edf_without_user_supplied_sampling_rate(self):
+        response = self.request_analysis(
+            filename="recording.edf", content=make_edf(), sample_rate=None
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["analysis"]["source_format"], "EDF/EDF+")
+        self.assertEqual(payload["analysis"]["channel_count"], 2)
+        self.assertEqual(payload["storage"], "not_persisted")
+
+    def test_endpoint_rejects_malformed_edf(self):
+        response = self.request_analysis(
+            filename="recording.edf", content=b"invalid EDF", sample_rate=None
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_endpoint_rejects_unauthenticated_request(self):
         response = self.client.post(
             "/api/v1/eeg/analyze",
@@ -100,8 +141,8 @@ class EegAnalysisApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 401)
 
-    def test_endpoint_rejects_non_csv_file(self):
-        response = self.request_analysis(filename="recording.edf")
+    def test_endpoint_rejects_unsupported_extension(self):
+        response = self.request_analysis(filename="recording.bdf")
         self.assertEqual(response.status_code, 415)
 
     def test_endpoint_rejects_invalid_csv_and_sampling_rate(self):
@@ -110,6 +151,10 @@ class EegAnalysisApiTests(unittest.TestCase):
 
         invalid_rate = self.request_analysis(sample_rate="0")
         self.assertEqual(invalid_rate.status_code, 422)
+
+    def test_csv_still_requires_a_sampling_rate(self):
+        response = self.request_analysis(sample_rate=None)
+        self.assertEqual(response.status_code, 422)
 
     def test_endpoint_respects_disabled_upload_setting(self):
         with patch.object(settings, "enable_uploads", False):

@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.db.models import FileAsset, User
 from app.db.session import get_db
 from app.services.eeg import analyze_eeg_csv
+from app.services.eeg_edf import analyze_eeg_edf
 
 router = APIRouter()
 
@@ -123,7 +124,7 @@ async def upload_private_file(
 @router.post("/eeg/analyze", tags=["eeg"])
 async def analyze_eeg_csv_file(
     file: UploadFile = File(...),
-    sample_rate_hz: float = Form(..., ge=2.0, le=4096.0),
+    sample_rate_hz: float | None = Form(default=None, ge=2.0, le=4096.0),
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
 ):
@@ -137,8 +138,11 @@ async def analyze_eeg_csv_file(
     original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
     if not original_name or len(original_name) > 255:
         raise HTTPException(status_code=400, detail="Invalid filename")
-    if Path(original_name).suffix.lower() != ".csv":
-        raise HTTPException(status_code=415, detail="EEG analysis currently accepts CSV files only")
+    suffix = Path(original_name).suffix.lower()
+    if suffix not in {".csv", ".edf"}:
+        raise HTTPException(status_code=415, detail="EEG analysis accepts CSV and EDF/EDF+ files only")
+    if suffix == ".csv" and sample_rate_hz is None:
+        raise HTTPException(status_code=422, detail="sample_rate_hz is required for CSV files")
 
     max_bytes = settings.max_upload_mb * 1024 * 1024
     try:
@@ -151,9 +155,13 @@ async def analyze_eeg_csv_file(
                 detail=f"File exceeds {settings.max_upload_mb} MB limit",
             )
         try:
-            analysis = await run_in_threadpool(
-                analyze_eeg_csv, content, sample_rate_hz
-            )
+            if suffix == ".csv":
+                analysis = await run_in_threadpool(
+                    analyze_eeg_csv, content, sample_rate_hz
+                )
+                analysis["source_format"] = "CSV"
+            else:
+                analysis = await run_in_threadpool(analyze_eeg_edf, content)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
