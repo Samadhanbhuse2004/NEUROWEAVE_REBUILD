@@ -35,6 +35,9 @@ def validate_origin(request: Request) -> None:
         for item in settings.cors_origins.split(",")
         if item.strip()
     }
+    public_origin = settings.public_app_origin.strip().rstrip("/")
+    if public_origin:
+        allowed_origins.add(public_origin)
     if origin and origin.rstrip("/") not in allowed_origins:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
