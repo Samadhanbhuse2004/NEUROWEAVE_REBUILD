@@ -106,18 +106,18 @@ def signal_quality_details(values: Any, sample_rate_hz: float) -> dict[str, Any]
 
     median = float(np.median(signal))
     mad = float(np.median(np.abs(signal - median)))
-    if mad > 0:
-        robust_z = np.abs(signal - median) / (1.4826 * mad)
-        outlier_percent = float(np.mean(robust_z > 8.0) * 100.0)
-    else:
-        outlier_percent = 0.0
+    standard_deviation = float(np.std(signal))
+    robust_scale = 1.4826 * mad
+    if robust_scale <= np.finfo(float).eps:
+        robust_scale = max(standard_deviation * 0.25, np.finfo(float).eps)
+    robust_z = np.abs(signal - median) / robust_scale
+    outlier_percent = float(np.mean(robust_z > 8.0) * 100.0)
 
     window_samples = max(1, int(round(float(sample_rate_hz))))
     windows = [
         signal[start : start + window_samples]
         for start in range(0, count, window_samples)
     ]
-    standard_deviation = float(np.std(signal))
     flatline_tolerance = max(standard_deviation * 1e-3, 1e-15)
     flatline_windows = sum(
         1 for window in windows
