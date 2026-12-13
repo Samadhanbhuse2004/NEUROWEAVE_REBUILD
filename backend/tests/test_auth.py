@@ -118,6 +118,17 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["detail"], "Invalid email or password")
 
+    def test_registration_accepts_configured_public_app_origin(self):
+        response = self.client.post(
+            "/api/v1/auth/register",
+            headers={"Origin": settings.public_app_origin},
+            json={
+                "email": "public-app@example.com",
+                "password": "a-long-test-password",
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+
     def test_registration_rejects_short_password_and_untrusted_origin(self):
         short_password = self.client.post(
             "/api/v1/auth/register",
