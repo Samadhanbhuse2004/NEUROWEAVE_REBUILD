@@ -325,7 +325,7 @@ def extract_blood_report_pdf(content: bytes, use_ocr: bool = False) -> dict[str,
         "No diagnosis, treatment recommendation or medical interpretation is produced.",
     ]
     if text_page_count == 0 and not use_ocr:
-        notes.append("No selectable text was found; this may be a scanned/image-only PDF. OCR can be requested separately when enabled by the backend operator.")
+        notes.append("No selectable text was found; no OCR was performed by default. This may be a scanned/image-only PDF; OCR can be requested separately when enabled by the backend operator.")
     elif use_ocr and ocr_pages_processed:
         notes.append("OCR was applied only to pages with no selectable text. Pages containing any selectable text were not OCRed, even if they also contain scanned tables or images.")
     elif not results:
