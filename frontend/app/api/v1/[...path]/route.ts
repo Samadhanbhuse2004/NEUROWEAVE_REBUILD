@@ -58,6 +58,10 @@ async function proxyApi(request: Request, context: RouteContext): Promise<Respon
       "access-control-allow-methods", "access-control-allow-headers",
     ]) responseHeaders.delete(name);
 
+    responseHeaders.set("Cache-Control", "private, no-store, max-age=0");
+    responseHeaders.set("Pragma", "no-cache");
+    responseHeaders.set("X-Content-Type-Options", "nosniff");
+
     const cookies = upstream.headers.getSetCookie?.() ?? [];
     responseHeaders.delete("set-cookie");
     for (const cookie of cookies) responseHeaders.append("set-cookie", cookie);
