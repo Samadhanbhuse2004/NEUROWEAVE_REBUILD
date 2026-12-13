@@ -54,7 +54,7 @@ export default function WorkspacesPage() {
         <ShieldCheck size={19} />
         <div>
           <strong>Public prototype safety notice</strong>
-          <p>Use synthetic or properly de-identified test data only. Patient/lab role separation and production-grade private storage are not yet enabled in this public demo. Do not upload identifiable medical records.</p>
+          <p>Use synthetic or properly de-identified test data only. Patient and Researcher account types are stored by the backend. Use synthetic or properly de-identified test data; production-grade private storage is not enabled in this public demo. Do not upload identifiable medical records.</p>
         </div>
       </div>
 
@@ -133,8 +133,7 @@ export default function WorkspacesPage() {
           <h2>What is real today—and what comes next?</h2>
           <p>
             The repository already contains authenticated accounts, owner-scoped Vault APIs,
-            EEG processing, MRI inspection and blood-PDF extraction. The current account
-            model does not yet distinguish patient accounts from lab organisations or roles.
+            EEG processing, MRI inspection and blood-PDF extraction. The account model distinguishes Patient and Researcher users, and backend checks protect researcher-only lab operations.
             Hosted private uploads are disabled in the free public deployment.
           </p>
           <div className={styles.statusLinks}>
