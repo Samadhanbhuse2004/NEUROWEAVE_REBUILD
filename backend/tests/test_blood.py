@@ -110,6 +110,16 @@ class BloodPdfExtractionTests(unittest.TestCase):
         self.assertEqual(result["extracted_result_count"], 0)
         self.assertTrue(any("no OCR" in note for note in result["notes"]))
 
+
+    def test_ocr_page_limit_is_enforced(self):
+        writer = PdfWriter()
+        for _ in range(21):
+            writer.add_blank_page(width=612, height=792)
+        output = __import__("io").BytesIO()
+        writer.write(output)
+        with self.assertRaisesRegex(ValueError, "limited to 20"):
+            extract_blood_report_pdf(output.getvalue(), use_ocr=True)
+
     def test_rejects_invalid_pdf_and_page_limit(self):
         with self.assertRaisesRegex(ValueError, "valid PDF"):
             extract_blood_report_pdf(b"not a PDF")
