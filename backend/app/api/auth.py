@@ -17,7 +17,7 @@ from app.core.security import (
 from app.core.time import utc_now
 from app.db.models import OrganizationMembership, User, UserSession
 from app.db.session import get_db
-from app.schemas.auth import (
+from app.schemas.auth import (\n    AccountTypeUpdate,
     CsrfTokenResponse,
     LoginRequest,
     SessionResponse,
