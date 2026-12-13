@@ -467,7 +467,9 @@ async def research_copilot(
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
 ):
-    """Answer only from the authenticated user's own private evidence."""
+    """Answer only from a Researcher account's own private evidence."""
+    if user.account_type != "researcher":
+        raise HTTPException(status_code=403, detail="Research Copilot requires a Lab / Researcher account.")
     try:
         return await answer_research_question(
             db=db,
