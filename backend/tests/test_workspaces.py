@@ -80,6 +80,31 @@ class WorkspaceRoleTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()
 
+
+    def test_existing_patient_can_switch_to_researcher_until_joining_a_lab(self):
+        self.register("legacy@example.com", "patient")
+        token = self.login("legacy@example.com")
+
+        upgraded = self.client.put(
+            "/api/v1/auth/account-type",
+            json={"account_type": "researcher"},
+            headers=self.csrf_headers(token),
+        )
+        self.assertEqual(upgraded.status_code, 200, upgraded.text)
+        self.assertEqual(upgraded.json()["account_type"], "researcher")
+
+        organization = self.create_lab(token, "Legacy Research Group")
+        downgrade = self.client.put(
+            "/api/v1/auth/account-type",
+            json={"account_type": "patient"},
+            headers=self.csrf_headers(token),
+        )
+        self.assertEqual(downgrade.status_code, 409)
+        self.assertEqual(
+            self.client.get("/api/v1/auth/me").json()["account_type"],
+            "researcher",
+        )
+
     def test_patient_account_cannot_create_lab(self):
         self.register("patient@example.com", "patient")
         token = self.login("patient@example.com")
