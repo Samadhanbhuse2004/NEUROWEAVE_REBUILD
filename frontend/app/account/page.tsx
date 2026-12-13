@@ -165,7 +165,8 @@ export default function AccountPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Could not change account type.');
       setAccount(result as Account);
-      setNotice('Account type updated. Existing lab memberships must be left before changing it again.');
+      setNotice('Account type updated. Opening the matching workspace…');
+      router.replace(result.account_type === 'researcher' ? '/lab' : '/patient');
     } catch (reason) {
       setError(readableError(reason, 'Could not change account type.'));
     } finally {
