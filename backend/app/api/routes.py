@@ -15,6 +15,8 @@ from app.db.session import get_db
 from app.services.eeg import analyze_eeg_csv
 from app.services.eeg_edf import analyze_eeg_edf
 from app.services.eeg_brainvision import analyze_eeg_brainvision_zip
+from app.services.eeg_mne import analyze_eeg_mne_file
+from app.services.eeg_mat import analyze_eeg_mat
 from app.services.mri import inspect_mri_file
 from app.services.blood import extract_blood_report_pdf
 from app.services.research_copilot import answer_research_question
@@ -263,10 +265,13 @@ def delete_private_file(
 async def analyze_eeg_csv_file(
     file: UploadFile = File(...),
     sample_rate_hz: float | None = Form(default=None, ge=2.0, le=4096.0),
+    highpass_hz: float = Form(default=0.0, ge=0.0, le=2048.0),
+    lowpass_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
+    notch_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
 ):
-    """Analyze CSV or EDF/EDF+ data temporarily; source files are not persisted."""
+    """Analyze supported EEG formats temporarily; uploaded source files are not persisted."""
     if not settings.enable_eeg_analysis:
         raise HTTPException(
             status_code=503,
@@ -276,10 +281,15 @@ async def analyze_eeg_csv_file(
     original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
     if not original_name or len(original_name) > 255:
         raise HTTPException(status_code=400, detail="Invalid filename")
-    suffix = Path(original_name).suffix.lower()
-    if suffix not in {".csv", ".edf", ".zip"}:
-        raise HTTPException(status_code=415, detail="EEG analysis accepts CSV, EDF/EDF+ and BrainVision ZIP bundles")
-
+    lower_name = original_name.lower()
+    is_fif_gzip = lower_name.endswith(".fif.gz")
+    suffix = ".fif.gz" if is_fif_gzip else Path(original_name).suffix.lower()
+    supported = {".csv", ".edf", ".zip", ".bdf", ".set", ".fif", ".mat", ".fif.gz"}
+    if suffix not in supported:
+        raise HTTPException(
+            status_code=415,
+            detail="EEG accepts CSV, EDF/EDF+, BrainVision ZIP, BDF, embedded-data EEGLAB SET, FIF/FIF.GZ and MATLAB MAT files",
+        )
     if suffix == ".csv" and sample_rate_hz is None:
         raise HTTPException(status_code=422, detail="sample_rate_hz is required for CSV files")
 
@@ -296,15 +306,48 @@ async def analyze_eeg_csv_file(
         try:
             if suffix == ".csv":
                 analysis = await run_in_threadpool(
-                    analyze_eeg_csv, content, sample_rate_hz
+                    analyze_eeg_csv,
+                    content,
+                    sample_rate_hz,
+                    highpass_hz,
+                    lowpass_hz,
+                    notch_hz,
                 )
                 analysis["source_format"] = "CSV"
             elif suffix == ".edf":
-                analysis = await run_in_threadpool(analyze_eeg_edf, content)
+                analysis = await run_in_threadpool(
+                    analyze_eeg_edf, content, highpass_hz, lowpass_hz, notch_hz
+                )
+            elif suffix == ".zip":
+                analysis = await run_in_threadpool(
+                    analyze_eeg_brainvision_zip,
+                    content,
+                    highpass_hz,
+                    lowpass_hz,
+                    notch_hz,
+                )
+            elif suffix == ".mat":
+                analysis = await run_in_threadpool(
+                    analyze_eeg_mat,
+                    content,
+                    sample_rate_hz,
+                    highpass_hz,
+                    lowpass_hz,
+                    notch_hz,
+                )
             else:
-                analysis = await run_in_threadpool(analyze_eeg_brainvision_zip, content)
+                analysis = await run_in_threadpool(
+                    analyze_eeg_mne_file,
+                    content,
+                    original_name,
+                    highpass_hz,
+                    lowpass_hz,
+                    notch_hz,
+                )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
 
         return {
             "filename": original_name,
