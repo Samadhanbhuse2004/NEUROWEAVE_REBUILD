@@ -3,11 +3,19 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
+import { apiUrl, fetchWithTimeout } from '@/lib/api';
 
 type Account = { id: number; email: string; account_type: 'patient' | 'researcher'; created_at: string };
 type AuthResponse = { user: Account; csrf_token: string };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '');
+const apiConfigured = Boolean(apiUrl('/auth/me'));
+
+function readableError(reason: unknown, fallback: string): string {
+  if (reason instanceof Error && reason.name === 'TimeoutError') {
+    return 'The backend is taking longer than expected to respond. It may be waking from idle. The sign-in form is still available; retry your request.';
+  }
+  return reason instanceof Error ? reason.message : fallback;
+}
 
 export default function AccountPage() {
   const router = useRouter();
@@ -23,57 +31,65 @@ export default function AccountPage() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
 
     async function loadSession() {
-      if (!apiBase) {
+      if (!apiConfigured) {
         setNotice('Authentication API is not configured for this build.');
         return;
       }
 
       try {
-        const response = await fetch(`${apiBase}/auth/me`, {
+        const response = await fetchWithTimeout(apiUrl('/auth/me'), {
           credentials: 'include',
           cache: 'no-store',
+          signal: controller.signal,
         });
-        if (response.status === 401) {
+        if (response.status === 401 || response.status === 403) {
           if (active) setNotice('Sign in or create an account to continue.');
           return;
         }
-        if (!response.ok) throw new Error('Could not check the current session.');
+        if (!response.ok) throw new Error(`Could not check the current session (HTTP ${response.status}).`);
 
         const currentAccount: Account = await response.json();
-        const csrfResponse = await fetch(`${apiBase}/auth/csrf`, {
+        const csrfResponse = await fetchWithTimeout(apiUrl('/auth/csrf'), {
           credentials: 'include',
           cache: 'no-store',
+          signal: controller.signal,
         });
-        if (!csrfResponse.ok) throw new Error('Could not verify the current session.');
+        if (!csrfResponse.ok) throw new Error(`Could not verify the current session (HTTP ${csrfResponse.status}).`);
         const csrfData: { csrf_token: string } = await csrfResponse.json();
         if (active) {
           setAccount(currentAccount);
           setCsrfToken(csrfData.csrf_token);
           setNotice('');
+          setError('');
         }
       } catch (reason) {
         if (active) {
           setNotice('');
-          setError(reason instanceof Error ? reason.message : 'Unable to reach the authentication service.');
+          setError(readableError(reason, 'Unable to reach the authentication service.'));
         }
       }
     }
 
     void loadSession();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!apiBase) return;
+    if (!apiConfigured) return;
     setBusy(true);
     setError('');
+    setNotice(registering ? 'Creating your account…' : 'Signing in…');
 
     try {
       if (registering) {
-        const registration = await fetch(`${apiBase}/auth/register`, {
+        const registration = await fetchWithTimeout(apiUrl('/auth/register'), {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -85,7 +101,7 @@ export default function AccountPage() {
         }
       }
 
-      const response = await fetch(`${apiBase}/auth/login`, {
+      const response = await fetchWithTimeout(apiUrl('/auth/login'), {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -101,20 +117,21 @@ export default function AccountPage() {
       setNotice('Signed in. Opening your workspace…');
       router.replace('/workspaces');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to reach the authentication service.');
+      setNotice('');
+      setError(readableError(reason, 'Unable to reach the authentication service.'));
     } finally {
       setBusy(false);
     }
   }
 
   async function changeAccountType() {
-    if (!apiBase || !account) return;
+    if (!apiConfigured || !account) return;
     const nextType = account.account_type === 'patient' ? 'researcher' : 'patient';
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const response = await fetch(`${apiBase}/auth/account-type`, {
+      const response = await fetchWithTimeout(apiUrl('/auth/account-type'), {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
@@ -125,19 +142,19 @@ export default function AccountPage() {
       setAccount(result as Account);
       setNotice('Account type updated. Existing lab memberships must be left before changing it again.');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not change account type.');
+      setError(readableError(reason, 'Could not change account type.'));
     } finally {
       setBusy(false);
     }
   }
 
   async function logout() {
-    if (!apiBase) return;
+    if (!apiConfigured) return;
     setBusy(true);
     setError('');
 
     try {
-      const response = await fetch(`${apiBase}/auth/logout`, {
+      const response = await fetchWithTimeout(apiUrl('/auth/logout'), {
         method: 'POST',
         credentials: 'include',
         headers: { 'X-CSRF-Token': csrfToken },
@@ -150,7 +167,7 @@ export default function AccountPage() {
       setCsrfToken('');
       setNotice('You have signed out.');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to reach the authentication service.');
+      setError(readableError(reason, 'Unable to reach the authentication service.'));
     } finally {
       setBusy(false);
     }
@@ -158,7 +175,7 @@ export default function AccountPage() {
 
   return (
     <div className="account-page">
-      <div className="eyebrow">ACCOUNT & SECURITY</div>
+      <div className="eyebrow">ACCOUNT &amp; SECURITY</div>
       <h1 className="page-title">Welcome to NEUROWEAVE</h1>
       <p className="page-intro">
         Sign in or create an account to continue. Choose Patient / Individual or Lab / Researcher during registration.
@@ -220,7 +237,7 @@ export default function AccountPage() {
                 required
               />
               {registering && <small>Use at least 12 characters.</small>}
-              <button className="btn primary account-submit" type="submit" disabled={busy || !apiBase}>
+              <button className="btn primary account-submit" type="submit" disabled={busy || !apiConfigured}>
                 {busy ? 'Working…' : registering ? 'Create account & sign in' : 'Sign in'}
               </button>
             </form>
@@ -230,7 +247,7 @@ export default function AccountPage() {
             <button
               className="account-toggle"
               type="button"
-              onClick={() => { setRegistering(value => !value); setError(''); }}
+              onClick={() => { setRegistering(value => !value); setError(''); setNotice(''); }}
             >
               {registering ? 'Already registered? Sign in' : 'New user? Register'}
             </button>
