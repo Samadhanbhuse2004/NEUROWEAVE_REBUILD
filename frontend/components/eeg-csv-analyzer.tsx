@@ -325,7 +325,7 @@ export default function EegCsvAnalyzer() {
       </div>
 
       <p className={styles.methodNote}>
-        New to testing? <a className={styles.sampleDownload} href="https://raw.githubusercontent.com/Samadhanbhuse2004/NEUROWEAVE_REBUILD/main/neuroweave_synthetic_eeg.csv">Download the synthetic 256 Hz CSV sample</a>. It contains 1,024 simulated samples across three channels and is not clinical data.
+        New to testing? <a className={styles.sampleDownload} href="/neuroweave_synthetic_eeg.csv">Download the synthetic 256 Hz CSV sample</a>. It contains 1,024 simulated samples across three channels and is not clinical data.
       </p>
 
       {!apiBase ? (
