@@ -11,6 +11,8 @@ MAX_EDF_DATA_POINTS = 8_000_000
 MIN_SAMPLE_RATE_HZ = 2.0
 MAX_SAMPLE_RATE_HZ = 4096.0
 
+from app.services.eeg_processing import filter_eeg_data, signal_quality_details, validate_filter_settings
+
 BANDS = (
     ("delta", 0.5, 4.0),
     ("theta", 4.0, 8.0),
@@ -88,7 +90,12 @@ def _summarize_channel(name: str, values: Any, sample_rate_hz: float, welch, np)
     }
 
 
-def analyze_eeg_edf(content: bytes) -> dict[str, Any]:
+def analyze_eeg_edf(
+    content: bytes,
+    highpass_hz: float = 0.0,
+    lowpass_hz: float = 0.0,
+    notch_hz: float = 0.0,
+) -> dict[str, Any]:
     """Analyze EDF/EDF+ EEG channels from a temporary server-side file.
 
     MNE returns EEG physical values in SI units (volts). The temporary file is
@@ -149,6 +156,9 @@ def analyze_eeg_edf(content: bytes) -> dict[str, Any]:
                 raise ValueError(
                     "EDF recording exceeds the processing memory limit; use a shorter recording or fewer EEG channels"
                 )
+            filter_settings = validate_filter_settings(
+                sample_rate_hz, highpass_hz, lowpass_hz, notch_hz
+            )
 
             channel_names = [raw.ch_names[index] for index in eeg_picks]
             annotation_count = len(raw.annotations)
@@ -160,23 +170,31 @@ def analyze_eeg_edf(content: bytes) -> dict[str, Any]:
                 raise ValueError("EDF channel data could not be read consistently")
             if not np.isfinite(data).all():
                 raise ValueError("EDF contains non-finite signal samples")
+            data = filter_eeg_data(
+                data, sample_rate_hz, highpass_hz, lowpass_hz, notch_hz
+            )
 
-            channels = [
-                _summarize_channel(
+            channels = []
+            for index in range(data.shape[0]):
+                channel = _summarize_channel(
                     name=channel_names[index],
                     values=data[index],
                     sample_rate_hz=sample_rate_hz,
                     welch=welch,
                     np=np,
                 )
-                for index in range(data.shape[0])
-            ]
+                details = signal_quality_details(data[index], sample_rate_hz)
+                channel["preview_values"] = details["preview_values"]
+                channel["quality_metrics"] = details["quality_metrics"]
+                channel["quality_flags"].extend(details["quality_flags"])
+                channels.append(channel)
 
             duration_seconds = sample_count / sample_rate_hz
             nyquist = sample_rate_hz / 2.0
             notes = [
                 "MNE-Python converts EDF EEG channel data to SI volts; band powers are reported in V^2.",
                 "EDF+ annotations are counted but annotation text is not exposed in the API response.",
+                "Quality metrics are simple signal heuristics and do not perform validated artifact rejection.",
                 "No diagnosis, seizure prediction, or treatment recommendation is produced.",
             ]
             if nyquist < 45.0:
@@ -185,7 +203,7 @@ def analyze_eeg_edf(content: bytes) -> dict[str, Any]:
                 )
 
             return {
-                "processor_version": "0.2.0",
+                "processor_version": "0.4.0",
                 "source_format": "EDF/EDF+",
                 "analysis_method": "MNE-Python EDF reader + SciPy Welch PSD, Hann window and 50% overlap",
                 "sample_rate_hz": round(sample_rate_hz, 6),
@@ -196,6 +214,7 @@ def analyze_eeg_edf(content: bytes) -> dict[str, Any]:
                     sample_rate_hz / min(2048, sample_count), 6
                 ),
                 "annotation_count": annotation_count,
+                "filter_settings": filter_settings,
                 "channels": channels,
                 "notes": notes,
             }
