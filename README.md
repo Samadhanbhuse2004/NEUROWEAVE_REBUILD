@@ -69,6 +69,16 @@ Stored files use UUID-based server filenames, are never served from the frontend
 
 The vault is not production-ready for identifiable medical records: object-store encryption, backups, retention/consent controls, append-only access auditing, malware scanning, rate limiting and a privacy/security review remain required.
 
+## Research Copilot (optional local LLM)
+
+Endpoint: POST /api/v1/research/ask. The request can specify a question, up to 10 file IDs from the signed-in user's private vault, and a sampling rate when selected EEG CSVs need analysis. The API enforces file ownership; another user's asset IDs are rejected.
+
+The copilot builds bounded, structured evidence from private PDF lab reports, EEG CSV/EDF and MRI NIfTI/DICOM sources. It does not send original files, patient names, DICOM headers, raw PDF text or filenames to the language model. The local model receives only structured summaries. PDF lab evidence retains source page numbers; EEG/MRI evidence retains file references. Citation syntax is checked against the evidence set and returned as valid/missing/invalid; citation checking does not prove that a model's reasoning is correct.
+
+LLM generation is disabled by default. To enable a trusted Ollama service, set OLLAMA_BASE_URL, OLLAMA_MODEL and OLLAMA_TIMEOUT_SECONDS in the backend environment. Keep this endpoint private to the backend network; never accept a model URL from a browser request. If the service is not configured or unavailable, the API returns evidence and a clear status without fabricating an AI answer.
+
+The copilot is for educational research support only. It must not be used to diagnose, predict seizures, recommend treatment or replace qualified clinical interpretation.
+
 ## Important boundary
 This is an educational research prototype, not a production medical-record system or a clinically validated device. The generic workspace file queue only previews selected file names and sizes in the browser. The separate EEG CSV analyzer transmits a selected CSV to the authenticated API for temporary in-memory processing; it does not save that CSV. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
 
@@ -86,6 +96,7 @@ Open http://localhost:3000.
 - MNE-Python 1.13.2 + SciPy for EDF/EDF+ ingestion and Welch PSD research summaries
 - NiBabel 5.5.0 + pydicom 3.0.2 for NIfTI and DICOM metadata/slice-preview inspection
 - pypdf 7.3.1 for searchable PDF lab-result extraction with source-page tracking
+- Optional operator-configured Ollama local model for evidence-grounded research Q&A
 - Planned: PostgreSQL-backed records, private object storage, Ollama and DICOMweb/OHIF
 
 ## Authentication prototype

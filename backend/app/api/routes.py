@@ -4,9 +4,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from fastapi.responses import FileResponse
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,6 +16,8 @@ from app.services.eeg import analyze_eeg_csv
 from app.services.eeg_edf import analyze_eeg_edf
 from app.services.mri import inspect_mri_file
 from app.services.blood import extract_blood_report_pdf
+from app.services.research_copilot import answer_research_question
+from app.schemas.research import ResearchQuestion
 
 router = APIRouter()
 
@@ -403,3 +403,23 @@ async def extract_blood_report(
         }
     finally:
         await file.close()
+
+
+@router.post("/research/ask", tags=["research"])
+async def research_copilot(
+    payload: ResearchQuestion,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_csrf),
+):
+    """Answer only from the authenticated user's own private evidence."""
+    try:
+        return await answer_research_question(
+            db=db,
+            user=user,
+            question=payload.question,
+            file_ids=payload.file_ids,
+            sample_rate_hz=payload.sample_rate_hz,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

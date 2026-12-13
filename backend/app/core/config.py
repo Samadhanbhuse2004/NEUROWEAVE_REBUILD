@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     session_expire_minutes: int = Field(default=60, gt=0)
     session_cookie_secure: bool = False
     session_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    ollama_base_url: str | None = None
+    ollama_model: str = "qwen2.5:7b"
+    ollama_timeout_seconds: int = Field(default=90, ge=5, le=300)
 
     @field_validator("database_url")
     @classmethod
