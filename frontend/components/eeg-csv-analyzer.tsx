@@ -262,7 +262,7 @@ export default function EegCsvAnalyzer() {
         <div>
           <span className={styles.eyebrow}>EEG SIGNAL PIPELINE · RESEARCH ONLY</span>
           <h2 id="eeg-csv-title">Analyze an EEG recording</h2>
-          <p>Upload a wide-format CSV, EDF/EDF+ or a BrainVision ZIP bundle (.vhdr, .eeg, .vmrk). CSV needs a sampling-rate entry; EDF and BrainVision read it from their headers.</p>
+          <p>Analyze EEG recordings, inspect the uploaded signal waveform, compare channel band-power summaries and review simple signal-quality flags. Outputs are research summaries, not a diagnosis.</p>
         </div>
         <span className={styles.method}>Welch PSD</span>
       </div>
@@ -274,7 +274,10 @@ export default function EegCsvAnalyzer() {
             type="file"
             accept=".csv,.edf,.zip,.bdf,.set,.fif,.fif.gz,.mat,text/csv,application/zip,application/octet-stream"
             onChange={event => {
-              setFile(event.target.files?.[0] ?? null);
+              const nextFile = event.target.files?.[0] ?? null;
+              setFile(nextFile);
+              if (nextFile?.name.toLowerCase().endsWith('.mat')) setSampleRate('');
+              else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
               setAnalysis(null);
               setError('');
               setStatus('');
