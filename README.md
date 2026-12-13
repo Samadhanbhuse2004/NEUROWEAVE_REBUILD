@@ -4,7 +4,7 @@ A student-led, educational neuroscience research platform focused on organizing 
 
 ## Dual-workspace direction
 - Open the [Workspace Hub](https://samadhanbhuse2004.github.io/NEUROWEAVE_REBUILD/workspaces/) to explore the two user journeys.
-- Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance, safety gates and delivery milestones.
+- Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance, safety gates and delivery milestones.\n- Read the [Platform Reliability Roadmap](docs/PLATFORM_RELIABILITY_ROADMAP.md) for the current authentication entry flow, upload/storage constraints, OAuth prerequisites and AI/ML/NLP research plan.
 - The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
 - The public demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
 
