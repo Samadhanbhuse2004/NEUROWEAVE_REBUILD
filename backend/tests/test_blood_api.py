@@ -32,7 +32,7 @@ class BloodReportApiTests(unittest.TestCase):
         Base.metadata.create_all(self.engine)
         self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
         with self.session_factory() as db:
-            db.add(User(email="blood-api@example.com", hashed_password="test-hash"))
+            db.add(User(email="blood-api@example.com", hashed_password="test-hash", account_type="researcher"))
             db.commit()
 
         def override_get_db():
