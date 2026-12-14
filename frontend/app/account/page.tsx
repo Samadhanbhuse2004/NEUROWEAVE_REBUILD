@@ -224,7 +224,7 @@ export default function AccountPage() {
 
             <div className="demo-access">
               <p>Just exploring? Open the public research demo without creating an account.</p>
-              <Link className="btn account-submit" href="/public-demo/">Open Demo Workspace · No sign-in</Link>
+              <Link className="btn account-submit" href="/public-demo/index.html">Open Demo Workspace · No sign-in</Link>
               <small>This demo uses synthetic examples only. It does not create a login session or unlock private workspaces.</small>
             </div>
           </>
