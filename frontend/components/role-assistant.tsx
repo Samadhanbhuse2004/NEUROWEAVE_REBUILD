@@ -17,6 +17,7 @@ type ChatMessage = {
 };
 type Account = { account_type: AccountType };
 type HistoryResponse = { account_type: AccountType; messages: ChatMessage[] };
+type AIProviderStatus = { status: string; provider: string | null; model: string | null; message: string; history_context_messages: number };
 type ChatResponse = {
   account_type: AccountType;
   model_status: string;
@@ -50,14 +51,17 @@ export default function RoleAssistant() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [aiStatus, setAiStatus] = useState<AIProviderStatus | null>(null);
+  const [allowAIProcessing, setAllowAIProcessing] = useState(false);
 
   async function loadConversation() {
     setLoading(true);
     setError('');
     try {
-      const [accountResponse, historyResponse] = await Promise.all([
+      const [accountResponse, historyResponse, statusResponse] = await Promise.all([
         fetchWithTimeout(API_BASE_URL + '/auth/me', { credentials: 'include', cache: 'no-store' }),
         fetchWithTimeout(API_BASE_URL + '/assistant/history?limit=60', { credentials: 'include', cache: 'no-store' }),
+        fetchWithTimeout(API_BASE_URL + '/assistant/status', { credentials: 'include', cache: 'no-store' }).catch(() => null),
       ]);
       if (accountResponse.status === 401 || historyResponse.status === 401) {
         throw new Error('Sign in to use your private assistant conversation.');
@@ -68,6 +72,17 @@ export default function RoleAssistant() {
       const history = await historyResponse.json() as HistoryResponse;
       setAccountType(account.account_type);
       setMessages(history.messages || []);
+      if (statusResponse?.ok) {
+        setAiStatus(await statusResponse.json() as AIProviderStatus);
+      } else {
+        setAiStatus({
+          status: 'unknown',
+          provider: null,
+          model: null,
+          message: 'AI provider configuration could not be checked. Chat history remains available.',
+          history_context_messages: 12,
+        });
+      }
     } catch (reason) {
       setError(readableNetworkError(reason));
     } finally {
@@ -92,6 +107,8 @@ export default function RoleAssistant() {
     event.preventDefault();
     const message = draft.trim();
     if (message.length < 2 || sending) return;
+    const consentForThisMessage = allowAIProcessing;
+    setAllowAIProcessing(false);
     setSending(true);
     setError('');
     setNotice('');
@@ -101,17 +118,25 @@ export default function RoleAssistant() {
         method: 'POST',
         credentials: 'include',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, allow_ai_processing: consentForThisMessage }),
       });
       if (!response.ok) throw new Error(await messageFor(response, 'The assistant request failed.'));
       const result = await response.json() as ChatResponse;
       setAccountType(result.account_type);
       setMessages(current => [...current, result.user_message, result.assistant_message]);
       setDraft('');
-      if (result.model_status === 'not_configured') {
-        setNotice('Your message and reply status are saved. To generate AI answers, the administrator must configure an OpenAI-compatible provider or a private Ollama model on the backend.');
+      if (result.model_status === 'consent_required') {
+        setNotice('Your message was saved. No AI request was made because consent was not selected. Select the optional AI consent control before your next message to receive an AI reply.');
+      } else if (result.model_status === 'not_configured') {
+        setNotice('Your message was saved, but no AI provider is configured. The administrator must set AI_API_BASE_URL and AI_API_KEY on the backend, or configure a private Ollama endpoint.');
+      } else if (result.model_status === 'configuration_incomplete') {
+        setNotice('Your message was saved, but AI setup is incomplete. Both AI_API_BASE_URL and AI_API_KEY are required when using the OpenAI-compatible provider.');
+      } else if (result.model_status === 'configuration_error') {
+        setNotice('Your message was saved, but the configured AI endpoint URL is invalid. Ask the administrator to check the backend environment.');
       } else if (result.model_status === 'unavailable') {
-        setNotice('Your message was saved, but the configured AI service is currently unavailable.');
+        setNotice('Your message was saved, but the configured AI service did not respond successfully. Check the provider settings or try again.');
+      } else {
+        setNotice('');
       }
     } catch (reason) {
       setError(readableNetworkError(reason));
@@ -176,6 +201,14 @@ export default function RoleAssistant() {
           </span>
         </div>
 
+        <div className={styles.aiStatus} role="status" aria-live="polite">
+          <div>
+            <b>AI provider: {aiStatus?.status === 'configured' ? 'Configured' : aiStatus?.status === 'configuration_incomplete' ? 'Setup incomplete' : aiStatus?.status === 'not_configured' ? 'Not configured' : 'Checking / unavailable'}</b>
+            {aiStatus?.provider && <span>{aiStatus.provider.replaceAll('_', ' ')}{aiStatus.model ? ' · ' + aiStatus.model : ''}</span>}
+          </div>
+          <p>{aiStatus?.message || 'Checking whether the backend has an AI provider configured…'}</p>
+        </div>
+
         {!loading && messages.length === 0 && (
           <div className={styles.quickPrompts}>
             <span>Suggested prompts</span>
@@ -216,6 +249,20 @@ export default function RoleAssistant() {
             placeholder={isPatient ? 'Ask a general health-education question…' : 'Ask a research or technical question…'}
             disabled={loading || sending || !accountType}
           />
+          <label className={styles.aiConsent}>
+            <input
+              type="checkbox"
+              checked={allowAIProcessing}
+              onChange={event => setAllowAIProcessing(event.target.checked)}
+              disabled={loading || sending || !accountType}
+            />
+            <span>
+              <b>Allow AI to generate a reply for this message (optional)</b>
+              <small>
+                When selected, this message and up to 12 earlier messages in this conversation may be sent to the AI provider configured by the administrator. The conversation is also saved in your NEUROWEAVE account. Do not include names, addresses, IDs or other identifying details. Review the provider's privacy and retention terms before consenting. No AI request is made when this is unchecked.
+              </small>
+            </span>
+          </label>
           <div className={styles.composerFooter}>
             <small>{draft.length}/2000 · Your conversation is saved to your account.</small>
             <button type="submit" disabled={loading || sending || draft.trim().length < 2 || !accountType}>
