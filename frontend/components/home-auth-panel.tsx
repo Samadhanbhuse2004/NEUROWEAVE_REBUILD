@@ -20,6 +20,16 @@ export function HomeAuthPanel() {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('auth') === 'register') setMode('register');
+    const switchMode = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (detail === 'register' || detail === 'login') {
+        setMode(detail);
+        setError('');
+        setMessage('');
+      }
+    };
+    window.addEventListener('nw-auth-mode', switchMode);
+    return () => window.removeEventListener('nw-auth-mode', switchMode);
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
