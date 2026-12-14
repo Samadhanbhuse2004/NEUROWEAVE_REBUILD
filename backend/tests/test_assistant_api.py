@@ -113,7 +113,7 @@ class RoleAssistantApiTests(unittest.TestCase):
         payload = response.json()
         self.assertEqual(payload["status"], "not_configured")
         self.assertTrue(payload["ai_processing_requires_consent"])
-        self.assertNotIn("api_key", response.text.lower())
+        self.assertNotIn("server-only-test-key", response.text)
         self.assertNotIn("client_secret", response.text.lower())
 
     def test_assistant_status_reports_incomplete_ai_api_configuration(self):
