@@ -5,7 +5,8 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_completed_onboarding, require_csrf, require_researcher
@@ -26,11 +27,20 @@ ALLOWED = {".pdf", ".png", ".jpg", ".jpeg", ".csv", ".edf", ".nii", ".gz", ".dcm
 
 
 @router.get("/health")
-async def health():
+def health(db: Session = Depends(get_db)):
+    """Report backend feature flags and verify that the configured database answers a lightweight query."""
+    database_status = "ok"
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        db.rollback()
+        database_status = "unavailable"
+
     return {
-        "status": "ok",
+        "status": "ok" if database_status == "ok" else "degraded",
         "service": "neuroweave-api",
         "environment": settings.app_env,
+        "database": database_status,
         "uploads_enabled": settings.enable_uploads,
         "eeg_analysis_enabled": settings.enable_eeg_analysis,
         "research_inspection_enabled": settings.enable_research_inspection,
