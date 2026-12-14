@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -33,12 +33,18 @@ class RoleAssistantApiTests(unittest.TestCase):
         self.client = TestClient(app)
         self.secure_cookie_patch = patch.object(settings, "session_cookie_secure", False)
         self.ollama_patch = patch.object(settings, "ollama_base_url", None)
+        self.ai_url_patch = patch.object(settings, "ai_api_base_url", None)
+        self.ai_key_patch = patch.object(settings, "ai_api_key", None)
         self.secure_cookie_patch.start()
         self.ollama_patch.start()
+        self.ai_url_patch.start()
+        self.ai_key_patch.start()
 
     def tearDown(self):
         self.client.close()
         app.dependency_overrides.clear()
+        self.ai_key_patch.stop()
+        self.ai_url_patch.stop()
         self.ollama_patch.stop()
         self.secure_cookie_patch.stop()
         Base.metadata.drop_all(self.engine)
@@ -71,10 +77,10 @@ class RoleAssistantApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         payload = response.json()
         self.assertEqual(payload["account_type"], "patient")
-        self.assertEqual(payload["model_status"], "not_configured")
+        self.assertEqual(payload["model_status"], "consent_required")
         self.assertEqual(payload["user_message"]["speaker"], "user")
         self.assertEqual(payload["assistant_message"]["speaker"], "system")
-        self.assertIn("saved", payload["assistant_message"]["content"].lower())
+        self.assertIn("no ai request was made", payload["assistant_message"]["content"].lower())
 
         history = self.client.get("/api/v1/assistant/history")
         self.assertEqual(history.status_code, 200)
@@ -99,6 +105,56 @@ class RoleAssistantApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["account_type"], "researcher")
         self.assertIn("research support", response.json()["clinical_boundary"].lower())
+
+    def test_assistant_status_reports_missing_provider_without_exposing_secrets(self):
+        self.register_and_login("assistant-status@example.com", "researcher")
+        response = self.client.get("/api/v1/assistant/status")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["status"], "not_configured")
+        self.assertTrue(payload["ai_processing_requires_consent"])
+        self.assertNotIn("server-only-test-key", response.text)
+        self.assertNotIn("client_secret", response.text.lower())
+
+    def test_assistant_status_reports_incomplete_ai_api_configuration(self):
+        self.register_and_login("assistant-incomplete@example.com", "researcher")
+        with patch.object(settings, "ai_api_base_url", "https://example.test/v1"):
+            response = self.client.get("/api/v1/assistant/status")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "configuration_incomplete")
+        self.assertIn("AI_API_KEY", response.json()["message"])
+
+    def test_chat_with_consent_invokes_model_and_saves_ai_reply(self):
+        csrf = self.register_and_login("assistant-consent@example.com", "patient")
+        with patch("app.api.assistant._generate_reply", new_callable=AsyncMock) as generate:
+            generate.return_value = ("A general educational response.", "available", "test-model")
+            response = self.client.post(
+                "/api/v1/assistant/chat",
+                headers={"X-CSRF-Token": csrf},
+                json={
+                    "message": "Explain what an EEG records.",
+                    "allow_ai_processing": True,
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["model_status"], "available")
+        self.assertTrue(payload["ai_processing_consent"])
+        self.assertEqual(payload["assistant_message"]["speaker"], "assistant")
+        self.assertIn("educational response", payload["assistant_message"]["content"])
+        generate.assert_awaited_once()
+
+    def test_chat_without_consent_never_calls_model(self):
+        csrf = self.register_and_login("assistant-no-consent@example.com", "patient")
+        with patch("app.api.assistant._generate_reply", new_callable=AsyncMock) as generate:
+            response = self.client.post(
+                "/api/v1/assistant/chat",
+                headers={"X-CSRF-Token": csrf},
+                json={"message": "Explain EEG in simple terms."},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["model_status"], "consent_required")
+        generate.assert_not_awaited()
 
     def test_assistant_chat_requires_authentication_and_csrf(self):
         anonymous = self.client.get("/api/v1/assistant/history")
