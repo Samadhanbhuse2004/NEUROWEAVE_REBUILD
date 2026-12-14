@@ -6,7 +6,7 @@ import {
 import styles from './guide.module.css';
 
 const sections = [
-  { id: 'account', n: '01', title: 'Account and sign-in', icon: ShieldCheck, detail: 'Create an account or sign in with email and password; open the public synthetic demo without creating a session.' },
+  { id: 'account', n: '01', title: 'Account and sign-in', icon: ShieldCheck, detail: 'Create an account or sign in with email and password, then choose the correct workspace.' },
   { id: 'patient', n: '02', title: 'Patient workspace', icon: HeartPulse, detail: 'Review your own Vault metadata, saved-file categories, storage status and links to the technical tools.' },
   { id: 'eeg', n: '03', title: 'EEG Signal Lab', icon: Activity, detail: 'Upload supported EEG files, choose sampling rate and filters, then review channel statistics, PSD bands and quality flags.' },
   { id: 'mri', n: '04', title: 'MRI Research Lab', icon: Scan, detail: 'Inspect NIfTI or DICOM MRI metadata and review axial, coronal and sagittal central-slice previews.' },
@@ -53,7 +53,7 @@ export default function UserGuidePage() {
       <section className={styles.guideSection} id="account">
         <div className={styles.sectionHead}><span className={styles.eyebrow}>01 / GET STARTED</span><h2>Account, sign-in and workspace selection</h2></div>
         <ol className={styles.steps}>
-          <li>Open the Overview and select <b>Sign in</b> or <b>Create account</b>. To explore sample panels without an account, use <b>Open Demo Workspace · No sign-in</b>.</li>
+          <li>Open the Overview and select <b>Sign in</b> or <b>Create account</b>.</li>
           <li>Enter your email and password. A new password must contain at least 8 characters.</li>
           <li>After registration, the server creates the account and secure session together. New accounts are sent to first-time workspace selection.</li>
           <li>Choose <b>Patient / Individual</b> or <b>Lab / Researcher</b>. The selected role is saved against the account and checked again by backend APIs.</li>
@@ -152,7 +152,7 @@ export default function UserGuidePage() {
         <span className={styles.eyebrow}>COLLEGE PRESENTATION / DEMO RUN</span>
         <h2>Recommended 10-minute walkthrough</h2>
         <ol>
-          <li>Overview, then open the public demo without signing in or register a separate demo account for private role-based workspace testing.</li>
+          <li>Open the Overview and sign in with a Patient / Individual or Lab / Researcher account.</li>
           <li>Show role permissions by signing in as Patient then Researcher.</li>
           <li>Load Sample EEG and show the demo waveform, heuristic score and CSV exports; then explain the separate backend analyzer.</li>
           <li>Load Sample MRI and explain that the three views and toy SNR are illustrative only.</li>
