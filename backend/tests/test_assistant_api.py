@@ -80,7 +80,7 @@ class RoleAssistantApiTests(unittest.TestCase):
         self.assertEqual(payload["model_status"], "consent_required")
         self.assertEqual(payload["user_message"]["speaker"], "user")
         self.assertEqual(payload["assistant_message"]["speaker"], "system")
-        self.assertIn("no AI request was made", payload["assistant_message"]["content"].lower())
+        self.assertIn("no ai request was made", payload["assistant_message"]["content"].lower())
 
         history = self.client.get("/api/v1/assistant/history")
         self.assertEqual(history.status_code, 200)
