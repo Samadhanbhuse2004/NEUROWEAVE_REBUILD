@@ -501,6 +501,11 @@ def update_account_type(
             OrganizationMembership.user_id == user.id
         ).limit(1)
     )
+    if user.onboarding_completed:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Your workspace selection has already been completed.",
+        )
     if membership is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
