@@ -2,6 +2,7 @@ import asyncio
 import unittest
 from unittest.mock import patch
 
+from app.services.proof_threads import redact_evidence_for_model
 from app.services.research_copilot import ask_ai_api, ask_ollama, validate_citations
 
 
@@ -69,13 +70,14 @@ class ResearchCopilotTests(unittest.TestCase):
                 return FakeResponse()
 
         fake_client = FakeClient()
+        model_evidence, _ = redact_evidence_for_model(self.evidence)
         with (
             patch("app.services.research_copilot.settings.ai_api_base_url", "https://example.test/v1"),
             patch("app.services.research_copilot.settings.ai_api_key", "server-secret"),
             patch("app.services.research_copilot.settings.ai_model", "test-model"),
             patch("app.services.research_copilot.httpx.AsyncClient", return_value=fake_client),
         ):
-            result = asyncio.run(ask_ai_api("Summarize source values", self.evidence))
+            result = asyncio.run(ask_ai_api("Summarize source values", model_evidence))
 
         self.assertEqual(result["model_status"], "available")
         self.assertEqual(result["model_provider"], "openai_compatible")
