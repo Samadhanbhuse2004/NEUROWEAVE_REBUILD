@@ -7,7 +7,6 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(min_length=12, max_length=1024)
-    account_type: Literal["patient", "researcher"] = "patient"
 
 
 class AccountTypeUpdate(BaseModel):
