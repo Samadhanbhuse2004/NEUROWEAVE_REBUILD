@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiUrl, fetchWithTimeout } from '@/lib/api';
+import styles from '@/app/home-auth.module.css';
 
 type Session = { user: { email: string; account_type: 'patient' | 'researcher'; onboarding_completed: boolean }; csrf_token: string };
 
@@ -80,7 +81,7 @@ export function HomeAuthPanel() {
         </form>
         {error && <p className="account-error" role="alert">{error}</p>}
         {message && <p className="social-note" role="status">{message}</p>}
-        <div className="home-auth-links"><Link href="/account">Account settings</Link><Link href="/account?mode=reset">Forgot password?</Link></div>
+        <div className="home-auth-links"><Link href="/account">Account settings</Link><span>Password reset by OTP is being configured.</span></div>
         <small className="home-auth-privacy">Never share your password or upload identifiable patient records without appropriate consent and safeguards.</small>
       </div>
     </section>
