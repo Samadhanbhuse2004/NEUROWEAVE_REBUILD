@@ -67,7 +67,11 @@ class AuthenticationTests(unittest.TestCase):
             json={"email": "Researcher@example.com", "password": "a-long-test-password"},
         )
         self.assertEqual(registration.status_code, 201)
-        self.assertEqual(registration.json()["email"], "researcher@example.com")
+        self.assertEqual(registration.json()["user"]["email"], "researcher@example.com")
+        self.assertTrue(registration.json()["csrf_token"])
+        self.assertIn("httponly", registration.headers["set-cookie"].lower())
+        self.assertEqual(self.client.get("/api/v1/auth/me").status_code, 200)
+        self.assertFalse(self.client.get("/api/v1/auth/me").json()["onboarding_completed"])
 
         duplicate = self.client.post(
             "/api/v1/auth/register",
@@ -129,6 +133,31 @@ class AuthenticationTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 201)
+        self.assertFalse(response.json()["user"]["onboarding_completed"])
+        self.assertTrue(response.json()["csrf_token"])
+
+    def test_workspace_selection_is_saved_once_and_completes_onboarding(self):
+        registration = self.client.post(
+            "/api/v1/auth/register",
+            json={"email": "workspace@example.com", "password": "a-long-test-password"},
+        )
+        self.assertEqual(registration.status_code, 201)
+        csrf = registration.json()["csrf_token"]
+        selected = self.client.put(
+            "/api/v1/auth/account-type",
+            headers={"X-CSRF-Token": csrf},
+            json={"account_type": "researcher"},
+        )
+        self.assertEqual(selected.status_code, 200)
+        self.assertEqual(selected.json()["account_type"], "researcher")
+        self.assertTrue(selected.json()["onboarding_completed"])
+
+        second_selection = self.client.put(
+            "/api/v1/auth/account-type",
+            headers={"X-CSRF-Token": csrf},
+            json={"account_type": "patient"},
+        )
+        self.assertEqual(second_selection.status_code, 409)
 
     def test_registration_rejects_short_password_and_untrusted_origin(self):
         short_password = self.client.post(
