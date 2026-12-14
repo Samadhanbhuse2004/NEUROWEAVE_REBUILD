@@ -151,7 +151,7 @@ The backend provides `POST /api/v1/auth/register`, `POST /api/v1/auth/login`,
 From `backend/`, run `alembic upgrade head` before starting the API. Login sets an HTTP-only
 session cookie; logout revokes the server-side session. Cookie-authenticated
 state-changing requests require the CSRF token returned at login or by
-`/auth/csrf`. Passwords must be at least 12 characters.
+`/auth/csrf`. Passwords must be at least 8 characters.
 
 The static frontend's Account page talks to the API configured by
 `NEXT_PUBLIC_API_URL` (for example `http://localhost:8000/api/v1`). Configure
