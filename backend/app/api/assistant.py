@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_csrf
+from app.api.deps import require_completed_onboarding, require_csrf
 from app.core.config import settings
 from app.core.time import utc_now
 from app.db.models import AssistantChatMessage, User
@@ -216,7 +216,7 @@ async def _generate_reply(
 
 
 @router.get("/status")
-def get_assistant_status(user: User = Depends(get_current_user)):
+def get_assistant_status(user: User = Depends(require_completed_onboarding)):
     """Return non-sensitive AI provider configuration diagnostics for the signed-in user."""
     return {
         **_ai_provider_status(),
@@ -229,7 +229,7 @@ def get_assistant_status(user: User = Depends(get_current_user)):
 def get_assistant_history(
     limit: int = Query(default=40, ge=1, le=80),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
 ):
     rows = db.scalars(
         select(AssistantChatMessage)
@@ -248,7 +248,7 @@ def get_assistant_history(
 async def send_assistant_message(
     payload: AssistantChatRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
     prompt = payload.message.strip()
@@ -332,7 +332,7 @@ async def send_assistant_message(
 @router.delete("/history", status_code=204)
 def clear_assistant_history(
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
     db.execute(delete(AssistantChatMessage).where(AssistantChatMessage.user_id == user.id))
