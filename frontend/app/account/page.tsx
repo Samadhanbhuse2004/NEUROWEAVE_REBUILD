@@ -8,15 +8,26 @@ import { apiUrl, fetchWithTimeout } from '@/lib/api';
 
 type Account = { id: number; email: string; account_type: 'patient' | 'researcher'; onboarding_completed: boolean; created_at: string };
 type AuthResponse = { user: Account; csrf_token: string };
-type Provider = { id: 'google' | 'github' | 'linkedin'; label: string; configured: boolean };
+type Provider = { id: 'google' | 'github' | 'linkedin'; label: string; configured: boolean; missing_environment_variables?: string[]; callback_url?: string };
 type Connection = { provider: string; email: string | null; created_at: string };
 
 const apiConfigured = Boolean(apiUrl('/auth/me'));
 const defaultProviders: Provider[] = [
-  { id: 'google', label: 'Google', configured: false },
-  { id: 'github', label: 'GitHub', configured: false },
-  { id: 'linkedin', label: 'LinkedIn', configured: false },
+  { id: 'google', label: 'Google', configured: false, missing_environment_variables: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], callback_url: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback' },
+  { id: 'github', label: 'GitHub', configured: false, missing_environment_variables: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'], callback_url: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback' },
+  { id: 'linkedin', label: 'LinkedIn', configured: false, missing_environment_variables: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'], callback_url: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback' },
 ];
+
+const PROVIDER_ENV: Record<Provider['id'], [string, string]> = {
+  google: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+  github: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
+  linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
+};
+const PROVIDER_CALLBACK: Record<Provider['id'], string> = {
+  google: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback',
+  github: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback',
+  linkedin: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback',
+};
 
 async function responseError(response: Response, fallback: string): Promise<string> {
   try {
@@ -44,6 +55,7 @@ export default function AccountPage() {
   const [providers, setProviders] = useState<Provider[]>(defaultProviders);
   const [providersLoading, setProvidersLoading] = useState(true);
   const [providersError, setProvidersError] = useState('');
+  const [providerHelp, setProviderHelp] = useState<Provider | null>(null);
   const [csrfToken, setCsrfToken] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -69,7 +81,10 @@ export default function AccountPage() {
       if (!Array.isArray(payload.providers)) {
         throw new Error('The authentication service returned an invalid provider list.');
       }
-      if (!signal?.aborted) setProviders(payload.providers);
+      if (!signal?.aborted) {
+        setProviders(payload.providers);
+        setProviderHelp(null);
+      }
     } catch (reason) {
       if (!signal?.aborted) {
         setProvidersError(readableError(reason, 'Could not check Google/GitHub/LinkedIn sign-in setup.'));
@@ -254,7 +269,7 @@ export default function AccountPage() {
               <button type="button" role="tab" aria-selected={registering} className={registering ? 'selected' : ''} onClick={() => { setRegistering(true); setError(''); setNotice(''); setPassword(''); }}>Create account</button>
             </div>
 
-            <form className="account-form" onSubmit={submit}>
+            <form className="account-form" id="email-account-form" onSubmit={submit}>
               <label htmlFor="account-email">Email address</label>
               <input id="account-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required />
               <label htmlFor="account-password">Password</label>
@@ -282,6 +297,7 @@ export default function AccountPage() {
                   href={apiUrl('/auth/oauth/' + provider.id)}
                   key={provider.id}
                   aria-label={'Continue with ' + provider.label}
+                  onClick={() => setProviderHelp(null)}
                 >
                   {providerIcon(provider.id)}<span>{provider.label}</span><small>Continue</small>
                 </a>
@@ -290,26 +306,53 @@ export default function AccountPage() {
                   className="social-login unavailable"
                   type="button"
                   key={provider.id}
-                  disabled
-                  title={provider.label + ' OAuth Client ID and Client Secret must be configured on the backend.'}
+                  onClick={() => setProviderHelp(provider)}
+                  aria-expanded={providerHelp?.id === provider.id}
+                  aria-controls="provider-setup-help"
+                  title={'Show ' + provider.label + ' sign-in setup instructions'}
                 >
-                  {providerIcon(provider.id)}<span>{provider.label}</span><small>Setup required</small>
+                  {providerIcon(provider.id)}<span>{provider.label}</span><small>View setup</small>
                 </button>
               ))}
             </div>
+            {providerHelp && (
+              <section className="provider-help" id="provider-setup-help" role="status" aria-live="polite">
+                <div className="provider-help-head">
+                  <b>{providerHelp.label} sign-in setup</b>
+                  <button type="button" onClick={() => setProviderHelp(null)} aria-label="Close provider setup">Close</button>
+                </div>
+                {providersError ? (
+                  <p>The website could not verify the backend provider configuration: {providersError} Retry the check or use email and password below.</p>
+                ) : providerHelp.configured ? (
+                  <p>This provider is configured. Use the Continue link above to begin its secure sign-in flow.</p>
+                ) : (
+                  <>
+                    <p>This option is clickable now and shows exactly what is missing. The provider cannot authenticate until both values are added to the backend service environment:</p>
+                    <ul>
+                      {(providerHelp.missing_environment_variables?.length ? providerHelp.missing_environment_variables : PROVIDER_ENV[providerHelp.id]).map(name => <li key={name}><code>{name}</code></li>)}
+                    </ul>
+                    <p>Register this exact callback URL in the {providerHelp.label} developer console:</p>
+                    <code className="provider-callback">{providerHelp.callback_url || PROVIDER_CALLBACK[providerHelp.id]}</code>
+                    <small>Keep the Client Secret only in Render's server-side environment. Never paste it into the website, GitHub source, or this chat.</small>
+                  </>
+                )}
+                <button className="provider-email-link" type="button" onClick={() => {
+                  setRegistering(false);
+                  setProviderHelp(null);
+                  setNotice('Use the email and password form to sign in.');
+                  document.getElementById('account-email')?.focus();
+                }}>Use email and password instead</button>
+              </section>
+            )}
             {providersError ? (
               <p className="social-note social-provider-error" role="alert">
                 {providersError} Email and password sign-in remain available.
                 <button type="button" onClick={() => void refreshProviders()}>Retry provider check</button>
               </p>
             ) : !providersLoading && providers.every(provider => !provider.configured) ? (
-              <p className="social-note">
-                Google sign-in needs a Google OAuth Web Client ID and Client Secret in the backend environment.
-                Register this exact redirect URI in Google Cloud: <code>https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback</code>.
-                Never put provider secrets in frontend code.
-              </p>
+              <p className="social-note">Social sign-in is not configured yet. Select Google, GitHub or LinkedIn to see the exact backend variables and callback URL. Email and password sign-in can still be used.</p>
             ) : (
-              <p className="social-note">Continue with Google, GitHub or LinkedIn. Provider credentials stay on the backend and are never placed in browser code.</p>
+              <p className="social-note">Select a configured provider to continue. Provider credentials stay on the backend and are never placed in browser code.</p>
             )}
           </>
         )}
