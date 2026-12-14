@@ -29,7 +29,7 @@ def object_storage_ready() -> bool:
     )
 
 
-def durable_vault_ready() -> bool:
+def durable_vault_configured() -> bool:
     return uses_object_storage() and object_storage_ready()
 
 
