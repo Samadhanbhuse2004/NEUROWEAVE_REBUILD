@@ -54,7 +54,7 @@ export default function UserGuidePage() {
         <div className={styles.sectionHead}><span className={styles.eyebrow}>01 / GET STARTED</span><h2>Account, sign-in and workspace selection</h2></div>
         <ol className={styles.steps}>
           <li>Open the animated Overview and select <b>Sign in</b> or <b>Create account</b>.</li>
-          <li>Enter your email and password. A new password must contain at least 12 characters.</li>
+          <li>Enter your email and password. A new password must contain at least 8 characters.</li>
           <li>After registration, the server creates the account and secure session together. New accounts are sent to first-time workspace selection.</li>
           <li>Choose <b>Patient / Individual</b> or <b>Lab / Researcher</b>. The selected role is saved against the account and checked again by backend APIs.</li>
           <li>Next time, sign in using the same account. You should be routed to the workspace saved on your account.</li>
