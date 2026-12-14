@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import styles from './public-home.module.css';
+import { HomeAuthPanel } from '@/components/home-auth-panel';
 
 const workspaces = [
   {
@@ -102,6 +103,8 @@ export default function Home() {
         </div>
         <NeuralVisual />
       </section>
+
+      <HomeAuthPanel />
 
       <section className={styles.statusStrip} aria-label="Prototype capabilities">
         <article><strong>7</strong><span>EEG file formats</span><small>CSV · EDF · BDF · FIF · BV · SET · MAT</small></article>
