@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowRight, CalendarClock, FileText, FolderLock,
-  HeartPulse, HardDrive, Scan, ShieldCheck, UploadCloud,
+  HeartPulse, HardDrive, ShieldCheck, UploadCloud,
 } from 'lucide-react';
 import styles from './patient.module.css';
 
@@ -154,7 +154,7 @@ export default function PatientWorkspacePage() {
                 <div className={styles.empty}>
                   <FolderLock size={25} />
                   <h3>No saved files yet</h3>
-                  <p>{uploadsEnabled ? 'Files you save in your private Vault will appear here.' : 'This hosted demo currently processes EEG, MRI and Blood files temporarily. Persistent Vault storage is disabled.'}</p>
+                  <p>{uploadsEnabled ? 'Files you save in your private Vault will appear here.' : 'This hosted demo currently processes EEG files temporarily. Persistent Vault storage is disabled.'}</p>
                   <Link href="/vault">View Medical Vault <ArrowRight size={14} /></Link>
                 </div>
               ) : (
@@ -196,9 +196,7 @@ export default function PatientWorkspacePage() {
               <div className={styles.fileList}>
                 {[
                   ['sample-eeg.csv', 'EEG / Data · synthetic example'],
-                  ['sample-mri.nii', 'Imaging / Archive · placeholder only'],
-                  ['sample-blood.pdf', 'Report / Document · placeholder only'],
-                ].map(([name, detail]) => (
+                                  ].map(([name, detail]) => (
                   <div className={styles.fileRow} key={name}>
                     <span className={styles.fileIcon}><FileText size={17} /></span>
                     <div className={styles.fileInfo}><b>{name}</b><small>{detail} · not stored in your account</small></div>
@@ -214,9 +212,7 @@ export default function PatientWorkspacePage() {
             <div className={styles.toolLinks}>
               <Link href="/vault"><FolderLock size={16} /> Medical Vault</Link>
               <Link href="/eeg"><Activity size={16} /> EEG Analyzer</Link>
-              <Link href="/mri"><Scan size={16} /> MRI Inspector</Link>
-              <Link href="/blood"><FileText size={16} /> Blood Reports</Link>
-              <Link href="/workspaces"><ArrowRight size={16} /> Workspace Hub</Link>
+                        <Link href="/workspaces"><ArrowRight size={16} /> Workspace Hub</Link>
             </div>
           </section>
         </>
