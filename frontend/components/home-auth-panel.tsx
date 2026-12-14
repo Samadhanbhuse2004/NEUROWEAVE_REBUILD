@@ -51,7 +51,7 @@ export function HomeAuthPanel() {
   }
 
   return (
-    <section className="home-auth-panel" id="account-access" aria-labelledby="home-auth-title">
+    <section className={`${styles.panel} home-auth-panel`} id="account-access" aria-labelledby="home-auth-title">
       <div className="home-auth-copy">
         <span className="section-kicker">ACCOUNT &amp; SECURITY</span>
         <h2 id="home-auth-title">Your research workspace starts here.</h2>
