@@ -77,7 +77,6 @@ class WorkspaceRoleTests(unittest.TestCase):
                 active_cookie.value,
                 domain=active_cookie.domain,
                 path=active_cookie.path,
-                secure=active_cookie.secure,
             )
         return registered_user
 
