@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_csrf
+from app.api.deps import require_completed_onboarding, require_csrf
 from app.db.models import (
     AuditEvent,
     Organization,
@@ -70,7 +70,7 @@ def _write_audit(
 @router.get("/workspaces/me")
 def get_my_workspaces(
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
 ):
     rows = db.execute(
         select(Organization, OrganizationMembership)
@@ -111,7 +111,7 @@ def get_my_workspaces(
 def create_organization(
     payload: OrganizationCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
     if user.account_type != "researcher" or not user.onboarding_completed:
@@ -157,7 +157,7 @@ def create_organization(
 def list_organization_members(
     organization_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
 ):
     _membership(db, organization_id, user.id)
     rows = db.execute(
@@ -187,7 +187,7 @@ def add_organization_member(
     organization_id: int,
     payload: OrganizationMemberCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
     actor_membership = _require_manager(db, organization_id, user.id)
@@ -255,7 +255,7 @@ def remove_organization_member(
     organization_id: int,
     member_user_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
     actor = _require_manager(db, organization_id, user.id)
@@ -291,7 +291,7 @@ def remove_organization_member(
 def leave_organization(
     organization_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
     membership = _membership(db, organization_id, user.id)
@@ -318,7 +318,7 @@ def leave_organization(
 def list_organization_audit(
     organization_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
 ):
     _require_manager(db, organization_id, user.id)
     events = db.scalars(
