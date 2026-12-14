@@ -236,6 +236,15 @@ class EegAnalysisApiTests(unittest.TestCase):
         self.assertIn("DELETE", response.headers["access-control-allow-methods"])
 
 
+    def test_researcher_account_without_completed_onboarding_is_forbidden(self):
+        with self.session_factory() as db:
+            user = db.get(User, 1)
+            user.account_type = "researcher"
+            user.onboarding_completed = False
+            db.commit()
+        response = self.request_analysis()
+        self.assertEqual(response.status_code, 403)
+
     def test_patient_account_is_forbidden_from_research_eeg_processing(self):
         with self.session_factory() as db:
             user = db.get(User, 1)
