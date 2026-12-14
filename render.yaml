@@ -31,6 +31,15 @@ services:
         value: "true"
       - key: ENABLE_RESEARCH_INSPECTION
         value: "true"
+      # Keep Vault disabled until a private S3-compatible bucket and persistent DB backups are configured.
+      # Configure these in the Render dashboard, never commit secret values:
+      # VAULT_STORAGE_BACKEND=s3
+      # OBJECT_STORAGE_ENDPOINT_URL=https://<account>.r2.cloudflarestorage.com
+      # OBJECT_STORAGE_REGION=auto
+      # OBJECT_STORAGE_BUCKET=<private-bucket-name>
+      # OBJECT_STORAGE_ACCESS_KEY_ID=<secret>
+      # OBJECT_STORAGE_SECRET_ACCESS_KEY=<secret>
+      # OBJECT_STORAGE_PREFIX=neuroweave/private
       - key: ENABLE_UPLOADS
         value: "false"
       - key: ENABLE_OCR
