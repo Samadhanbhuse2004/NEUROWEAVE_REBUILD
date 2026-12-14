@@ -152,6 +152,9 @@ export default function MriInspector() {
         if (response.status === 503) {
           throw new Error(payload.detail || 'MRI inspection is temporarily disabled by the backend operator.');
         }
+        if (response.status === 504) {
+          throw new Error(payload.detail || 'MRI inspection exceeded the 110-second server processing window. Try a smaller volume or DICOM ZIP.');
+        }
         throw new Error(payload.detail || 'MRI inspection failed (HTTP ' + response.status + ').');
       }
 
