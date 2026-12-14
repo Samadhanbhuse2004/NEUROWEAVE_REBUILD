@@ -58,7 +58,7 @@ jobs:
         if: steps.configuration.outputs.ready == 'true'
         run: |
           docker pull postgres:18-alpine
-          python -m pip install --disable-pip-version-check boto3
+          python -m pip install --disable-pip-version-check boto3 cryptography
 
       - name: Create, verify, and upload encrypted database backup
         if: steps.configuration.outputs.ready == 'true'
@@ -76,15 +76,44 @@ jobs:
             postgres:18-alpine \
             -lc 'pg_dump --no-owner --no-privileges --format=custom --compress=6 --dbname="$NEUROWEAVE_DATABASE_URL" --file=/backup/database.dump'
 
-          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 250000 -md sha256 \
-            -in "$workdir/database.dump" \
-            -out "$workdir/database.dump.enc" \
-            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          python - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
 
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 -md sha256 \
-            -in "$workdir/database.dump.enc" \
-            -out "$workdir/restore-check.dump" \
-            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          from cryptography.hazmat.primitives.hashes import SHA256
+          from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+          workdir = Path(os.environ["RUNNER_TEMP"]) / "neuroweave-postgres-backup"
+          plaintext = (workdir / "database.dump").read_bytes()
+          salt = os.urandom(16)
+          nonce = os.urandom(12)
+          aad = b"NEUROWEAVE_POSTGRES_BACKUP_V1"
+          kdf = PBKDF2HMAC(algorithm=SHA256(), length=32, salt=salt, iterations=600_000)
+          key = kdf.derive(os.environ["BACKUP_ENCRYPTION_PASSPHRASE"].encode("utf-8"))
+          ciphertext = AESGCM(key).encrypt(nonce, plaintext, aad)
+          encrypted = b"NWPG1" + salt + nonce + ciphertext
+          (workdir / "database.dump.enc").write_bytes(encrypted)
+
+          header_size = 5
+          decrypted_salt = encrypted[header_size:header_size + 16]
+          decrypted_nonce = encrypted[header_size + 16:header_size + 28]
+          decrypted_ciphertext = encrypted[header_size + 28:]
+          verify_kdf = PBKDF2HMAC(
+              algorithm=SHA256(), length=32, salt=decrypted_salt, iterations=600_000
+          )
+          verify_key = verify_kdf.derive(
+              os.environ["BACKUP_ENCRYPTION_PASSPHRASE"].encode("utf-8")
+          )
+          restored = AESGCM(verify_key).decrypt(
+              decrypted_nonce, decrypted_ciphertext, aad
+          )
+          if hashlib.sha256(restored).digest() != hashlib.sha256(plaintext).digest():
+              raise RuntimeError("Encrypted database backup verification failed")
+          (workdir / "restore-check.dump").write_bytes(restored)
+          print("Authenticated AES-GCM backup created and decrypted successfully.")
+          PY
 
           docker run --rm \
             --volume "$workdir:/backup:ro" \
@@ -121,7 +150,7 @@ jobs:
                   "ContentType": "application/octet-stream",
                   "Metadata": {
                       "sha256": checksum,
-                      "encryption": "openssl-aes-256-cbc-pbkdf2",
+                      "encryption": "AES-256-GCM-PBKDF2-SHA256",
                   },
               },
           )
