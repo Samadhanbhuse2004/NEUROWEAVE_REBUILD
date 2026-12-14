@@ -349,7 +349,7 @@ export default function AccountPage() {
                 <button type="button" onClick={() => void refreshProviders()}>Retry provider check</button>
               </p>
             ) : !providersLoading && providers.every(provider => !provider.configured) ? (
-              <p className="social-note">Social sign-in is not configured yet. Select Google, GitHub or LinkedIn to see the exact backend variables and callback URL. Email and password sign-in can still be used.</p>
+              <p className="social-note">Social providers are not configured yet. Select Google, GitHub or LinkedIn to view the exact backend variables and callback URL. Email and password sign-in remain available.</p>
             ) : (
               <p className="social-note">Select a configured provider to continue. Provider credentials stay on the backend and are never placed in browser code.</p>
             )}
