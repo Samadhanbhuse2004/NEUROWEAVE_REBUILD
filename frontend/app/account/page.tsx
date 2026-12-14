@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Chrome, Github, Linkedin, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Github, Linkedin, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { apiUrl, fetchWithTimeout } from '@/lib/api';
 
 type Account = { id: number; email: string; account_type: 'patient' | 'researcher'; created_at: string };
@@ -42,6 +42,8 @@ export default function AccountPage() {
   const [account, setAccount] = useState<Account | null>(null);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [providers, setProviders] = useState<Provider[]>(defaultProviders);
+  const [providersLoading, setProvidersLoading] = useState(true);
+  const [providersError, setProvidersError] = useState('');
   const [csrfToken, setCsrfToken] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +53,32 @@ export default function AccountPage() {
   const [notice, setNotice] = useState('Checking session…');
   const [error, setError] = useState('');
 
+  async function refreshProviders(signal?: AbortSignal) {
+    setProvidersLoading(true);
+    setProvidersError('');
+    try {
+      const response = await fetchWithTimeout(apiUrl('/auth/providers'), {
+        credentials: 'include',
+        cache: 'no-store',
+        signal,
+      });
+      if (!response.ok) {
+        throw new Error(await responseError(response, 'Could not check social sign-in setup.'));
+      }
+      const payload = await response.json() as { providers?: Provider[] };
+      if (!Array.isArray(payload.providers)) {
+        throw new Error('The authentication service returned an invalid provider list.');
+      }
+      if (!signal?.aborted) setProviders(payload.providers);
+    } catch (reason) {
+      if (!signal?.aborted) {
+        setProvidersError(readableError(reason, 'Could not check Google/GitHub/LinkedIn sign-in setup.'));
+      }
+    } finally {
+      if (!signal?.aborted) setProvidersLoading(false);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -58,18 +86,7 @@ export default function AccountPage() {
       setRegistering(true);
     }
     const oauthError = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('oauth') : null;
-    if (oauthError) setError('Social sign-in could not be completed. Please try again or use email and password.');
-
-    async function loadProviders() {
-      try {
-        const response = await fetchWithTimeout(apiUrl('/auth/providers'), {
-          credentials: 'include', cache: 'no-store', signal: controller.signal,
-        });
-        if (!response.ok) return;
-        const payload = await response.json() as { providers?: Provider[] };
-        if (active && Array.isArray(payload.providers)) setProviders(payload.providers);
-      } catch { /* Email sign-in remains available if provider discovery is offline. */ }
-    }
+    if (oauthError) setError('Social sign-in could not be completed. Check the provider callback URL and backend credentials, then try again or use email and password.');
 
     async function loadSession() {
       if (!apiConfigured) {
@@ -84,7 +101,7 @@ export default function AccountPage() {
           if (active) setNotice('Sign in to continue, or create a new account.');
           return;
         }
-        if (!response.ok) throw new Error(`Could not check the current session (HTTP ${response.status}).`);
+        if (!response.ok) throw new Error('Could not check the current session (HTTP ' + response.status + ').');
         const currentAccount: Account = await response.json();
         const csrfResponse = await fetchWithTimeout(apiUrl('/auth/csrf'), {
           credentials: 'include', cache: 'no-store', signal: controller.signal,
@@ -104,14 +121,14 @@ export default function AccountPage() {
           if (active) setConnections(links.connections || []);
         }
       } catch (reason) {
-        if (active) {
+        if (active && !controller.signal.aborted) {
           setNotice('');
           setError(readableError(reason, 'Unable to reach the authentication service.'));
         }
       }
     }
 
-    void loadProviders();
+    void refreshProviders(controller.signal);
     void loadSession();
     return () => { active = false; controller.abort(); };
   }, []);
@@ -189,7 +206,14 @@ export default function AccountPage() {
   function providerIcon(provider: Provider['id']) {
     if (provider === 'github') return <Github size={16} />;
     if (provider === 'linkedin') return <Linkedin size={16} />;
-    return <Chrome size={16} />;
+    return (
+      <svg className="social-google-mark" viewBox="0 0 48 48" role="img" aria-label="Google">
+        <path fill="#4285F4" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+        <path fill="#34A853" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6c4.51-4.17 7.07-10.3 7.07-17.65z" />
+        <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19z" />
+        <path fill="#EA4335" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.9 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.97 6.19C6.51 42.62 14.62 48 24 48z" />
+      </svg>
+    );
   }
 
   return (
@@ -245,17 +269,45 @@ export default function AccountPage() {
 
             <div className="social-divider"><span>OR CONTINUE WITH</span></div>
             <div className="social-login-grid">
-              {providers.map(provider => provider.configured ? (
-                <a className="social-login" href={apiUrl(`/auth/oauth/${provider.id}`)} key={provider.id}>
-                  {providerIcon(provider.id)}<span>{provider.label}</span>
+              {providers.map(provider => providersLoading ? (
+                <button className="social-login unavailable" type="button" key={provider.id} disabled>
+                  {providerIcon(provider.id)}<span>{provider.label}</span><small>Checking…</small>
+                </button>
+              ) : provider.configured ? (
+                <a
+                  className={'social-login' + (provider.id === 'google' ? ' social-google' : '')}
+                  href={apiUrl('/auth/oauth/' + provider.id)}
+                  key={provider.id}
+                  aria-label={'Continue with ' + provider.label}
+                >
+                  {providerIcon(provider.id)}<span>{provider.label}</span><small>Continue</small>
                 </a>
               ) : (
-                <button className="social-login unavailable" type="button" key={provider.id} disabled title={`${provider.label} OAuth credentials are not configured on the backend.`}>
+                <button
+                  className="social-login unavailable"
+                  type="button"
+                  key={provider.id}
+                  disabled
+                  title={provider.label + ' OAuth Client ID and Client Secret must be configured on the backend.'}
+                >
                   {providerIcon(provider.id)}<span>{provider.label}</span><small>Setup required</small>
                 </button>
               ))}
             </div>
-            <p className="social-note">Social sign-in is activated by the administrator with provider credentials. Provider secrets stay on the backend and are never placed in browser code.</p>
+            {providersError ? (
+              <p className="social-note social-provider-error" role="alert">
+                {providersError} Email and password sign-in remain available.
+                <button type="button" onClick={() => void refreshProviders()}>Retry provider check</button>
+              </p>
+            ) : !providersLoading && providers.every(provider => !provider.configured) ? (
+              <p className="social-note">
+                Google sign-in needs a Google OAuth Web Client ID and Client Secret in the backend environment.
+                Register this exact redirect URI in Google Cloud: <code>https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback</code>.
+                Never put provider secrets in frontend code.
+              </p>
+            ) : (
+              <p className="social-note">Continue with Google, GitHub or LinkedIn. Provider credentials stay on the backend and are never placed in browser code.</p>
+            )}
           </>
         )}
         {error && <p className="account-error" role="alert">{error}</p>}
