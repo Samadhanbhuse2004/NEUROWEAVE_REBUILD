@@ -1,4 +1,5 @@
 import unittest
+from urllib.parse import parse_qs, urlparse
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -176,6 +177,34 @@ class AuthenticationTests(unittest.TestCase):
         response = self.client.get("/api/v1/auth/connections")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"connections": []})
+
+    def test_google_oauth_uses_the_public_vercel_callback_and_state_cookie(self):
+        with (
+            patch.object(settings, "google_client_id", "google-test-client"),
+            patch.object(settings, "google_client_secret", "google-test-secret"),
+            patch.object(settings, "public_app_origin", "https://neuroweave-rebuild.vercel.app"),
+        ):
+            response = self.client.get(
+                "/api/v1/auth/oauth/google",
+                follow_redirects=False,
+            )
+
+        self.assertEqual(response.status_code, 302)
+        destination = urlparse(response.headers["location"])
+        self.assertEqual(destination.netloc, "accounts.google.com")
+        query = parse_qs(destination.query)
+        self.assertEqual(query["client_id"], ["google-test-client"])
+        self.assertEqual(
+            query["redirect_uri"],
+            ["https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback"],
+        )
+        self.assertEqual(query["response_type"], ["code"])
+        self.assertIn("openid", query["scope"][0])
+        self.assertTrue(query["state"][0])
+        cookie = response.headers.get("set-cookie", "")
+        self.assertIn("nw_oauth_state_google=", cookie)
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("Path=/api/v1/auth/oauth/google", cookie)
 
     def test_unconfigured_oauth_provider_does_not_start_external_redirect(self):
         with patch.object(settings, "google_client_id", None), \
