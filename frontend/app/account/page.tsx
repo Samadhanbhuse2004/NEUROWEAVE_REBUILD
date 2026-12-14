@@ -6,7 +6,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Github, Linkedin, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { apiUrl, fetchWithTimeout } from '@/lib/api';
 
-type Account = { id: number; email: string; account_type: 'patient' | 'researcher'; created_at: string };
+type Account = { id: number; email: string; account_type: 'patient' | 'researcher'; onboarding_completed: boolean; created_at: string };
 type AuthResponse = { user: Account; csrf_token: string };
 type Provider = { id: 'google' | 'github' | 'linkedin'; label: string; configured: boolean };
 type Connection = { provider: string; email: string | null; created_at: string };
@@ -61,7 +61,7 @@ export default function AccountPage() {
         credentials: 'include',
         cache: 'no-store',
         signal,
-      });
+      }, 12_000);
       if (!response.ok) {
         throw new Error(await responseError(response, 'Could not check social sign-in setup.'));
       }
@@ -96,7 +96,7 @@ export default function AccountPage() {
       try {
         const response = await fetchWithTimeout(apiUrl('/auth/me'), {
           credentials: 'include', cache: 'no-store', signal: controller.signal,
-        });
+        }, 12_000);
         if (response.status === 401 || response.status === 403) {
           if (active) setNotice('Sign in to continue, or create a new account.');
           return;
@@ -141,41 +141,44 @@ export default function AccountPage() {
     setNotice(registering ? 'Creating your account…' : 'Signing in…');
     try {
       const isNewAccount = registering;
-      if (isNewAccount) {
-        const registration = await fetchWithTimeout(apiUrl('/auth/register'), {
-          method: 'POST', credentials: 'include',
+      const response = await fetchWithTimeout(
+        apiUrl(isNewAccount ? '/auth/register' : '/auth/login'),
+        {
+          method: 'POST',
+          credentials: 'include',
+          cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password }),
-        });
-        if (!registration.ok) {
-          throw new Error(await responseError(registration, 'Registration failed. Please check your details and try again.'));
-        }
-      }
-
-      const response = await fetchWithTimeout(apiUrl('/auth/login'), {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
+        },
+        20_000,
+      );
       if (!response.ok) {
-        const message = await responseError(response, 'Sign in failed. Check your email and password.');
-        throw new Error(isNewAccount
-          ? `Your account may have been created, but sign-in failed: ${message} Switch to Sign in and try again.`
-          : message);
+        throw new Error(await responseError(
+          response,
+          isNewAccount
+            ? 'Registration failed. Check your details and try again.'
+            : 'Sign in failed. Check your email and password.',
+        ));
       }
 
+      // Registration now creates the database user and secure session in one
+      // backend transaction/response. There is no second login request to race.
       const session = await response.json() as AuthResponse;
+      if (!session.csrf_token || !session.user) {
+        throw new Error('The authentication service returned an incomplete session. Please retry.');
+      }
       const verification = await fetchWithTimeout(apiUrl('/auth/me'), {
         credentials: 'include', cache: 'no-store',
-      });
+      }, 12_000);
       if (!verification.ok) {
-        throw new Error('The API accepted your credentials, but this browser did not retain the session cookie. Check browser cookie settings and try again.');
+        throw new Error('Your credentials were accepted, but this browser did not retain the secure session cookie. Allow site cookies and try again.');
       }
-      setAccount(session.user);
+      const verifiedUser = await verification.json() as Account;
+      setAccount(verifiedUser);
       setCsrfToken(session.csrf_token);
       setPassword('');
-      setNotice(isNewAccount ? 'Account created. Choose your workspace…' : 'Signed in. Opening your workspace…');
-      router.replace(isNewAccount ? '/onboarding' : session.user.account_type === 'researcher' ? '/lab' : '/patient');
+      setNotice(!verifiedUser.onboarding_completed ? 'Account secured. Choose your workspace…' : 'Signed in. Opening your workspace…');
+      router.replace(!verifiedUser.onboarding_completed ? '/onboarding' : verifiedUser.account_type === 'researcher' ? '/lab' : '/patient');
     } catch (reason) {
       setNotice('');
       setError(readableError(reason, 'Unable to complete account access.'));
