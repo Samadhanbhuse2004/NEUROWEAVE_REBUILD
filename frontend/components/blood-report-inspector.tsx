@@ -38,11 +38,11 @@ type HealthResponse = { status?: string; ocr_enabled?: boolean };
 
 const apiBase = API_BASE_URL;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 50_000;
+const REQUEST_TIMEOUT_MS = 53_000;
 
 function describeUploadError(reason: unknown): string {
   if (reason instanceof Error && reason.name === 'TimeoutError') {
-    return 'PDF extraction timed out. The backend did not finish within 50 seconds. Try a smaller or shorter PDF, or retry when the API service is ready.';
+    return 'PDF extraction timed out. The backend did not finish within 53 seconds. Try a smaller or shorter PDF, or retry when the API service is ready.';
   }
   return reason instanceof Error ? reason.message : 'Unable to extract this report. Please try again.';
 }
