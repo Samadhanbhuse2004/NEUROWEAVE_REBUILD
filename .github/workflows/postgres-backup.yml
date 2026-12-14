@@ -60,7 +60,7 @@ jobs:
           docker pull postgres:18-alpine
           python -m pip install --disable-pip-version-check boto3
 
-      - name: Create and verify encrypted database dump
+      - name: Create, verify, and upload encrypted database backup
         if: steps.configuration.outputs.ready == 'true'
         shell: bash
         run: |
@@ -93,19 +93,10 @@ jobs:
             --list /backup/restore-check.dump > "$workdir/restore-check.list"
 
           test -s "$workdir/restore-check.list"
-          sha256sum "$workdir/database.dump.enc" > "$workdir/database.dump.enc.sha256"
-          echo "Encrypted Postgres dump created and verified."
+          echo "Encrypted Postgres dump created and validated."
 
-      - name: Upload encrypted backup to private S3-compatible bucket
-        if: steps.configuration.outputs.ready == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          timestamp="$(date -u +'%Y%m%dT%H%M%SZ')"
-          backup_key="${BACKUP_S3_PREFIX:-neuroweave/postgres}/${timestamp}-database.dump.enc"
-          export BACKUP_KEY="$backup_key"
-
-          python - <<'PY'
+          BACKUP_KEY="${BACKUP_S3_PREFIX:-neuroweave/postgres}/$(date -u +'%Y%m%dT%H%M%SZ')-database.dump.enc" \
+            python - <<'PY'
           import hashlib
           import os
           from pathlib import Path
