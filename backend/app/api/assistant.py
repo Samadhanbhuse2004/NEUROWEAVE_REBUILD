@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -25,8 +26,10 @@ PATIENT_SYSTEM_PROMPT = (
     "For an ongoing convulsive seizure lasting over five minutes, repeated seizures "
     "without recovery, new one-sided weakness, facial droop, or sudden speech/vision "
     "changes, advise urgent emergency assessment. Do not request names, addresses, "
-    "IDs or identifying details. State when information is uncertain and encourage "
-    "clinician review for personal results."
+    "IDs or identifying details. Reply in the language used by the user (English, "
+    "Marathi or Hindi). Keep explanations calm and concise, separate general "
+    "education from personal medical interpretation, state uncertainty clearly, "
+    "and help prepare practical questions for a qualified clinician."
 )
 
 RESEARCHER_SYSTEM_PROMPT = (
@@ -36,7 +39,11 @@ RESEARCHER_SYSTEM_PROMPT = (
     "documentation. Separate verified facts from assumptions, never invent data, "
     "citations, datasets or metrics, encourage de-identified datasets, subject-wise "
     "splits, leakage checks and human review. Do not diagnose, predict seizures, "
-    "provide patient-specific prognosis or treatment advice."
+    "provide patient-specific prognosis or treatment advice. Reply in the user's "
+    "language (English, Marathi or Hindi). Prefer a clear structure: direct answer, "
+    "technical reasoning, reproducibility notes and limitations. Include equations "
+    "or runnable examples when relevant, state assumptions, and never fabricate "
+    "citations, experimental results, model performance or dataset facts."
 )
 
 NO_MODEL_MESSAGE = (
@@ -80,18 +87,65 @@ def _conversation_messages(
     return messages
 
 
+def _ai_provider_status() -> dict[str, Any]:
+    """Expose provider configuration state without exposing endpoints or credentials."""
+    has_api_url = bool(settings.ai_api_base_url)
+    has_api_key = bool(settings.ai_api_key)
+    if has_api_url and has_api_key:
+        return {
+            "status": "configured",
+            "provider": "openai_compatible",
+            "model": settings.ai_model,
+            "message": "An OpenAI-compatible AI provider is configured. Availability is checked when a message is sent.",
+        }
+    if has_api_url or has_api_key:
+        return {
+            "status": "configuration_incomplete",
+            "provider": "openai_compatible",
+            "model": settings.ai_model,
+            "message": "Configure both AI_API_BASE_URL and AI_API_KEY in the backend environment.",
+        }
+    if settings.ollama_base_url:
+        return {
+            "status": "configured",
+            "provider": "ollama",
+            "model": settings.ollama_model,
+            "message": "An Ollama endpoint is configured. Availability is checked when a message is sent.",
+        }
+    return {
+        "status": "not_configured",
+        "provider": None,
+        "model": None,
+        "message": "No AI provider is configured. Set AI_API_BASE_URL and AI_API_KEY, or configure a private OLLAMA_BASE_URL.",
+    }
+
+
+def _request_timeout_seconds() -> int:
+    """Leave headroom inside the Vercel API proxy's 55-second upstream timeout."""
+    return min(int(settings.ollama_timeout_seconds), 45)
+
+
 async def _generate_reply(
     account_type: str,
     history: list[AssistantChatMessage],
     message: str,
 ) -> tuple[str | None, str, str | None]:
-    """Use only operator-configured private endpoints; never accept a model URL from a browser."""
+    """Use only operator-configured endpoints; never accept a model URL from the browser."""
     prompt_messages = _conversation_messages(account_type, history, message)
+    has_api_url = bool(settings.ai_api_base_url)
+    has_api_key = bool(settings.ai_api_key)
 
-    if settings.ai_api_base_url and settings.ai_api_key:
+    if has_api_url or has_api_key:
+        if not (has_api_url and has_api_key):
+            return None, "configuration_incomplete", f"api/{settings.ai_model[:110]}"
+
+        parsed_url = urlparse(settings.ai_api_base_url or "")
+        if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+            return None, "configuration_error", f"api/{settings.ai_model[:110]}"
+
         try:
             async with httpx.AsyncClient(
-                timeout=settings.ollama_timeout_seconds,
+                timeout=_request_timeout_seconds(),
                 trust_env=False,
             ) as client:
                 response = await client.post(
@@ -123,9 +177,13 @@ async def _generate_reply(
     if not settings.ollama_base_url:
         return None, "not_configured", None
 
+    parsed_url = urlparse(settings.ollama_base_url)
+    if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+        return None, "configuration_error", settings.ollama_model[:120]
+
     try:
         async with httpx.AsyncClient(
-            timeout=settings.ollama_timeout_seconds,
+            timeout=_request_timeout_seconds(),
             trust_env=False,
         ) as client:
             response = await client.post(
@@ -146,6 +204,16 @@ async def _generate_reply(
         return answer.strip()[:12000], "available", str(payload.get("model") or settings.ollama_model)[:120]
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         return None, "unavailable", settings.ollama_model[:120]
+
+
+@router.get("/status")
+def get_assistant_status(user: User = Depends(get_current_user)):
+    """Return non-sensitive AI provider configuration diagnostics for the signed-in user."""
+    return {
+        **_ai_provider_status(),
+        "ai_processing_requires_consent": True,
+        "history_context_messages": 12,
+    }
 
 
 @router.get("/history")
@@ -202,12 +270,27 @@ async def send_assistant_message(
     ).all()
     history.reverse()
 
-    answer, model_status, model_name = await _generate_reply(user.account_type, history, prompt)
-    if answer is None:
+    if payload.allow_ai_processing:
+        answer, model_status, model_name = await _generate_reply(user.account_type, history, prompt)
+        if answer is None:
+            status_messages = {
+                "not_configured": NO_MODEL_MESSAGE,
+                "configuration_incomplete": "Your message was saved, but AI configuration is incomplete. The administrator must set both AI_API_BASE_URL and AI_API_KEY, or configure Ollama.",
+                "configuration_error": "Your message was saved, but the configured AI endpoint URL is invalid. Ask the administrator to check the backend environment.",
+                "unavailable": "Your message was saved, but the configured AI service did not respond successfully. Please retry later or ask the administrator to check its logs.",
+            }
+            answer = status_messages.get(
+                model_status,
+                "Your message was saved, but an AI reply could not be generated.",
+            )
+    else:
         answer = (
-            NO_MODEL_MESSAGE if model_status == "not_configured"
-            else "Your message has been saved, but the configured AI service is temporarily unavailable. Please retry later."
+            "Your message has been saved. No AI request was made because optional "
+            "AI processing consent was not selected. Select the consent option before "
+            "sending a future message to receive an AI-generated reply."
         )
+        model_status = "consent_required"
+        model_name = None
 
     assistant_row = AssistantChatMessage(
         user_id=user.id,
@@ -226,6 +309,7 @@ async def send_assistant_message(
         "account_type": user.account_type,
         "model_status": model_status,
         "model": model_name,
+        "ai_processing_consent": payload.allow_ai_processing,
         "user_message": _serialize(user_row),
         "assistant_message": _serialize(assistant_row),
         "clinical_boundary": (
