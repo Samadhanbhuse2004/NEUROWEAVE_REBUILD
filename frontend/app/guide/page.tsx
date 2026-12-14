@@ -6,7 +6,7 @@ import {
 import styles from './guide.module.css';
 
 const sections = [
-  { id: 'account', n: '01', title: 'Account and sign-in', icon: ShieldCheck, detail: 'Create an account, sign in, complete the first-time Patient / Researcher choice, and understand why social sign-in needs provider credentials.' },
+  { id: 'account', n: '01', title: 'Account and sign-in', icon: ShieldCheck, detail: 'Create an account or sign in with email and password; open the public synthetic demo without creating a session.' },
   { id: 'patient', n: '02', title: 'Patient workspace', icon: HeartPulse, detail: 'Review your own Vault metadata, saved-file categories, storage status and links to the technical tools.' },
   { id: 'eeg', n: '03', title: 'EEG Signal Lab', icon: Activity, detail: 'Upload supported EEG files, choose sampling rate and filters, then review channel statistics, PSD bands and quality flags.' },
   { id: 'mri', n: '04', title: 'MRI Research Lab', icon: Scan, detail: 'Inspect NIfTI or DICOM MRI metadata and review axial, coronal and sagittal central-slice previews.' },
@@ -53,22 +53,17 @@ export default function UserGuidePage() {
       <section className={styles.guideSection} id="account">
         <div className={styles.sectionHead}><span className={styles.eyebrow}>01 / GET STARTED</span><h2>Account, sign-in and workspace selection</h2></div>
         <ol className={styles.steps}>
-          <li>Open the animated Overview and select <b>Sign in</b> or <b>Create account</b>.</li>
+          <li>Open the Overview and select <b>Sign in</b> or <b>Create account</b>. To explore sample panels without an account, use <b>Open Demo Workspace · No sign-in</b>.</li>
           <li>Enter your email and password. A new password must contain at least 8 characters.</li>
           <li>After registration, the server creates the account and secure session together. New accounts are sent to first-time workspace selection.</li>
           <li>Choose <b>Patient / Individual</b> or <b>Lab / Researcher</b>. The selected role is saved against the account and checked again by backend APIs.</li>
           <li>Next time, sign in using the same account. You should be routed to the workspace saved on your account.</li>
         </ol>
         <div className={styles.example}><b>Example</b><p>A first-time demo user registers as <code>student.demo@example.com</code>, chooses Lab / Researcher, then opens Lab Management. A Patient account cannot directly call Researcher-only EEG, MRI, Blood or lab endpoints by typing their URLs.</p></div>
+        <div className={styles.example}><b>Public demo boundary</b><p>The no-sign-in route opens synthetic learning tools only. It does not create a user, issue a session cookie or provide access to private patient or researcher workspaces. Google/GitHub/LinkedIn buttons have been removed from this account page because provider sign-in was not configured for the demo.</p></div>
         <div className={styles.socialGuide}>
-          <h3>Why Google / GitHub / LinkedIn may show “Setup required”</h3>
-          <p>Those options are clickable now and display exact setup instructions. Real OAuth sign-in still requires each provider's Client ID and Client Secret on the Render backend. The application cannot create those credentials itself.</p>
-          <div className={styles.providerGrid}>
-            <div><b>Google</b><code>GOOGLE_CLIENT_ID</code><code>GOOGLE_CLIENT_SECRET</code><small>Callback: /api/v1/auth/oauth/google/callback</small></div>
-            <div><b>GitHub</b><code>GITHUB_CLIENT_ID</code><code>GITHUB_CLIENT_SECRET</code><small>Callback: /api/v1/auth/oauth/github/callback</small></div>
-            <div><b>LinkedIn</b><code>LINKEDIN_CLIENT_ID</code><code>LINKEDIN_CLIENT_SECRET</code><small>Callback: /api/v1/auth/oauth/linkedin/callback</small></div>
-          </div>
-          <p>Register the full callback URL using the public origin <code>https://neuroweave-rebuild.vercel.app</code> in each provider's developer console. Store secrets only in Render's server-side environment, never in frontend code or GitHub.</p>
+          <h3>Provider sign-in is not part of this demo entry</h3>
+          <p>The current account screen uses email and password only. OAuth provider support may be added later after its backend credentials, callback URLs and tests are configured.</p>
         </div>
       </section>
 
@@ -87,7 +82,7 @@ export default function UserGuidePage() {
         <div className={styles.sectionHead}><span className={styles.eyebrow}>03 / SIGNAL PROCESSING</span><h2>EEG Signal Lab</h2></div>
         <p className={styles.sectionIntro}>Accepts CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET and MATLAB MAT recordings. The analyzer processes one selected input temporarily; it does not save the source to the Vault.</p>
         <ol className={styles.steps}>
-          <li>Sign in with Lab / Researcher and open <b>EEG Signal Lab</b>.</li>
+          <li>Open <b>EEG Signal Lab</b>. Select <b>Load Sample EEG</b> in Quick EEG Demo for a local generated waveform, a transparent heuristic score and CSV exports. The existing full analyzer remains a separate backend workflow and requires a signed-in Researcher.</li>
           <li>Select one supported file. The hosted UI currently applies a 20 MB upload limit. A BrainVision ZIP should contain one recording bundle.</li>
           <li>For CSV, enter its sampling rate in Hz (2–4096). A 256 Hz recording means 256 samples per second. Other supported formats normally carry their sampling information in their headers.</li>
           <li>Optional high-pass, low-pass and notch filters can be configured. Use 0 to disable each one; high-pass must be lower than low-pass when both are active.</li>
@@ -104,7 +99,7 @@ export default function UserGuidePage() {
           <li>Sign in as Lab / Researcher and open <b>MRI Research Lab</b>.</li>
           <li>Choose one 3D NIfTI file (<code>.nii</code> or <code>.nii.gz</code>), one DICOM file (<code>.dcm</code>), or one ZIP containing exactly one MR DICOM series.</li>
           <li>Keep the upload under 20 MB. Multiple DICOM series in one ZIP are rejected to avoid mixing studies.</li>
-          <li>Choose <b>Inspect MRI file</b>.</li>
+          <li>Use <b>Load Sample MRI</b> for the no-upload demonstration. Its three labelled slices are illustrations with generated toy SNR, not actual MRI volume processing. The separate file inspector still accepts supported files when the backend is available.</li>
           <li>Check format, modality, voxel dimensions, spacing, voxel count, slice count and the axial, coronal and sagittal central-slice previews.</li>
         </ol>
         <div className={styles.example}><b>Example</b><p>A volume with dimensions 192 × 224 × 160 should show those voxel dimensions plus spacing from the image header. The three views are technical central-slice previews only; they are not lesion detection, segmentation or radiology interpretation. The file is temporarily processed and not saved in the Vault.</p></div>
@@ -115,12 +110,12 @@ export default function UserGuidePage() {
         <ol className={styles.steps}>
           <li>Sign in as Lab / Researcher and open <b>Blood Analytics</b>.</li>
           <li>Select a searchable laboratory PDF (up to 20 MB; the parser also limits page count).</li>
-          <li>Select <b>Extract</b> to read supported numerical rows from selectable text.</li>
+          <li>Use <b>Load Sample Blood Report</b> to display an invented CBC table and illustrative haemoglobin trend without uploading a PDF. The separate extractor still attempts real searchable-PDF text extraction when the backend is available.</li>
           <li>For each returned result, check reported name, value, original unit, reference interval, explicit HIGH/LOW flag if present, and 1-based source page.</li>
           <li>Compare every row against the corresponding original PDF page and manually confirm it before using it in a research note.</li>
         </ol>
         <div className={styles.example}><b>Example (illustrative line)</b><p><code>Hemoglobin 13.2 g/dL 12.0-16.0</code> may be extracted with its reported unit, interval and source page. If the PDF does not give a unit or interval, the extractor leaves that field empty; it does not infer one.</p></div>
-        <div className={styles.caution}>Scanned-page OCR is currently disabled on the hosted server. When enabled by an operator, it applies only to eligible pages without selectable text. OCR confidence does not guarantee accuracy. No diagnosis or treatment recommendation is generated.</div>
+        <div className={styles.caution}>The sample report is synthetic and its trend is not a clinical improvement measure. Scanned-page OCR is currently disabled on the hosted server. When enabled by an operator, it applies only to eligible pages without selectable text. OCR confidence does not guarantee accuracy. No diagnosis or treatment recommendation is generated.</div>
       </section>
 
       <section className={styles.guideSection} id="vault">
@@ -154,7 +149,7 @@ export default function UserGuidePage() {
 
       <section className={styles.guideSection} id="team">
         <div className={styles.sectionHead}><span className={styles.eyebrow}>09 / PROJECT PEOPLE</span><h2>Team &amp; Mission</h2></div>
-        <p className={styles.sectionIntro}><b>Samadhan Bhuse</b> is Project Lead. <b>Swayam Lavange</b> is Project Collaborator. The Team page contains their public GitHub and LinkedIn profile links.</p>
+        <p className={styles.sectionIntro}><b>Samadhan Bhuse</b> is Project Lead. <b>Swayam Lavange</b> is Project Collaborator. Samadhan's displayed role is AI & Backend; Swayam's displayed role is Frontend & UI. The Team page links to their public profiles.</p>
         <Link href="/team" className={styles.inlineLink}>Open Team &amp; Mission <ArrowRight size={15}/></Link>
       </section>
 
@@ -162,13 +157,13 @@ export default function UserGuidePage() {
         <span className={styles.eyebrow}>COLLEGE PRESENTATION / DEMO RUN</span>
         <h2>Recommended 10-minute walkthrough</h2>
         <ol>
-          <li>Overview animation, register a demo account and choose a workspace.</li>
+          <li>Overview, then open the public demo without signing in or register a separate demo account for private role-based workspace testing.</li>
           <li>Show role permissions by signing in as Patient then Researcher.</li>
-          <li>Run a small synthetic EEG CSV and explain filters, sampling rate and band summaries.</li>
-          <li>Inspect a small public MRI sample and explain dimensions/spacing and three planes.</li>
-          <li>Extract values from a searchable synthetic Blood PDF and demonstrate source-page review.</li>
+          <li>Load Sample EEG and show the demo waveform, heuristic score and CSV exports; then explain the separate backend analyzer.</li>
+          <li>Load Sample MRI and explain that the three views and toy SNR are illustrative only.</li>
+          <li>Load Sample Blood Report and explain the synthetic table and trend; optionally show searchable PDF extraction separately.</li>
           <li>Show Vault's storage-disabled notice honestly, then create a lab, add an existing Researcher and review audit events.</li>
-          <li>Finish at Research Library and Team &amp; Mission.</li>
+          <li>Finish at the fictional Aarav multimodal case study, Research Library and Team &amp; Mission.</li>
         </ol>
       </section>
 
