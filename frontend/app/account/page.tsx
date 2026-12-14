@@ -3,30 +3,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Github, Linkedin, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { apiUrl, fetchWithTimeout } from '@/lib/api';
 
 type Account = { id: number; email: string; account_type: 'patient' | 'researcher'; onboarding_completed: boolean; created_at: string };
 type AuthResponse = { user: Account; csrf_token: string };
-type Provider = { id: 'github' | 'linkedin'; label: string; configured: boolean; missing_environment_variables?: string[]; callback_url?: string };
-type BackendProvider = Omit<Provider, 'id'> & { id: 'google' | 'github' | 'linkedin' };
-type Connection = { provider: string; email: string | null; created_at: string };
 
 const apiConfigured = Boolean(apiUrl('/auth/me'));
-const defaultProviders: Provider[] = [
-  { id: 'github', label: 'GitHub', configured: false, missing_environment_variables: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'], callback_url: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback' },
-  { id: 'linkedin', label: 'LinkedIn', configured: false, missing_environment_variables: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'], callback_url: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback' },
-];
-
-const PROVIDER_ENV: Record<Provider['id'], [string, string]> = {
-  github: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
-  linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
-};
-const PROVIDER_CALLBACK: Record<Provider['id'], string> = {
-  github: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback',
-  linkedin: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback',
-};
-
 async function responseError(response: Response, fallback: string): Promise<string> {
   try {
     const payload = await response.json();
@@ -49,12 +32,7 @@ function readableError(reason: unknown, fallback: string): string {
 export default function AccountPage() {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
-  const [connections, setConnections] = useState<Connection[]>([]);
-  const [providers, setProviders] = useState<Provider[]>(defaultProviders);
-  const [providersLoading, setProvidersLoading] = useState(true);
   const [databaseStatus, setDatabaseStatus] = useState<'checking' | 'ready' | 'unavailable' | 'unknown'>('checking');
-  const [providersError, setProvidersError] = useState('');
-  const [providerHelp, setProviderHelp] = useState<Provider | null>(null);
   const [csrfToken, setCsrfToken] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -63,35 +41,6 @@ export default function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('Checking session…');
   const [error, setError] = useState('');
-
-  async function refreshProviders(signal?: AbortSignal) {
-    setProvidersLoading(true);
-    setProvidersError('');
-    try {
-      const response = await fetchWithTimeout(apiUrl('/auth/providers'), {
-        credentials: 'include',
-        cache: 'no-store',
-        signal,
-      }, 12_000);
-      if (!response.ok) {
-        throw new Error(await responseError(response, 'Could not check social sign-in setup.'));
-      }
-      const payload = await response.json() as { providers?: BackendProvider[] };
-      if (!Array.isArray(payload.providers)) {
-        throw new Error('The authentication service returned an invalid provider list.');
-      }
-      if (!signal?.aborted) {
-        setProviders(payload.providers.filter((provider): provider is Provider => provider.id === 'github' || provider.id === 'linkedin'));
-        setProviderHelp(null);
-      }
-    } catch (reason) {
-      if (!signal?.aborted) {
-        setProvidersError(readableError(reason, 'Could not check GitHub/LinkedIn sign-in setup.'));
-      }
-    } finally {
-      if (!signal?.aborted) setProvidersLoading(false);
-    }
-  }
 
   useEffect(() => {
     let active = true;
@@ -127,13 +76,7 @@ export default function AccountPage() {
         setCsrfToken(csrfData.csrf_token);
         setNotice('');
         setError('');
-        const linksResponse = await fetchWithTimeout(apiUrl('/auth/connections'), {
-          credentials: 'include', cache: 'no-store', signal: controller.signal,
-        });
-        if (linksResponse.ok) {
-          const links = await linksResponse.json() as { connections?: Connection[] };
-          if (active) setConnections(links.connections || []);
-        }
+
       } catch (reason) {
         if (active && !controller.signal.aborted) {
           setNotice('');
@@ -157,7 +100,6 @@ export default function AccountPage() {
         if (active && !controller.signal.aborted) setDatabaseStatus('unknown');
       });
 
-    void refreshProviders(controller.signal);
     void loadSession();
     return () => { active = false; controller.abort(); };
   }, []);
@@ -227,16 +169,11 @@ export default function AccountPage() {
       });
       if (!response.ok) throw new Error(await responseError(response, 'Sign out failed.'));
       setAccount(null);
-      setConnections([]);
       setCsrfToken('');
       setNotice('You have signed out.');
     } catch (reason) {
       setError(readableError(reason, 'Unable to reach the authentication service.'));
     } finally { setBusy(false); }
-  }
-
-  function providerIcon(provider: Provider['id']) {
-    return provider === 'github' ? <Github size={16} /> : <Linkedin size={16} />;
   }
 
   return (
@@ -251,12 +188,6 @@ export default function AccountPage() {
             <div className="account-state">SIGNED IN · SECURE SESSION</div>
             <h2>{account.email}</h2>
             <p>Your current workspace is <b>{account.account_type === 'researcher' ? 'Lab / Researcher' : 'Patient / Individual'}</b>.</p>
-            <div className="account-connections">
-              <b>Connected sign-in providers</b>
-              {connections.length ? connections.map(item => (
-                <span key={item.provider} className="account-connection">{item.provider} {item.email ? `· ${item.email}` : ''}</span>
-              )) : <small>No social sign-in provider is linked to this account yet.</small>}
-            </div>
             <Link className="btn primary account-submit" href={account.account_type === 'researcher' ? '/lab' : '/patient'}>Continue to your workspace</Link>
             <button className="btn account-submit" type="button" onClick={logout} disabled={busy}>
               {busy ? 'Signing out…' : 'Sign out'}
@@ -266,7 +197,7 @@ export default function AccountPage() {
           <>
             <div className="account-state">{registering ? 'NEW ACCOUNT' : 'SECURE SESSION'}</div>
             <h2>{registering ? 'Create your account' : 'Sign in to NEUROWEAVE'}</h2>
-            <p>{notice || (registering ? 'Create your credentials first. You will choose Patient or Researcher next.' : 'Use your email and password, or continue with a connected provider.')}</p>
+            <p>{notice || (registering ? 'Create your credentials first. You will choose Patient or Researcher next.' : 'Use your email and password to sign in or create a secure account.')}</p>
             {databaseStatus === 'checking' && <p className="social-note">Checking account database availability…</p>}
             {databaseStatus === 'unavailable' && <p className="account-error" role="alert">The API is reachable, but its database is unavailable. Sign-in and registration may fail until the database service recovers. Please retry later.</p>}
 
@@ -291,75 +222,11 @@ export default function AccountPage() {
               </button>
             </form>
 
-            <div className="social-divider"><span>OR CONTINUE WITH</span></div>
-            <div className="social-login-grid">
-              {providers.map(provider => providersLoading ? (
-                <button className="social-login unavailable" type="button" key={provider.id} disabled>
-                  {providerIcon(provider.id)}<span>{provider.label}</span><small>Checking…</small>
-                </button>
-              ) : provider.configured ? (
-                <a
-                  className="social-login"
-                  href={apiUrl('/auth/oauth/' + provider.id)}
-                  key={provider.id}
-                  aria-label={'Continue with ' + provider.label}
-                  onClick={() => setProviderHelp(null)}
-                >
-                  {providerIcon(provider.id)}<span>{provider.label}</span><small>Continue</small>
-                </a>
-              ) : (
-                <button
-                  className="social-login unavailable"
-                  type="button"
-                  key={provider.id}
-                  onClick={() => setProviderHelp(provider)}
-                  aria-expanded={providerHelp?.id === provider.id}
-                  aria-controls="provider-setup-help"
-                  title={'Show ' + provider.label + ' sign-in setup instructions'}
-                >
-                  {providerIcon(provider.id)}<span>{provider.label}</span><small>View setup</small>
-                </button>
-              ))}
+            <div className="demo-access">
+              <p>Just exploring? Open the public research demo without creating an account.</p>
+              <Link className="btn account-submit" href="/public-demo/">Open Demo Workspace · No sign-in</Link>
+              <small>This demo uses synthetic examples only. It does not create a login session or unlock private workspaces.</small>
             </div>
-            {providerHelp && (
-              <section className="provider-help" id="provider-setup-help" role="status" aria-live="polite">
-                <div className="provider-help-head">
-                  <b>{providerHelp.label} sign-in setup</b>
-                  <button type="button" onClick={() => setProviderHelp(null)} aria-label="Close provider setup">Close</button>
-                </div>
-                {providersError ? (
-                  <p>The website could not verify the backend provider configuration: {providersError} Retry the check or use email and password below.</p>
-                ) : providerHelp.configured ? (
-                  <p>This provider is configured. Use the Continue link above to begin its secure sign-in flow.</p>
-                ) : (
-                  <>
-                    <p>This option is clickable now and shows exactly what is missing. The provider cannot authenticate until both values are added to the backend service environment:</p>
-                    <ul>
-                      {(providerHelp.missing_environment_variables?.length ? providerHelp.missing_environment_variables : PROVIDER_ENV[providerHelp.id]).map(name => <li key={name}><code>{name}</code></li>)}
-                    </ul>
-                    <p>Register this exact callback URL in the {providerHelp.label} developer console:</p>
-                    <code className="provider-callback">{providerHelp.callback_url || PROVIDER_CALLBACK[providerHelp.id]}</code>
-                    <small>Keep the Client Secret only in Render's server-side environment. Never paste it into the website, GitHub source, or this chat.</small>
-                  </>
-                )}
-                <button className="provider-email-link" type="button" onClick={() => {
-                  setRegistering(false);
-                  setProviderHelp(null);
-                  setNotice('Use the email and password form to sign in.');
-                  document.getElementById('account-email')?.focus();
-                }}>Use email and password instead</button>
-              </section>
-            )}
-            {providersError ? (
-              <p className="social-note social-provider-error" role="alert">
-                {providersError} Email and password sign-in remain available.
-                <button type="button" onClick={() => void refreshProviders()}>Retry provider check</button>
-              </p>
-            ) : !providersLoading && providers.every(provider => !provider.configured) ? (
-              <p className="social-note">Social providers are not configured yet. Select GitHub or LinkedIn to view the exact backend variables and callback URL. Email and password sign-in remain available.</p>
-            ) : (
-              <p className="social-note">Select a configured provider to continue. Provider credentials stay on the backend and are never placed in browser code.</p>
-            )}
           </>
         )}
         {error && <p className="account-error" role="alert">{error}</p>}
