@@ -18,6 +18,7 @@ class UserRead(BaseModel):
     id: int
     email: EmailStr
     account_type: Literal["patient", "researcher"] = "patient"
+    onboarding_completed: bool = True
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
