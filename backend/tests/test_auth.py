@@ -247,7 +247,18 @@ class AuthenticationTests(unittest.TestCase):
             providers["linkedin"]["missing_environment_variables"],
             ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
         )
-        self.assertNotIn("client_secret", response.text.lower())
+
+    def test_provider_status_never_exposes_client_credentials(self):
+        with (
+            patch.object(settings, "google_client_id", "google-test-client-id"),
+            patch.object(settings, "google_client_secret", "google-test-secret"),
+        ):
+            response = self.client.get("/api/v1/auth/providers")
+
+        self.assertEqual(response.status_code, 200)
+        google = next(item for item in response.json()["providers"] if item["id"] == "google")
+        self.assertTrue(google["configured"])
+        self.assertNotIn("google-test-client-id", response.text)
         self.assertNotIn("google-test-secret", response.text)
 
     def test_google_oauth_uses_the_public_vercel_callback_and_state_cookie(self):
