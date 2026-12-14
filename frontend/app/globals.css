@@ -481,3 +481,64 @@
 .social-login small { font-size: 7px; }
 .social-provider-error button { margin-left: 7px; border: 1px solid #43596d; border-radius: 5px; padding: 4px 7px; background: #152638; color: #c6e0e8; font: inherit; cursor: pointer; }
 .social-note code { display: block; margin-top: 6px; padding: 7px; border: 1px solid #344b5e; border-radius: 5px; background: #0c1724; color: #a7ded8; font: 8px 'DM Mono', monospace; overflow-wrap: anywhere; }
+
+/* Mobile account provider controls: keep brand marks at icon size. */
+.social-login-grid {
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+.social-login,
+.social-login.unavailable {
+  min-height: 44px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  text-align: left;
+}
+.social-login > svg,
+.social-login .social-google-mark,
+.social-google-mark {
+  display: block;
+  width: 19px !important;
+  min-width: 19px !important;
+  max-width: 19px !important;
+  height: 19px !important;
+  min-height: 19px !important;
+  max-height: 19px !important;
+  flex: 0 0 19px !important;
+  overflow: visible;
+}
+.social-login > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+.social-login small {
+  width: auto;
+  flex: 0 0 auto;
+  margin-left: auto;
+  text-align: right;
+  font-size: 8px;
+}
+.social-login.unavailable small {
+  color: #d2b879;
+}
+.social-note {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 701px) {
+  .social-login-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .social-login, .social-login.unavailable {
+    justify-content: center;
+    flex-wrap: wrap;
+    flex-direction: row;
+    text-align: center;
+  }
+  .social-login > span { flex: 0 1 auto; text-align: center; }
+  .social-login small { width: 100%; margin-left: 0; text-align: center; }
+}
