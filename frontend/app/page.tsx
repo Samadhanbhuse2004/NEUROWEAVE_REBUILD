@@ -89,6 +89,8 @@ export default function Home() {
         <div><span className={styles.kicker}>NEUROSCIENCE · DATA · RESEARCH</span><span className={styles.buildTag}><i/> PUBLIC PROTOTYPE</span></div>
         <nav aria-label="Public site navigation">
           <a href="#workspaces">Workspaces</a><a href="#public-tools">Explore</a><a href="#principles">Principles</a>
+          <Link href="/account" className={styles.navAction}>Sign in</Link>
+          <Link href="/account?mode=register" className={styles.navAction}>Create account</Link>
         </nav>
       </header>
 
@@ -98,8 +100,8 @@ export default function Home() {
           <h1>One connected view of <em>neurological evidence.</em></h1>
           <p className={styles.lead}>NEUROWEAVE is a student-built neuroscience research prototype exploring how EEG, MRI, laboratory reports and health documents can be organised into a clearer, source-aware workspace.</p>
           <div className={styles.actions}>
-            <Link className={styles.primaryButton} href="/workspaces">Choose Your Workspace <span>↗</span></Link>
-            <Link className={styles.secondaryButton} href="/eeg">Open EEG Research Lab <span>↗</span></Link>
+            <Link className={styles.primaryButton} href="/account">Sign in <span>↗</span></Link>
+            <Link className={styles.secondaryButton} href="/account?mode=register">Create account <span>↗</span></Link>
           </div>
           <div className={styles.heroFoot}><span>BUILT AS A RESEARCH PROTOTYPE</span><span>NOT A MEDICAL DEVICE</span></div>
         </div>
@@ -143,7 +145,7 @@ export default function Home() {
         <div className={styles.safetyMark}>⌑</div><div><span className={styles.sectionKicker}>PRIVACY + SCIENTIFIC BOUNDARIES</span><h2>Evidence first. No unsupported diagnosis.</h2><p>This public site is an educational research demo. Do not upload identifiable medical records, EEG recordings, MRI scans or prescriptions. Current visualisations are illustrative or technical previews; they do not diagnose, predict seizures, assess future complications or recommend treatment. A qualified clinician must interpret health information.</p></div>
       </section>
 
-      <footer className={styles.footer}><div><b>NEURO<span>WEAVE</span></b><small>STUDENT-LED NEUROSCIENCE RESEARCH PROTOTYPE</small></div><div className={styles.footerNames}>Project team · Student-led collaboration</div><div className={styles.footerNote}>© 2026 · PUBLIC DEMONSTRATION</div></footer>
+      <footer className={styles.footer}><div><b>NEURO<span>WEAVE</span></b><small>STUDENT-LED NEUROSCIENCE RESEARCH PROTOTYPE</small></div><div className={styles.footerNames}>Project team · Samadhan Bhuse (Lead) · Swayam Lavange (Collaborator)</div><div className={styles.footerNote}>© 2026 · PUBLIC DEMONSTRATION</div></footer>
     </div>
   );
 }
