@@ -6,6 +6,8 @@ This document records the implementation boundary and the next engineering steps
 
 ## Changes in this revision
 
+- Added a private S3-compatible Vault storage adapter. It stores randomized per-user object keys, keeps bucket access server-side, streams authenticated downloads, and quarantines objects while database deletion is committed. Production uploads fail closed unless an S3-compatible backend and credentials are configured.
+
 - Added a non-blocking client-side session check to the Next.js application shell. The public UI renders immediately; on protected routes, a confirmed 401/403 redirects to `/account`. Network, CORS, cold-start or 5xx failures never blank the entire app. All private data and operations remain protected by backend authorization.
 - The account page now presents registration and sign-in as the entry flow, asks new users to choose Patient / Individual or Lab / Researcher, and redirects successful sign-ins to the workspace hub.
 - The Account page exposes GitHub and LinkedIn sign-in only. A provider is shown as available only after both backend credentials are configured. Google OAuth compatibility remains in the backend but its website option is intentionally hidden.
@@ -15,7 +17,7 @@ This document records the implementation boundary and the next engineering steps
 
 - The primary application is a Next.js app intended to run on Vercel from the repository's `frontend/` root. The Vercel Next.js route handlers proxy authentication and ordinary API calls to the Render FastAPI service; rewrite rules stream larger EEG, MRI, Blood and Vault upload requests directly to Render. GitHub Pages is a legacy redirect/compatibility address, not the primary application host. A static GitHub Pages export cannot run the server-side proxy.
 - The configured Render Blueprint uses a Free web service and sets `ENABLE_UPLOADS=false`. The Vault upload API is therefore intentionally disabled.
-- Render documents that Free web services have an ephemeral filesystem and do not support persistent disks. Files written to local storage can be lost on restart, spin-down or redeploy. The current Vault implementation writes file bytes to the backend filesystem; enabling it on this free service would risk data loss.
+- Render documents that Free web services have an ephemeral filesystem and do not support persistent disks. Files written to local storage can be lost on restart, spin-down or redeploy. The Vault adapter defaults to local filesystem storage for development and supports a private S3-compatible object store for production. The Render Blueprint has not been provisioned with a bucket or its credentials; enabling uploads now would still risk data loss.
 - The current Render free Postgres offering is also time-limited and has no backups. It is suitable for demos, not a dependable store for real medical records.
 - EEG, MRI and blood PDF analysis endpoints currently process files temporarily and explicitly return `storage: not_persisted`. This is separate from the private Vault.
 - A working email/password account does not mean that file storage is enabled. Keep Vault uploads disabled until durable object storage or an appropriately persistent service is configured and tested.
@@ -55,10 +57,10 @@ Recommended separation:
 - Backups and restore drills: encrypted database backups plus object versioning/replication where available.
 
 Before enabling Vault uploads:
-- Implement an object-storage adapter; do not simply set `ENABLE_UPLOADS=true` on the existing ephemeral filesystem.
+- Provision a private S3-compatible bucket, configure `VAULT_STORAGE_BACKEND=s3`, `OBJECT_STORAGE_ENDPOINT_URL` (when required), `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_ACCESS_KEY_ID`, `OBJECT_STORAGE_SECRET_ACCESS_KEY` and `OBJECT_STORAGE_PREFIX` as Render environment secrets. Do not simply set `ENABLE_UPLOADS=true` on the ephemeral filesystem.
 - Enforce per-file and per-account quotas, allowed MIME/signature checks, malware scanning where appropriate, safe filenames, upload size limits, private access and delete propagation.
 - Add consent/retention settings, export and deletion workflows, access audit events and operational monitoring.
-- Test upload → list → download → delete and verify data survives deployment/restart.
+- Run the authenticated upload → list → download → delete test sequence, verify objects survive deployment/restart, and verify PostgreSQL backups/restore before enabling the Vault for persistent records.
 - Keep identifiable patient data out of the student demo until a formal privacy/security review and applicable legal requirements are addressed.
 
 ## File ingestion and analysis improvements
