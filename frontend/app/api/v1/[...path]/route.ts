@@ -51,7 +51,7 @@ async function proxyApi(request: Request, context: RouteContext): Promise<Respon
       body,
       cache: "no-store",
       redirect: "manual",
-      signal: AbortSignal.timeout(55_000),
+      signal: AbortSignal.timeout(110_000),
     });
 
     const responseHeaders = new Headers(upstream.headers);
@@ -78,7 +78,7 @@ async function proxyApi(request: Request, context: RouteContext): Promise<Respon
     const timedOut = error instanceof Error && error.name === "TimeoutError";
     return Response.json(
       { detail: timedOut
-        ? "The backend took too long to wake up. Please retry in a moment."
+        ? "The backend did not respond within 110 seconds. A free hosted instance may still be starting; wait until the backend status is connected, then retry with a smaller file."
         : "The backend API is temporarily unreachable. Please retry shortly." },
       { status: timedOut ? 504 : 502 },
     );
@@ -86,7 +86,7 @@ async function proxyApi(request: Request, context: RouteContext): Promise<Respon
 }
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 export const GET = proxyApi;
 export const HEAD = proxyApi;
 export const POST = proxyApi;
