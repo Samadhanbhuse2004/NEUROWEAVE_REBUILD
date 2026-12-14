@@ -76,6 +76,9 @@ function NeuralVisual() {
         <path d="M40 372h64l12-17 15 36 19-68 20 91 20-53 14 11h70l16-19 16 27 18-55 20 83 17-45 15 9h72l14-14 17 25 17-52 17 41 12-20h64" className={styles.waveform}/>
         <path d="M40 372h540" className={styles.waveGuide}/>
       </svg>
+      <div className={styles.signalFloat} aria-hidden="true"><b>EEG / SIGNAL</b><span className={styles.miniWave}><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></span><small>SYNTHETIC STREAM</small></div>
+      <div className={styles.evidenceFloat} aria-hidden="true"><b>EVIDENCE GRAPH</b><span>Source → finding → review</span></div>
+      <div className={styles.researchFloat} aria-hidden="true"><b>RESEARCH MODE</b><span>Human review stays in control</span></div>
       <div className={styles.visualTag}><span className={styles.pulseDot}/><span>NEURAL SIGNAL / SYNTHETIC VISUAL</span></div>
       <div className={styles.visualMeta}><span>EEG</span><span>·</span><span>MRI</span><span>·</span><span>LAB DATA</span></div>
     </div>
