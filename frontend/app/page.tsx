@@ -80,7 +80,7 @@ function NeuralVisual() {
       <div className={styles.evidenceFloat} aria-hidden="true"><b>EVIDENCE GRAPH</b><span>Source → finding → review</span></div>
       <div className={styles.researchFloat} aria-hidden="true"><b>RESEARCH MODE</b><span>Human review stays in control</span></div>
       <div className={styles.visualTag}><span className={styles.pulseDot}/><span>NEURAL SIGNAL / SYNTHETIC VISUAL</span></div>
-      <div className={styles.visualMeta}><span>EEG</span><span>·</span><span>MRI</span><span>·</span><span>LAB DATA</span></div>
+      <div className={styles.visualMeta}><span>EEG</span><span>·</span><span>EEG ONLY</span></div>
     </div>
   );
 }
@@ -89,7 +89,7 @@ export default function Home() {
   return (
     <div className={styles.page}>
       <header className={styles.topbar}>
-        <div><span className={styles.kicker}>NEUROSCIENCE · DATA · RESEARCH</span><span className={styles.buildTag}><i/> PUBLIC PROTOTYPE</span></div>
+        <div><span className={styles.kicker}>EEG · SIGNALS · RESEARCH</span><span className={styles.buildTag}><i/> PUBLIC PROTOTYPE</span></div>
         <nav aria-label="Public site navigation">
           <a href="#workspaces">Workspaces</a><a href="#public-tools">Explore</a><a href="#principles">Principles</a>
           <Link href="/public-demo/index.html" className={styles.navAction}>Try public demo</Link>
@@ -101,8 +101,8 @@ export default function Home() {
       <section className={styles.hero}>
         <div className={styles.heroCopy}>
           <span className={styles.eyebrow}><i/> PATIENT-CENTRED · EVIDENCE-LINKED · EXPLAINABLE</span>
-          <h1>One connected view of <em>neurological evidence.</em></h1>
-          <p className={styles.lead}>NEUROWEAVE is a student-built neuroscience research prototype exploring how EEG, MRI, laboratory reports and health documents can be organised into a clearer, source-aware workspace.</p>
+          <h1>Explore the language of <em>brain signals.</em></h1>
+          <p className={styles.lead}>NEUROWEAVE is a student-built neuroscience research prototype exploring how EEG recordings and research documents can be organised into a clearer, source-aware workspace.</p>
           <div className={styles.actions}>
             <Link className={styles.primaryButton} href="/account">Sign in <span>↗</span></Link>
             <Link className={styles.secondaryButton} href="/account?mode=register">Create account <span>↗</span></Link>
@@ -115,8 +115,8 @@ export default function Home() {
 
       <section className={styles.statusStrip} aria-label="Prototype capabilities">
         <article><strong>7</strong><span>EEG file formats</span><small>CSV · EDF · BDF · FIF · BV · SET · MAT</small></article>
-        <article><strong>3</strong><span>MRI preview planes</span><small>Axial · Coronal · Sagittal</small></article>
-        <article><strong>3</strong><span>Core research demos</span><small>EEG · MRI · Blood — synthetic examples</small></article>
+        <article><strong>5</strong><span>EEG frequency bands</span><small>Delta · Theta · Alpha · Beta · Gamma</small></article>
+        <article><strong>7</strong><span>Supported EEG formats</span><small>CSV · EDF · BDF · FIF · SET · MAT · BV ZIP</small></article>
         <article><strong>01</strong><span>Multimodal case study</span><small><Link href="/research">Aarav teaching example ↗</Link></small></article>
       </section>
 
@@ -154,7 +154,7 @@ export default function Home() {
       </section>
 
       <section id="principles" className={styles.safety}>
-        <div className={styles.safetyMark}>⌑</div><div><span className={styles.sectionKicker}>PRIVACY + SCIENTIFIC BOUNDARIES</span><h2>Evidence first. No unsupported diagnosis.</h2><p>This public site is an educational research demo. Do not upload identifiable medical records, EEG recordings, MRI scans or prescriptions. Current visualisations are illustrative or technical previews; they do not diagnose, predict seizures, assess future complications or recommend treatment. A qualified clinician must interpret health information.</p></div>
+        <div className={styles.safetyMark}>⌑</div><div><span className={styles.sectionKicker}>PRIVACY + SCIENTIFIC BOUNDARIES</span><h2>Evidence first. No unsupported diagnosis.</h2><p>This public site is an educational research demo. Do not upload identifiable medical records or recordings without appropriate consent and safeguards. EEG outputs are technical research summaries, not diagnoses or seizure predictions. A qualified clinician must interpret health information.</p></div>
       </section>
 
       <footer className={styles.footer}><div><b>NEURO<span>WEAVE</span></b><small>STUDENT-LED NEUROSCIENCE RESEARCH PROTOTYPE</small></div><div className={styles.footerNames}>Project team · Samadhan Bhuse (Lead) · Swayam Lavange (Collaborator)</div><div className={styles.footerNote}>© 2026 · PUBLIC DEMONSTRATION</div></footer>
