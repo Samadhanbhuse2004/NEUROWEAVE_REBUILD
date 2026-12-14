@@ -41,13 +41,14 @@ Register the exact callback in each visible provider's developer console. Also s
 ## 3. EEG Signal Lab
 
 1. Sign in with a **Lab / Researcher** account and open **EEG Signal Lab**.
-2. Choose a supported file: CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET, or MATLAB MAT.
-3. The current UI upload limit is 20 MB. A BrainVision ZIP should contain one recording bundle only.
-4. For CSV, enter the sampling rate in Hz (2–4096 Hz). For example, a 256 Hz recording has 256 samples per second. Other formats usually provide their own sampling metadata.
-5. Set optional filters. Enter 0 to disable a filter. If both high-pass and low-pass are used, high-pass must be below low-pass. A notch filter can be used for a known mains-frequency component when appropriate to the data.
-6. Select **Analyze**. The backend validates the file and calculates per-channel statistics, signal-quality heuristics, a bounded waveform preview and Welch power-spectral-density summaries.
-7. Review each channel. The output reports delta (0.5–4 Hz), theta (4–8 Hz), alpha (8–13 Hz), beta (13–30 Hz) and gamma (30–45 Hz) band summaries when the sampling rate/resolution can support them.
-8. Review quality flags and processing notes. Export the result CSV from the analyzer if the export control is available.
+2. For a quick demonstration, click **Load sample into analyzer**. The built-in synthetic CSV is inserted automatically and the sampling rate is set to 256 Hz. It contains 1,024 simulated samples across three channels and is not clinical data. You can also download it or choose your own supported file.
+3. Supported file formats are CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET, and MATLAB MAT.
+4. The current UI upload limit is 20 MB. A BrainVision ZIP should contain one recording bundle only.
+5. For CSV, enter the sampling rate in Hz (2–4096 Hz). For example, a 256 Hz recording has 256 samples per second. Other formats usually provide their own sampling metadata.
+6. Set optional filters. Enter 0 to disable a filter. If both high-pass and low-pass are used, high-pass must be below low-pass. A notch filter can be used for a known mains-frequency component when appropriate to the data.
+7. Select **Analyze**. The backend validates the file and calculates per-channel statistics, signal-quality heuristics, a bounded waveform preview and Welch power-spectral-density summaries.
+8. Review each channel. The output reports delta (0.5–4 Hz), theta (4–8 Hz), alpha (8–13 Hz), beta (13–30 Hz) and gamma (30–45 Hz) band summaries when the sampling rate/resolution can support them.
+9. Review quality flags and processing notes. Export the result CSV from the analyzer if the export control is available.
 
 **Example:** A synthetic wide-format CSV might start with:
 
