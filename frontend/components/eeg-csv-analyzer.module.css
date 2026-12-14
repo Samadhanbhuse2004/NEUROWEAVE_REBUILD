@@ -248,3 +248,19 @@
   .bandFill { animation: none; }
   .playbackButton { transition: none; }
 }
+
+
+.processingStage{margin-top:15px;padding:14px;border:1px solid #35645f;border-radius:10px;background:linear-gradient(120deg,#102b32,#101f2e)}
+.processingHeader{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.processingHeader b{font-size:10px;color:#d8eee9}
+.liveTrace{position:relative;height:68px;margin:13px 0 10px;overflow:hidden;border:1px solid #2b4c56;border-radius:7px;background:repeating-linear-gradient(0deg,transparent 0 16px,#29424d55 17px),#091823}
+.liveTrace svg{width:100%;height:100%;overflow:visible}
+.liveTrace path{fill:none;stroke:#70e6d0;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:110 790;animation:processingTrace 2.2s linear infinite;filter:drop-shadow(0 0 4px #70e6d0aa)}
+.liveTrace>span{position:absolute;top:0;bottom:0;left:0;width:2px;background:#d8fff5;box-shadow:0 0 12px #70e6d0;animation:processingCursor 3s linear infinite}
+.processingSteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.processingSteps span{padding:7px;border:1px solid #294b53;border-radius:6px;color:#a8d7d0;font:7px 'DM Mono',monospace;text-align:center}
+.processingStage>p{margin:9px 0 0;color:#849eae;font-size:8px;line-height:1.6}
+@keyframes processingTrace{to{stroke-dashoffset:-900}}
+@keyframes processingCursor{from{left:0}to{left:100%}}
+@media(max-width:600px){.processingSteps{grid-template-columns:repeat(2,minmax(0,1fr))}.processingHeader{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.liveTrace path,.liveTrace>span{animation:none!important}.liveTrace path{stroke-dasharray:none}}
