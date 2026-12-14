@@ -60,6 +60,13 @@ class RoleAssistantApiTests(unittest.TestCase):
             },
         )
         self.assertEqual(registration.status_code, 201, registration.text)
+        if account_type == "researcher":
+            selected = self.client.put(
+                "/api/v1/auth/account-type",
+                headers={"X-CSRF-Token": registration.json()["csrf_token"]},
+                json={"account_type": "researcher"},
+            )
+            self.assertEqual(selected.status_code, 200, selected.text)
         login = self.client.post(
             "/api/v1/auth/login",
             json={"email": email, "password": "a-long-test-password"},
