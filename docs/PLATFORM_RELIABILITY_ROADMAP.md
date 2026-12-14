@@ -6,6 +6,9 @@ This document records the implementation boundary and the next engineering steps
 
 ## Changes in this revision
 
+- Backend CI now builds the same Docker image used by Render and starts it with a temporary SQLite database to verify `/api/v1/health` and the migration/boot path. This catches container startup regressions before Render auto-deploys.
+- Added an optional nightly PostgreSQL backup workflow. When its GitHub Actions secrets are configured, it creates a custom-format `pg_dump`, encrypts it with a separately held passphrase, verifies the encrypted dump can be decrypted and listed, then uploads it to a private S3-compatible backup bucket.
+
 - Added a private S3-compatible Vault storage adapter. It stores randomized per-user object keys, keeps bucket access server-side, streams authenticated downloads, and quarantines objects while database deletion is committed. Production uploads fail closed unless an S3-compatible backend and credentials are configured.
 
 - Added a non-blocking client-side session check to the Next.js application shell. The public UI renders immediately; on protected routes, a confirmed 401/403 redirects to `/account`. Network, CORS, cold-start or 5xx failures never blank the entire app. All private data and operations remain protected by backend authorization.
@@ -21,6 +24,28 @@ This document records the implementation boundary and the next engineering steps
 - The current Render free Postgres offering is also time-limited and has no backups. It is suitable for demos, not a dependable store for real medical records.
 - EEG, MRI and blood PDF analysis endpoints currently process files temporarily and explicitly return `storage: not_persisted`. This is separate from the private Vault.
 - A working email/password account does not mean that file storage is enabled. Keep Vault uploads disabled until durable object storage or an appropriately persistent service is configured and tested.
+
+## Render runtime and database recovery operations
+
+The Render Blueprint remains on the Free plan until an account owner explicitly approves paid compute. The backend CI Docker smoke test validates the image and local boot/health path; it does not prove that the Render service is currently deployed or healthy. Confirm the deployed service's commit and `/api/v1/health` from the Render dashboard after each release.
+
+Render Free web services spin down after 15 minutes without inbound traffic and lose local filesystem changes on restart, spin-down or redeploy. Free Render Postgres expires 30 days after creation and has no native backups. These limits cannot be removed by application code.
+
+### Optional encrypted PostgreSQL backup workflow
+
+The scheduled GitHub Actions workflow `.github/workflows/postgres-backup.yml` runs daily at midnight India time and can also be started manually. It skips safely until the following GitHub repository Actions secrets are configured:
+
+- `NEUROWEAVE_DATABASE_URL`: Render PostgreSQL external connection string (use the external URL reachable from GitHub-hosted runners).
+- `BACKUP_S3_ENDPOINT_URL`: S3-compatible endpoint, for example the Cloudflare R2 account endpoint.
+- `BACKUP_S3_REGION`: provider region (Cloudflare R2 uses `auto`).
+- `BACKUP_S3_BUCKET`: a separate private backup bucket, not the Vault file bucket.
+- `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY`: a bucket-scoped write credential.
+- `BACKUP_ENCRYPTION_PASSPHRASE`: a strong, unique passphrase. Store it separately in a password manager; loss of this value makes backups unrecoverable.
+- Optional `BACKUP_S3_PREFIX`: object prefix; defaults to `neuroweave/postgres`.
+
+The workflow does not print the connection string or credentials. It encrypts the dump before upload and verifies the uploaded object's size and checksum metadata. Configure a provider-side lifecycle policy on the private backup bucket (for example, retain a rolling 90-day window) and periodically perform a real restore drill into a separate database.
+
+This backup is a recovery measure, not a substitute for durable managed PostgreSQL. Free Postgres can still expire; restoring requires creating a replacement database and applying the backup. For production use, move the database to a paid Render Postgres plan with managed backups/PITR, or to another managed Postgres service with an explicit backup and restore policy.
 
 ## Authentication and session design
 
