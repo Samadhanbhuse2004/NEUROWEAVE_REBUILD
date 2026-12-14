@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiUrl, fetchWithTimeout } from '@/lib/api';
 import styles from '@/app/home-auth.module.css';
@@ -17,6 +17,10 @@ export function HomeAuthPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('auth') === 'register') setMode('register');
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
