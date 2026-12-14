@@ -253,7 +253,6 @@ export default function AccountPage() {
               )) : <small>No social sign-in provider is linked to this account yet.</small>}
             </div>
             <Link className="btn primary account-submit" href={account.account_type === 'researcher' ? '/lab' : '/patient'}>Continue to your workspace</Link>
-            <Link className="account-toggle" href="/onboarding">Review workspace choice</Link>
             <button className="btn account-submit" type="button" onClick={logout} disabled={busy}>
               {busy ? 'Signing out…' : 'Sign out'}
             </button>
