@@ -70,7 +70,9 @@ def _validate_locator(
         match = any(
             int(marker.get("source_page", -1)) == page
             and _normalise_label(marker.get("marker")) == _normalise_label(field)
-            and marker.get("value") is not None
+            and isinstance(marker.get("value"), (int, float))
+            and not isinstance(marker.get("value"), bool)
+            and math.isfinite(float(marker.get("value")))
             for marker in item.get("markers", [])
         )
         return {**common, "page": page, "field": field.strip()} if match else None
@@ -89,11 +91,17 @@ def _validate_locator(
             return None
         if feature in channel.get("bands", {}):
             band = channel["bands"][feature]
-            if not band.get("resolvable") or band.get("relative_percent") is None:
+            percentage = band.get("relative_percent")
+            if (
+                not band.get("resolvable")
+                or not isinstance(percentage, (int, float))
+                or isinstance(percentage, bool)
+                or not math.isfinite(float(percentage))
+            ):
                 return None
         elif feature in _EEG_SCALAR_FEATURES:
             value = channel.get(feature)
-            if not isinstance(value, (int, float)) or isinstance(value, bool):
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(float(value)):
                 return None
         else:
             return None
