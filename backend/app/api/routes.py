@@ -5,7 +5,8 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_completed_onboarding, require_csrf, require_researcher
@@ -19,8 +20,6 @@ from app.services.eeg_mne import analyze_eeg_mne_file
 from app.services.eeg_mat import analyze_eeg_mat
 from app.services.mri import inspect_mri_file
 from app.services.blood import extract_blood_report_pdf
-from app.services.research_copilot import answer_research_question
-from app.schemas.research import ResearchQuestion
 
 router = APIRouter()
 
@@ -28,11 +27,20 @@ ALLOWED = {".pdf", ".png", ".jpg", ".jpeg", ".csv", ".edf", ".nii", ".gz", ".dcm
 
 
 @router.get("/health")
-async def health():
+def health(db: Session = Depends(get_db)):
+    """Report backend feature flags and verify that the configured database answers a lightweight query."""
+    database_status = "ok"
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        db.rollback()
+        database_status = "unavailable"
+
     return {
-        "status": "ok",
+        "status": "ok" if database_status == "ok" else "degraded",
         "service": "neuroweave-api",
         "environment": settings.app_env,
+        "database": database_status,
         "uploads_enabled": settings.enable_uploads,
         "eeg_analysis_enabled": settings.enable_eeg_analysis,
         "research_inspection_enabled": settings.enable_research_inspection,
@@ -458,23 +466,3 @@ async def extract_blood_report(
         }
     finally:
         await file.close()
-
-
-@router.post("/research/ask", tags=["research"])
-async def research_copilot(
-    payload: ResearchQuestion,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_researcher),
-    _: None = Depends(require_csrf),
-):
-    """Answer only from a Researcher account's own private evidence."""
-    try:
-        return await answer_research_question(
-            db=db,
-            user=user,
-            question=payload.question,
-            file_ids=payload.file_ids,
-            sample_rate_hz=payload.sample_rate_hz,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc

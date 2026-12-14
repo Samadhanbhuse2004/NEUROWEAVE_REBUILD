@@ -4,7 +4,10 @@ A student-led, educational neuroscience research platform focused on organizing 
 
 ## Dual-workspace direction
 - Open the [Workspace Hub](https://neuroweave-rebuild.vercel.app/workspaces) to explore the two user journeys.
-- Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance, safety gates and delivery milestones.\n- Read the [Platform Reliability Roadmap](docs/PLATFORM_RELIABILITY_ROADMAP.md) for the current authentication entry flow, upload/storage constraints, OAuth prerequisites and AI/ML/NLP research plan.
+- Read the [Step-by-step User Guide](docs/USER_GUIDE.md) for practical examples, accepted formats, outputs and current restrictions.
+- Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance and safety gates.
+- Read the [Platform Reliability Roadmap](docs/PLATFORM_RELIABILITY_ROADMAP.md) for authentication, database and storage constraints.
+- Read [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md) for Google, GitHub and LinkedIn OAuth configuration.
 - The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
 - The Vercel production demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
 
@@ -40,9 +43,9 @@ The migration `8c4f2d9a1b70` adds account type, organizations, memberships and a
 - EEG workspace with an illustrative waveform and authenticated CSV, EDF/EDF+ and BrainVision ZIP band-power analysis API.
 - MRI workspace with authenticated NIfTI/DICOM metadata inspection and temporary axial, coronal and sagittal central-slice previews.
 - Blood analytics workspace with authenticated PDF text extraction, unit/reference interval capture and source-page provenance.
-- Medical Vault with authenticated private uploads, owner-only file listing/download/delete and path-boundary checks.
+- Medical Vault with owner-scoped file management APIs. Uploads are intentionally disabled in the hosted free-tier configuration until durable storage is available.
 - Research library links for MNE-Python, OHIF, Orthanc and PhysioNet.
-- Model/tool registry and project team page.
+- Research Library and project Team & Mission pages.
 
 ## EEG CSV research analysis
 
@@ -110,16 +113,6 @@ Stored files use UUID-based server filenames, are never served from the frontend
 
 The vault is not production-ready for identifiable medical records: object-store encryption, backups, retention/consent controls, append-only access auditing, malware scanning, rate limiting and a privacy/security review remain required.
 
-## Research Copilot (optional local LLM)
-
-Endpoint: POST /api/v1/research/ask. The request can specify a question, up to 10 file IDs from the signed-in user's private vault, and a sampling rate when selected EEG CSVs need analysis. The API enforces file ownership; another user's asset IDs are rejected.
-
-The copilot builds bounded, structured evidence from private PDF lab reports, EEG CSV/EDF and MRI NIfTI/DICOM sources. It does not send original files, patient names, DICOM headers, raw PDF text or filenames to the language model. The local model receives only structured summaries. PDF lab evidence retains source page numbers; EEG/MRI evidence retains file references. Citation syntax is checked against the evidence set and returned as valid/missing/invalid; citation checking does not prove that a model's reasoning is correct.
-
-LLM generation is disabled by default. To enable a trusted Ollama service, set OLLAMA_BASE_URL, OLLAMA_MODEL and OLLAMA_TIMEOUT_SECONDS in the backend environment. Keep this endpoint private to the backend network; never accept a model URL from a browser request. If the service is not configured or unavailable, the API returns evidence and a clear status without fabricating an AI answer.
-
-The copilot is for educational research support only. It must not be used to diagnose, predict seizures, recommend treatment or replace qualified clinical interpretation. The current backend extracts structured summaries; it does not run semantic embeddings, vector search or cross-session longitudinal reasoning.
-
 ## Important boundary
 This is an educational research prototype, not a production medical-record system or a clinically validated device. The module overview now points to each dedicated analyzer, removing the disconnected local-only file queue. The EEG, MRI and Blood analyzers transmit one selected file to authenticated endpoints for temporary processing; they do not save those files. Persistent Vault uploads are a separate owner-scoped workflow. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
 
@@ -150,8 +143,7 @@ Open http://localhost:3000.
 - MNE-Python 1.13.2 + SciPy for EDF/EDF+ ingestion and Welch PSD research summaries
 - NiBabel 5.5.0 + pydicom 3.0.2 for NIfTI and DICOM metadata/slice-preview inspection
 - pypdf 7.3.1 for searchable PDF lab-result extraction with source-page tracking
-- Optional operator-configured Ollama local model for evidence-grounded research Q&A
-- Planned: PostgreSQL-backed records, private object storage, Ollama and DICOMweb/OHIF
+- PostgreSQL-backed accounts, private object storage and DICOMweb/OHIF are separate infrastructure milestones.
 
 ## Authentication prototype
 The backend provides `POST /api/v1/auth/register`, `POST /api/v1/auth/login`,
@@ -182,7 +174,6 @@ real patient data.
 5. Add validated EEG preprocessing pipelines (reference selection, filtering, artifact review and reproducible experiment records) across CSV, EDF and BrainVision.
 6. Extend MRI preview into a validated multi-planar viewer with image registration and dedicated DICOMweb/OHIF integration.
 7. Expand the optional scanned-report OCR workflow with additional real-world document fixtures and image-quality validation; maintain OCR confidence reporting and mandatory human verification.
-8. Add a local AI service through Ollama with explicit model/version and safety boundaries.
 9. Add deployment hardening, backups and accessibility.
 
 The GitHub Pages workflow builds and publishes the static export from frontend/. The FastAPI backend must be deployed separately; configure the NEXT_PUBLIC_API_URL repository variable and backend CORS/session settings to connect the two.
@@ -197,18 +188,13 @@ Expected Render resource compute/database cost: **US$0** while both resources re
 The API processes EEG/MRI/Blood files temporarily and does not retain them. Vault uploads and OCR are disabled in this free profile. Use only synthetic or de-identified test data; this is not a production medical-record system.
 
 
-## Role-aware AI Assistant and saved chat history
+## Current feature scope
 
-The `/assistant` workspace provides a shared chat interface with server-selected instructions based on the authenticated account type:
-- Patient / Individual accounts receive general neurological and health-literacy explanations, help preparing clinician questions, and clear medical-safety boundaries. It does not diagnose, predict seizures, prescribe or change medicines, or interpret private files as a clinical conclusion.
-- Lab / Researcher accounts receive support for reproducible methods, EEG/MRI workflows, data quality, statistics, model evaluation and research software. It does not generate patient-specific clinical decisions.
-- The backend determines the role from the signed-in user record; the browser cannot choose a more privileged role in the chat request.
-- `GET /api/v1/assistant/history` returns only the current user's messages. `POST /api/v1/assistant/chat` stores user and assistant/system messages. `DELETE /api/v1/assistant/history` clears only the current user's history and requires CSRF verification.
-- Chat history is stored in the `assistant_chat_messages` PostgreSQL table. Alembic revision `9bd7a4c1e2f0` is applied automatically by the backend Docker startup command.
+The active product navigation contains Overview, Workspace Hub, Patient Workspace, Lab Management, EEG Signal Lab, MRI Research Lab, Blood Analytics, Medical Vault, Research Library, User Guide, Team & Mission and Account. AI Assistant and Research Copilot have been removed from the active frontend and backend API.
 
-AI generation requires explicit per-message consent. When selected, the current message and up to 12 earlier user/assistant messages may be sent to the configured AI provider; with consent off, chat history is saved but no model is called. The authenticated GET /api/v1/assistant/status endpoint exposes a non-secret configuration state. The Assistant uses an OpenAI-compatible endpoint when both AI_API_BASE_URL and AI_API_KEY are set, or falls back to a trusted private Ollama service (OLLAMA_BASE_URL, OLLAMA_MODEL). A partial OpenAI-compatible configuration is reported as incomplete. The API key and provider URL are never supplied by the browser. Individual model requests are capped at 45 seconds to remain within the current Vercel API proxy timeout. When no model is configured or the provider is unavailable, the API saves the message and returns an explicit status instead of pretending an AI answer was generated.
+Historical assistant chat tables/migrations are retained in the database schema for backwards-compatible data preservation; there is no active application route or API to read or write those records.
 
-For exact Google Cloud OAuth Web Client setup, Render environment variables, the Vercel callback URI and AI provider troubleshooting, see [Google OAuth and AI Assistant setup](docs/GOOGLE_OAUTH_AND_AI_SETUP.md).
+For a practical walkthrough of each module, see [docs/USER_GUIDE.md](docs/USER_GUIDE.md). For social sign-in setup, see [docs/SOCIAL_LOGIN_SETUP.md](docs/SOCIAL_LOGIN_SETUP.md).
 
 ## Current hosting layout
 
@@ -217,7 +203,7 @@ For exact Google Cloud OAuth Web Client setup, Render environment variables, the
 - The Vercel frontend uses same-origin `/api/v1` requests. Dedicated Route Handlers proxy authentication and ordinary API requests to Render, forward the HTTP-only session cookie, and mark API responses `private, no-store`. Larger multipart endpoints (EEG, MRI, Blood and Vault uploads) use narrowly scoped Next.js rewrites directly to Render so file bodies do not pass through a Vercel Function. The API origin defaults are in source so an empty environment does not produce a false "backend not configured" state.
 - The previous GitHub Pages URL is now a redirect to the Vercel production site; it is not the application hosting target.
 
-The Render Blueprint is deliberately free-tier and prototype-only. It provisions a free PostgreSQL database, disables durable Vault uploads (`ENABLE_UPLOADS=false`) and does not provide production backups or a persistent private file store. Render's free PostgreSQL plan can expire; do not treat it as long-term storage. Confirm that the Render service has completed its latest deployment and that `DATABASE_URL` is healthy before relying on stored accounts or chat history. Do not enable private medical-file uploads without durable encrypted storage, backup/restore testing, access auditing, retention controls and a privacy/security review.
+The Render Blueprint is deliberately free-tier and prototype-only. It provisions a free PostgreSQL database, disables durable Vault uploads (`ENABLE_UPLOADS=false`) and does not provide production backups or a persistent private file store. Render's free PostgreSQL plan can expire; do not treat it as long-term storage. Confirm that the Render service has completed its latest deployment and that `DATABASE_URL` is healthy before relying on stored accounts or metadata. Do not enable private medical-file uploads without durable encrypted storage, backup/restore testing, access auditing, retention controls and a privacy/security review.
 
 ## First-visit onboarding and social sign-in
 
@@ -230,4 +216,4 @@ The Render Blueprint is deliberately free-tier and prototype-only. It provisions
   - LinkedIn: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback`
 - Set `PUBLIC_APP_ORIGIN=https://neuroweave-rebuild.vercel.app` and all relevant `*_CLIENT_ID` / `*_CLIENT_SECRET` values. The OAuth account migration is `4b1a8f0c2d77`; the Docker startup command applies Alembic migrations before the API starts.
 - OAuth provider identity and verified email are stored in the `oauth_accounts` table. Access and refresh tokens are not stored. New OAuth users are sent to the same workspace-choice onboarding as email registrants.
-- The account page checks provider readiness before presenting sign-in buttons. Provider-status network failures are shown separately from missing credentials and can be retried. Google uses the Google identity mark (not the Chrome browser mark). The OAuth buttons remain disabled until the matching credentials exist; each provider application and exact callback URL must be configured by its owner. See [Google OAuth and AI Assistant setup](docs/GOOGLE_OAUTH_AND_AI_SETUP.md).
+- The Account page checks provider readiness. Unconfigured Google/GitHub/LinkedIn buttons open provider-specific instructions showing missing backend variables and the exact callback URL; a provider becomes a sign-in link only after credentials are configured. Google uses the Google identity mark, not the Chrome browser mark. See [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md).

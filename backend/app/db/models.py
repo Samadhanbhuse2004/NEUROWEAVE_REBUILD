@@ -129,6 +129,7 @@ class AuditEvent(Base):
 
 class FileAsset(Base):
     __tablename__ = "file_assets"
+    __table_args__ = (Index("ix_file_assets_user_created", "user_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
@@ -145,6 +146,7 @@ class FileAsset(Base):
 
 class Analysis(Base):
     __tablename__ = "analyses"
+    __table_args__ = (Index("ix_analyses_user_created", "user_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     file_id: Mapped[int] = mapped_column(ForeignKey("file_assets.id"), index=True)
@@ -157,21 +159,5 @@ class Analysis(Base):
     user: Mapped["User"] = relationship(back_populates="analyses")
 
 
-class AssistantChatMessage(Base):
-    """Per-user assistant chat record persisted for authenticated account sessions."""
-
-    __tablename__ = "assistant_chat_messages"
-    __table_args__ = (
-        Index("ix_assistant_chat_user_created", "user_id", "created_at"),
-    )
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
-    account_type: Mapped[str] = mapped_column(String(20), nullable=False)
-    speaker: Mapped[str] = mapped_column(String(16), nullable=False)
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    model_status: Mapped[str] = mapped_column(String(32), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+# Historical assistant_chat_messages rows are intentionally retained in the
+# database for data preservation, but the assistant API/model is no longer active.

@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     enable_research_inspection: bool = False
     enable_ocr: bool = False
     database_url: str = "postgresql+psycopg://localhost/neuroweave_dev"
+    db_pool_size: int = Field(default=5, ge=1, le=20)
+    db_max_overflow: int = Field(default=5, ge=0, le=20)
+    db_pool_timeout_seconds: int = Field(default=30, ge=5, le=120)
     jwt_secret: str = "dev-only-change-me"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
@@ -32,16 +35,6 @@ class Settings(BaseSettings):
     linkedin_client_id: str | None = None
     linkedin_client_secret: str | None = None
 
-    # Optional OpenAI-compatible chat completion endpoint; never supplied by the browser.
-    ai_api_base_url: str | None = None
-    ai_api_key: str | None = None
-    ai_model: str = "gpt-4o-mini"
-
-    # Optional private Ollama runtime, used when no compatible API endpoint is configured.
-    ollama_base_url: str | None = None
-    ollama_model: str = "qwen2.5:7b"
-    ollama_timeout_seconds: int = Field(default=90, ge=5, le=300)
-
     @field_validator("database_url")
     @classmethod
     def _psycopg_driver(cls, v: str) -> str:
@@ -49,11 +42,6 @@ class Settings(BaseSettings):
             if v.startswith(prefix):
                 return "postgresql+psycopg://" + v[len(prefix):]
         return v
-
-    @field_validator("ai_api_base_url")
-    @classmethod
-    def _strip_ai_base_url(cls, v: str | None) -> str | None:
-        return v.strip().rstrip("/") if v else None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -11,7 +11,7 @@ NEUROWEAVE is an educational and research software prototype for organising neur
 The platform has two distinct workspace experiences:
 
 - **Patient / Individual:** organise a person's own records over time, understand what source documents state, and prepare a source-linked review pack for a clinician.
-- **Lab / Researcher:** manage de-identified datasets, batch processing, cohorts, annotations, model experiments and reproducible research outputs.
+- **Lab / Researcher:** manage de-identified datasets, batch processing, cohorts, annotations, reproducible signal/image analyses and documented research outputs.
 
 Both journeys use the same modality adapters and evidence model, but they must not share data by default.
 
@@ -25,7 +25,6 @@ The current codebase already includes:
 - EEG analysis routes for supported research formats.
 - MRI NIfTI/DICOM inspection with technical metadata and orthogonal slice previews.
 - Blood-report PDF extraction with source-page references and manual-verification caveats.
-- An optional local Research Copilot that receives bounded structured evidence.
 
 Important current limitations:
 
@@ -109,7 +108,7 @@ Every extracted or derived item should carry:
 - quality flags and extraction confidence, with a note that confidence is not an accuracy guarantee;
 - reviewer status and reviewer timestamp.
 
-The platform should keep source content, deterministic extraction, model-generated explanation and human-confirmed interpretation as separate record types.
+The platform keeps source content, deterministic extraction and human-confirmed interpretation as separate record types.
 
 ## 5. Authorization and data model target
 
@@ -139,13 +138,13 @@ For each generated observation:
 
 1. Require one or more evidence references.
 2. Verify that the references exist and belong to the current user/tenant.
-3. Preserve the distinction between source fact, algorithmic feature and LLM paraphrase.
+3. Preserve the distinction between source fact, deterministic algorithmic feature and human-reviewed note.
 4. Mark conflicts, missing modalities and unsupported questions explicitly.
 5. Abstain when evidence is insufficient; never fill gaps with plausible medical claims.
 6. Keep model name/version, prompt/pipeline version and timestamp for reproducibility.
 7. Do not generate diagnosis, seizure prediction, treatment or prognosis claims.
 
-An LLM citation checker verifies reference syntax and membership, not clinical correctness. Clinical use would require appropriate external validation, governance and regulatory assessment before any claim of intended use.
+The current product does not expose a generative-AI assistant or copilot. Extracted values and technical previews are deterministic outputs that still require human review.
 
 ## 7. Security and privacy gates before real patient data
 

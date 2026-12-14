@@ -222,6 +222,7 @@ class EegAnalysisApiTests(unittest.TestCase):
         self.assertIn("research_inspection_enabled", response.json())
         self.assertIn("uploads_enabled", response.json())
         self.assertIn("ocr_enabled", response.json())
+        self.assertEqual(response.json()["database"], "ok")
 
     def test_cors_allows_cross_origin_vault_delete_preflight(self):
         response = self.client.options(

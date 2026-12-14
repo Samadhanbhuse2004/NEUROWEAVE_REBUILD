@@ -25,7 +25,7 @@ async function proxyApi(request: Request, context: RouteContext): Promise<Respon
   }
 
   // Auth has a dedicated, stricter route handler. This catch-all is for the
-  // remaining versioned API endpoints (assistant, EEG/MRI, research, etc.).
+  // remaining versioned API endpoints (EEG/MRI/Blood, Vault and workspaces).
   if (path[0] === "auth") {
     return Response.json({ detail: "Authentication requests must use the auth proxy." }, { status: 404 });
   }
@@ -37,7 +37,10 @@ async function proxyApi(request: Request, context: RouteContext): Promise<Respon
   headers.delete("content-length");
   headers.delete("connection");
   headers.delete("accept-encoding");
-  // This is a server-to-server request. Do not forward a browser Origin header;\n  // CSRF is verified by the backend using the first-party session token.\n  headers.delete("origin");\n
+  // This is a server-to-server request. Do not forward a browser Origin header.
+  // Cookie-authenticated writes are verified with the CSRF token by FastAPI.
+  headers.delete("origin");
+
   const hasBody = !["GET", "HEAD"].includes(request.method);
   const body = hasBody ? await request.arrayBuffer() : undefined;
 

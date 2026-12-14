@@ -297,16 +297,26 @@ def _user_for_oauth_identity(
 
 @router.get("/providers")
 def list_oauth_providers():
-    return {
-        "providers": [
-            {
-                "id": provider,
-                "label": {"google": "Google", "github": "GitHub", "linkedin": "LinkedIn"}[provider],
-                "configured": _provider_credentials(provider) is not None,
-            }
-            for provider in OAUTH_PROVIDERS
-        ]
+    environment_names = {
+        "google": ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"),
+        "github": ("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"),
+        "linkedin": ("LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"),
     }
+    providers = []
+    for provider, config in OAUTH_PROVIDERS.items():
+        missing = []
+        if not getattr(settings, config["client_id_attr"], None):
+            missing.append(environment_names[provider][0])
+        if not getattr(settings, config["client_secret_attr"], None):
+            missing.append(environment_names[provider][1])
+        providers.append({
+            "id": provider,
+            "label": {"google": "Google", "github": "GitHub", "linkedin": "LinkedIn"}[provider],
+            "configured": not missing,
+            "missing_environment_variables": missing,
+            "callback_url": _callback_url(provider),
+        })
+    return {"providers": providers}
 
 
 @router.get("/connections")

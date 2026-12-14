@@ -68,18 +68,12 @@ Before enabling Vault uploads:
 - For MRI, keep technical metadata and previews separate from radiological interpretation; support DICOM series validation and orientation checks.
 - For EEG, validate sampling rate, channel labels, units, montage and annotations; show artifact/quality flags and processing parameters.
 
-## AI, ML, NLP and data-science research
+## Current product scope after AI removal
 
-Build a reproducible research pipeline, not a diagnostic chatbot:
-1. Dataset registry with source, license, de-identification status, inclusion criteria and data dictionary.
-2. Patient-level (not window-level) train/validation/test splits to prevent leakage; keep external-site validation separate.
-3. Baseline models first: logistic regression, random forest and gradient boosting, then calibrated deep-learning baselines only when the dataset supports them.
-4. Report sensitivity, specificity, precision, recall, F1, AUROC/AUPRC, calibration, confidence intervals and subgroup performance; publish confusion matrices and error analysis.
-5. Use MNE-Python for EEG preprocessing and documented feature extraction; record filters, reference, sampling rate and artifact handling.
-6. MRI research should start with public, licensed, de-identified datasets and validated segmentation/registration libraries. Do not train on private patient files without explicit consent and governance.
-7. Blood-report NLP should combine OCR/text extraction with schema validation, unit normalization, reference-range provenance and confidence; never silently convert ambiguous values.
-8. Research Copilot should retrieve only the signed-in user's authorized evidence, cite source files/pages, state uncertainty and refuse diagnosis, prognosis, seizure prediction or treatment decisions.
-9. Every model needs a model card: intended research use, prohibited use, training data, limitations, metrics, bias assessment and version.
+- The active application has no AI Assistant, Research Copilot, LLM endpoint or model-provider configuration.
+- EEG, MRI and Blood modules run their documented deterministic technical processing or extraction pipeline only.
+- Any future advanced analysis feature would need a separate product decision, validation plan, privacy review and explicit approval before it is added.
+- Research work in this prototype should focus on source quality, reproducible processing parameters, dataset licences, patient-level separation, provenance and manual review.
 
 ## Acceptance checklist
 
@@ -92,7 +86,7 @@ Build a reproducible research pipeline, not a diagnostic chatbot:
 - [ ] Uploads remain visibly disabled until durable private storage is configured.
 - [ ] Upload/list/download/delete survive redeploy and restore tests before production use.
 - [ ] All file processing reports whether content was stored or temporarily processed.
-- [ ] AI/ML results are reproducible, versioned, evidence-linked and explicitly non-clinical.
+- [ ] EEG/MRI/Blood technical outputs retain parser version, processing parameters, source provenance and human-review status.
 - [ ] Automated frontend build, backend tests, dependency audit and security checks pass.
 
 ## References

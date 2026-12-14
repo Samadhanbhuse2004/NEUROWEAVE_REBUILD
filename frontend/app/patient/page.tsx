@@ -18,7 +18,7 @@ type VaultFile = {
   size_bytes: number;
   created_at: string;
 };
-type HealthStatus = { uploads_enabled?: boolean };
+type HealthStatus = { status?: string; database?: string; uploads_enabled?: boolean };
 
 const apiBase = API_BASE_URL;
 
@@ -81,7 +81,7 @@ export default function PatientWorkspacePage() {
         if (active) {
           setAccount(workspace);
           setFiles(result.files ?? []);
-          setUploadsEnabled(Boolean(health.uploads_enabled));
+          setUploadsEnabled(Boolean(health.uploads_enabled) && health.database !== 'unavailable' && health.status !== 'degraded');
         }
       } catch (reason) {
         if (active) setError(reason instanceof Error ? reason.message : 'Unable to load your personal workspace.');
@@ -190,7 +190,6 @@ export default function PatientWorkspacePage() {
           <section className={styles.tools}>
             <div><span className={styles.kicker}>NEXT STEPS</span><h2>Open a research tool</h2><p>These tools provide technical inspection or educational research summaries. They do not replace clinician interpretation.</p></div>
             <div className={styles.toolLinks}>
-              <Link href="/assistant"><HeartPulse size={16} /> Patient Learning Assistant</Link>
               <Link href="/vault"><FolderLock size={16} /> Medical Vault</Link>
               <Link href="/eeg"><Activity size={16} /> EEG Analyzer</Link>
               <Link href="/mri"><Scan size={16} /> MRI Inspector</Link>
