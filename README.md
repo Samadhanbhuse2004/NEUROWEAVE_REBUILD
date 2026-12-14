@@ -10,7 +10,6 @@ A student-led, educational neuroscience research platform focused on organizing 
 - Read [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md) for Google, GitHub and LinkedIn OAuth configuration.
 - The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
 - The Vercel production demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
-- The current application does not expose an AI Assistant or Research Copilot route. EEG/MRI/Blood results are deterministic technical processing outputs and require human review.
 
 ## Patient personal-record dashboard
 
