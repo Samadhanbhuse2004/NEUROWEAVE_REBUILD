@@ -88,7 +88,7 @@ class MriInspectionApiTests(unittest.TestCase):
         self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
 
         with self.session_factory() as db:
-            db.add(User(email="mri-api@example.com", hashed_password="test-hash", account_type="researcher"))
+            db.add(User(email="mri-api@example.com", hashed_password="test-hash", account_type="researcher", onboarding_completed=True))
             db.commit()
 
         def override_get_db():
