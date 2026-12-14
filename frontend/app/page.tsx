@@ -4,23 +4,13 @@ import styles from './public-home.module.css';
 const workspaces = [
   {
     href: '/eeg', number: '01', tag: 'SIGNAL WORKSPACE', title: 'EEG Signal Lab',
-    description: 'Load a generated multi-channel waveform, inspect an explicitly labelled quality heuristic and export sample CSV reports before using the separate backend analyzer.',
-    status: 'Interactive synthetic demo', tone: 'mint',
+    description: 'Upload real EEG recordings, inspect recorded waveforms, review signal-quality heuristics and export reproducible analysis summaries.',
+    status: 'EEG analysis workspace', tone: 'mint',
   },
   {
-    href: '/mri', number: '02', tag: 'IMAGING WORKSPACE', title: 'MRI Research Lab',
-    description: 'Load three illustrative slice views with generated dimensions and toy SNR. This does not render or interpret a real MRI volume.',
-    status: 'Synthetic 3-plane demo', tone: 'blue',
-  },
-  {
-    href: '/blood', number: '03', tag: 'LAB DATA WORKSPACE', title: 'Blood Analytics',
-    description: 'Load an invented CBC table and hemoglobin trend chart; verify that all sample values are synthetic and not a health record.',
-    status: 'Synthetic sample data', tone: 'gold',
-  },
-  {
-    href: '/vault', number: '04', tag: 'RECORD ORGANISATION', title: 'Medical Vault',
-    description: 'Preview the record organisation workflow. This public build does not provide private cloud storage for medical files.',
-    status: 'Local preview only', tone: 'violet',
+    href: '/vault', number: '02', tag: 'RECORD ORGANISATION', title: 'Medical Vault',
+    description: 'Review the record organisation workflow. Private cloud storage availability depends on the connected backend configuration.',
+    status: 'Account-scoped records', tone: 'violet',
   },
 ];
 
