@@ -2,15 +2,13 @@
 
 import EegSignalLab from "./eeg-signal-lab";
 import EegCsvAnalyzer from "./eeg-csv-analyzer";
-import MriInspector from "./mri-inspector";
-import BloodReportInspector from "./blood-report-inspector";
 import MedicalVault from "./medical-vault";
 import ResearchSampleDemos from "./research-sample-demos";
 import {
-  Activity, CheckCircle2, FileText, Info, Scan, ShieldCheck, UploadCloud
+  Activity, CheckCircle2, FileText, Info, ShieldCheck, UploadCloud
 } from 'lucide-react';
 
-type Kind = 'eeg' | 'mri' | 'blood' | 'vault';
+type Kind = 'eeg' | 'vault';
 type Metric = { label: string; value: string; note: string };
 type Props = {
   kind: Kind;
@@ -29,18 +27,6 @@ const WORKFLOWS: Record<Kind, { title: string; detail: string }[]> = {
     { title: 'Analyze', detail: 'Run the documented pipeline' },
     { title: 'Review', detail: 'Verify plots and metrics' },
   ],
-  mri: [
-    { title: 'Import volume', detail: 'NIfTI or one MR DICOM series' },
-    { title: 'Inspect', detail: 'Validate image and metadata' },
-    { title: 'Preview', detail: 'Review three orthogonal slices' },
-    { title: 'Verify', detail: 'Check dimensions and spacing' },
-  ],
-  blood: [
-    { title: 'Select PDF', detail: 'Choose a laboratory report' },
-    { title: 'Extract', detail: 'Read supported numeric rows' },
-    { title: 'Trace source', detail: 'Check page, unit and interval' },
-    { title: 'Confirm', detail: 'Manually verify every value' },
-  ],
   vault: [
     { title: 'Upload', detail: 'Add a file to private storage' },
     { title: 'Organize', detail: 'Keep document context' },
@@ -51,8 +37,6 @@ const WORKFLOWS: Record<Kind, { title: string; detail: string }[]> = {
 
 export default function ModuleWorkspace(props: Props) {
   const isEeg = props.kind === 'eeg';
-  const isMri = props.kind === 'mri';
-  const isBlood = props.kind === 'blood';
   const isVault = props.kind === 'vault';
   const showOverviewCards = isEeg || isVault;
 
@@ -71,10 +55,6 @@ export default function ModuleWorkspace(props: Props) {
         <Info size={16} />
         {isEeg ? (
           <span><b>Research mode:</b> the overview waveform is synthetic. The analyzer processes supported EEG files temporarily; source recordings are not saved to the Vault.</span>
-        ) : isMri ? (
-          <span><b>MRI research mode:</b> choose a NIfTI volume, one DICOM image, or a ZIP containing exactly one MR series. The inspector returns technical metadata and central-slice previews only; it does not interpret scans.</span>
-        ) : isBlood ? (
-          <span><b>Blood research mode:</b> choose a text-searchable laboratory PDF. Only supported numeric rows are extracted; every value, unit and reference interval must be checked against the original report.</span>
         ) : isVault ? (
           <span><b>Vault demo mode:</b> hosted uploads are disabled until durable private storage is configured. The sample file labels are placeholders, not stored records.</span>
         ) : (
@@ -129,7 +109,7 @@ export default function ModuleWorkspace(props: Props) {
 
             {isVault && (
               <div className="vault-benefits">
-                <div><CheckCircle2 size={17} /><span><b>Organize by test type</b><small>EEG, MRI, blood reports and prescriptions.</small></span></div>
+                <div><CheckCircle2 size={17} /><span><b>Organize by test type</b><small>EEG recordings and supporting research notes.</small></span></div>
                 <div><CheckCircle2 size={17} /><span><b>Keep source context</b><small>Document date, issuing lab and report notes.</small></span></div>
                 <div><CheckCircle2 size={17} /><span><b>Private by design</b><small>Authentication and protected storage are required before real uploads.</small></span></div>
               </div>
@@ -138,12 +118,8 @@ export default function ModuleWorkspace(props: Props) {
         </div>
       )}
 
-      {isEeg && <ResearchSampleDemos kind="eeg" />}
-      {isMri && <ResearchSampleDemos kind="mri" />}
-      {isBlood && <ResearchSampleDemos kind="blood" />}
+      {isEeg && <ResearchSampleDemos />}
       {isEeg && <EegCsvAnalyzer />}
-      {isMri && <MriInspector />}
-      {isBlood && <BloodReportInspector />}
       {isVault && <MedicalVault />}
 
       <section className="workflow-strip" aria-label="Workflow steps">

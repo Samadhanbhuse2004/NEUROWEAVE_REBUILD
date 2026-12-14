@@ -20,14 +20,9 @@ const workspaces = [
 
 const publicTools = [
   {
-    href: '/research-lab/index.html', tag: 'RESEARCH + ANALYTICS', title: 'Research Lab',
-    description: 'A browser-based research demo with synthetic EEG features, basic statistics, evidence notes and research resources.',
-    meta: 'Synthetic data · Browser demo', icon: '⌁',
-  },
-  {
-    href: '/workspace/index.html', tag: 'DOCUMENT REVIEW', title: 'Report Workspace',
-    description: 'Inspect supported report text and technical file metadata in the browser. Extraction can be incomplete and needs source checking.',
-    meta: 'Local processing · No diagnosis', icon: '▤',
+    href: '/research', tag: 'EEG RESEARCH + ANALYTICS', title: 'Research Library',
+    description: 'Explore EEG signal-processing references, research datasets and source-aware review tools.',
+    meta: 'EEG-focused · Research resources', icon: '⌁',
   },
   {
     href: '/awareness/index.html', tag: 'PUBLIC EDUCATION', title: 'Epilepsy Awareness',

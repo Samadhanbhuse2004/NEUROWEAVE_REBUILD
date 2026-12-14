@@ -89,8 +89,9 @@ export default function ResearchCopilot() {
           ? 'Sign in from the Account page to use your private research sources.'
           : payload.detail || 'Could not load private files.');
       }
-      setFiles(payload.files || []);
-      setSelectedIds(current => current.filter(id => (payload.files || []).some(file => file.id === id)));
+      const eegFiles = (payload.files || []).filter(file => /\.(csv|edf)$/i.test(file.original_name));
+      setFiles(eegFiles);
+      setSelectedIds(current => current.filter(id => eegFiles.some(file => file.id === id)));
       setError('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to load private files.');
@@ -196,7 +197,7 @@ export default function ResearchCopilot() {
         <div className={styles.headingCopy}>
           <span className={styles.eyebrow}>EVIDENCE-FIRST · OPTIONAL LOCAL LLM</span>
           <h2 id="research-copilot-title">Research Copilot</h2>
-          <p>Ask questions about your selected private EEG, MRI and laboratory sources. Evidence is retrieved before any model is called.</p>
+          <p>Ask questions about supported EEG recordings in your private Vault. Evidence is retrieved before any model is called.</p>
         </div>
         <button className={styles.refresh} type="button" onClick={() => void loadFiles()} disabled={loadingFiles || busy} aria-label="Refresh private sources">
           <RefreshCw size={14} />
@@ -209,7 +210,7 @@ export default function ResearchCopilot() {
           {loadingFiles ? (
             <p className={styles.empty}>Loading private vault…</p>
           ) : files.length === 0 ? (
-            <p className={styles.empty}>No private files found. Upload de-identified research files in the Medical Vault first.</p>
+            <p className={styles.empty}>No supported EEG CSV or EDF recordings found in your private Vault.</p>
           ) : (
             <div className={styles.sourceList}>
               {files.map(file => (
@@ -251,7 +252,7 @@ export default function ResearchCopilot() {
             onChange={event => setQuestion(event.target.value)}
             maxLength={1200}
             rows={3}
-            placeholder="Example: Summarize the extracted hemoglobin and sodium values and show which report pages contain them."
+            placeholder="Example: Summarize the EEG channel statistics and band-power results from this recording."
           />
           <small>{question.length}/1200</small>
         </label>

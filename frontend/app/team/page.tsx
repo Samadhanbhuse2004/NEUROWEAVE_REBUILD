@@ -6,7 +6,7 @@ const team = [
     initials: 'SB',
     name: 'Samadhan Bhuse',
     role: 'PROJECT LEAD · AI & BACKEND',
-    description: 'Project direction, AI/ML research prototyping, FastAPI backend engineering and integration across the EEG, MRI and laboratory workflows.',
+    description: 'Project direction, AI/ML research prototyping, FastAPI backend engineering and integration across the EEG signal-processing and research workflows.',
     github: 'https://github.com/Samadhanbhuse2004',
     linkedin: 'https://www.linkedin.com/in/samadhanbhuse2004',
   },

@@ -210,7 +210,7 @@ export default function MedicalVault() {
         </button>
       </div>
 
-      <BackendStatus feature="vault" />
+      <BackendStatus />
       {!uploadsEnabled && (
         <div className={styles.demoNotice} role="status">
           <b>DEMO MODE — UPLOAD DISABLED</b>
@@ -225,10 +225,10 @@ export default function MedicalVault() {
             type="file"
             multiple
             disabled={busy || !uploadsEnabled}
-            accept=".pdf,.png,.jpg,.jpeg,.csv,.edf,.nii,.nii.gz,.dcm,.zip,.gz"
+            accept=".csv,.edf,.bdf,.fif,.fif.gz,.set,.mat,.vhdr,.eeg,.vmrk,.zip"
             onChange={selectFiles}
           />
-          <small>{selected.length ? selected.map(file => file.name).join(', ') : 'PDF, CSV, EDF, NIfTI, DICOM, ZIP and image files · 20 MB each'}</small>
+          <small>{selected.length ? selected.map(file => file.name).join(', ') : 'EEG recordings only · CSV, EDF, BDF, FIF, SET, MAT and BrainVision ZIP · 20 MB each'}</small>
         </label>
         <button type="button" className={styles.submit} onClick={() => void uploadSelected()} disabled={busy || selected.length === 0 || !uploadsEnabled}>
           <UploadCloud size={14} /> {busy ? 'Working…' : uploadsEnabled ? 'Upload privately' : 'Demo Mode · Upload Disabled'}
@@ -272,11 +272,9 @@ export default function MedicalVault() {
 
       {!uploadsEnabled && (
         <section className={styles.demoFiles} aria-label="Illustrative demo files">
-          <div className={styles.listHeading}><b>Demo files · not stored</b><span>3 examples</span></div>
+          <div className={styles.listHeading}><b>Demo file · not stored</b><span>1 example</span></div>
           {[
             ['sample-eeg.csv', 'EEG / signal sample · synthetic CSV'],
-            ['sample-mri.nii', 'MRI / imaging example · placeholder only'],
-            ['sample-blood.pdf', 'Laboratory report example · placeholder only'],
           ].map(([name, detail]) => (
             <div className={styles.demoFile} key={name}>
               <span className={styles.fileIcon}><FileText size={17} /></span>
@@ -287,7 +285,7 @@ export default function MedicalVault() {
       )}
 
       <p className={styles.disclaimer}>
-        Stored Vault files are separate from temporary EEG, MRI and PDF inspection uploads. Access is restricted to the signed-in owner for list, download and delete. Do not upload identifiable patient records to this student research prototype. Production use still requires operational security review, encrypted backups, access audit logs and retention policies.
+        Stored Vault files are kept separate from temporary EEG analysis. Access is restricted to the signed-in owner for list, download and delete. Access is restricted to the signed-in owner for list, download and delete. Do not upload identifiable patient records to this student research prototype. Production use still requires operational security review, encrypted backups, access audit logs and retention policies.
       </p>
     </section>
   );
