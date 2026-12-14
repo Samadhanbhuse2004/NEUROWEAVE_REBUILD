@@ -38,11 +38,11 @@ type HealthResponse = { status?: string; ocr_enabled?: boolean };
 
 const apiBase = API_BASE_URL;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 53_000;
+const REQUEST_TIMEOUT_MS = 54_000;
 
 function describeUploadError(reason: unknown): string {
   if (reason instanceof Error && reason.name === 'TimeoutError') {
-    return 'PDF extraction timed out. The backend did not finish within 53 seconds. Try a smaller or shorter PDF, or retry when the API service is ready.';
+    return 'PDF extraction exceeded the 54-second response window. Try exporting only the laboratory-result pages as a searchable PDF, then retry.';
   }
   return reason instanceof Error ? reason.message : 'Unable to extract this report. Please try again.';
 }
@@ -187,7 +187,10 @@ export default function BloodReportInspector() {
           throw new Error('The backend has OCR disabled. Retry with the OCR option turned off.');
         }
         if (response.status === 503) {
-          throw new Error(payload.detail || 'PDF extraction is temporarily disabled by the backend operator.');
+          throw new Error(payload.detail || 'PDF extraction is temporarily unavailable on the backend.');
+        }
+        if (response.status === 504) {
+          throw new Error(payload.detail || 'The backend exceeded the PDF processing deadline. Try a shorter searchable PDF.');
         }
         throw new Error(payload.detail || 'Report extraction failed (HTTP ' + response.status + ').');
       }
