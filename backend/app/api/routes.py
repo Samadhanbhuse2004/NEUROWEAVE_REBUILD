@@ -21,6 +21,8 @@ from app.services.eeg_mne import analyze_eeg_mne_file
 from app.services.eeg_mat import analyze_eeg_mat
 from app.services.mri import inspect_mri_file
 from app.services.blood import extract_blood_report_pdf
+from app.schemas.research import ResearchQuestion
+from app.services.research_copilot import answer_research_question
 from app.services.vault_storage import (
     StorageError,
     StorageNotFound,
@@ -565,3 +567,23 @@ async def extract_blood_report(
         }
     finally:
         await file.close()
+
+
+@router.post("/research/ask", tags=["research"])
+async def research_copilot(
+    payload: ResearchQuestion,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_researcher),
+    _: None = Depends(require_csrf),
+):
+    """Answer only from evidence in the authenticated researcher's private Vault."""
+    try:
+        return await answer_research_question(
+            db=db,
+            user=user,
+            question=payload.question,
+            file_ids=payload.file_ids,
+            sample_rate_hz=payload.sample_rate_hz,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

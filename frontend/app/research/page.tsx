@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ResearchCopilot from '@/components/research-copilot';
 import { Activity, BookOpen, ExternalLink, FileSearch, Scan, ShieldCheck } from 'lucide-react';
 
 const resources = [
@@ -15,6 +16,7 @@ export default function Page() {
       <h1 className="page-title">Research Library</h1>
       <p className="page-intro">A curated starting point for the tools, formats and research practices behind the platform.</p>
       <div className="demo-banner"><ShieldCheck size={16} /><span>Use public datasets only when their license permits it. Never publish identifiable patient records or reports.</span></div>
+      <ResearchCopilot />
       <section className="resource-card" style={{ gridColumn: '1 / -1', marginTop: 16 }} aria-labelledby="aarav-case-title">
         <small>FICTIONAL TEACHING EXAMPLE · SYNTHETIC DATA ONLY</small>
         <h2 id="aarav-case-title">Aarav — Multimodal Research Case Study</h2>

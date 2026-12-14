@@ -216,3 +216,12 @@ The Render Blueprint is deliberately free-tier and prototype-only. It provisions
 - Set `PUBLIC_APP_ORIGIN=https://neuroweave-rebuild.vercel.app` and all relevant `*_CLIENT_ID` / `*_CLIENT_SECRET` values. The OAuth account migration is `4b1a8f0c2d77`; the Docker startup command applies Alembic migrations before the API starts.
 - OAuth provider identity and verified email are stored in the `oauth_accounts` table. Access and refresh tokens are not stored. New OAuth users are sent to the same workspace-choice onboarding as email registrants.
 - The Account page checks GitHub and LinkedIn readiness. Unconfigured buttons open provider-specific instructions showing missing backend variables and the exact callback URL; a provider becomes a sign-in link only after credentials are configured. See [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md).
+
+
+## Evidence-first Research Copilot
+
+The Research Library includes an optional Research Copilot for Lab / Researcher accounts. It retrieves bounded evidence from up to 10 files selected from the authenticated user's own private Vault, then optionally sends only the structured evidence and question to the operator-configured Ollama service.
+
+Supported evidence paths include laboratory PDF text extraction with page references, EEG CSV/EDF summaries, and MRI technical metadata. Private files are read through the configured local or S3-compatible Vault storage adapter; they are not made public by the Copilot. The endpoint requires a completed Researcher workspace and CSRF protection for cookie-authenticated requests.
+
+Configure `OLLAMA_BASE_URL`, `OLLAMA_MODEL` and `OLLAMA_TIMEOUT_SECONDS` on the backend to enable a model answer. With no Ollama URL configured, the service returns retrieved evidence without fabricating an AI answer. Model citations are checked against the supplied evidence and missing or invalid citations are flagged for human review. This is an educational research aid, not a medical device: it must not be used for diagnosis, prognosis, seizure prediction or treatment decisions. Verify every extracted value against its original source.
