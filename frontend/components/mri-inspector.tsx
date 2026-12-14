@@ -29,7 +29,7 @@ type CsrfResponse = { csrf_token: string };
 
 const apiBase = API_BASE_URL;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 50_000;
+const REQUEST_TIMEOUT_MS = 108_000;
 const SUPPORTED_MESSAGE = 'MRI accepts .nii, .nii.gz, .dcm, or a .zip containing exactly one MR DICOM series.';
 
 function isSupportedMriFile(name: string): boolean {
@@ -40,7 +40,7 @@ function isSupportedMriFile(name: string): boolean {
 
 function describeUploadError(reason: unknown): string {
   if (reason instanceof Error && reason.name === 'TimeoutError') {
-    return 'MRI inspection timed out. The backend did not finish within 50 seconds. Try a smaller NIfTI volume or a smaller single-series DICOM ZIP.';
+    return 'MRI inspection timed out. The backend did not finish within 108 seconds. The hosted service may be waking from idle; retry after its status shows connected, or use a smaller NIfTI volume / single-series DICOM ZIP.';
   }
   return reason instanceof Error ? reason.message : 'Unable to inspect this MRI file. Please try again.';
 }
@@ -115,7 +115,7 @@ export default function MriInspector() {
       const csrfResponse = await fetchWithTimeout(
         apiBase + '/auth/csrf',
         { credentials: 'include', cache: 'no-store' },
-        12_000,
+        75_000,
       );
       if (!csrfResponse.ok) {
         throw new Error(
@@ -131,7 +131,7 @@ export default function MriInspector() {
       const body = new FormData();
       body.append('file', file);
 
-      setStatus('Uploading and generating the three MRI slice previews…');
+      setStatus('Uploading and generating the three MRI slice previews… Large files or a sleeping free-tier API may take up to about two minutes. Keep this page open.');
       const response = await fetchWithTimeout(
         apiBase + '/mri/inspect',
         {
