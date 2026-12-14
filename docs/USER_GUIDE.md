@@ -16,15 +16,14 @@ This guide describes the features that are currently present in the repository a
 
 ### Social sign-in
 
-Google, GitHub and LinkedIn are supported by the backend OAuth flow, but each provider is disabled until both its Client ID and Client Secret have been added to the Render backend environment. Clicking a provider that is not configured shows the exact variable names and callback URL instead of pretending that authentication has started.
+The website displays GitHub and LinkedIn OAuth options. Each remains disabled until both its Client ID and Client Secret have been added to the Render backend environment. Google OAuth compatibility may remain in the backend, but its option is intentionally hidden from the website UI. Clicking a visible provider that is not configured shows the exact variable names and callback URL.
 
 | Provider | Render variables | Callback URL |
 |---|---|---|
-| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback` |
 | GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback` |
 | LinkedIn | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback` |
 
-Register the exact callback in each provider's developer console. Also set `PUBLIC_APP_ORIGIN=https://neuroweave-rebuild.vercel.app` and confirm `CORS_ORIGINS` includes that origin. Keep every Client Secret in Render's server-side environment. Never add it to `NEXT_PUBLIC_*`, the browser, GitHub source, or chat. Provider app verification/scopes are controlled by each provider. Until the owner adds those credentials, use email/password.
+Register the exact callback in each visible provider's developer console. Also set `PUBLIC_APP_ORIGIN=https://neuroweave-rebuild.vercel.app` and confirm `CORS_ORIGINS` includes that origin. Keep every Client Secret in Render's server-side environment. Never add it to `NEXT_PUBLIC_*`, the browser, GitHub source, or chat. Provider app verification/scopes are controlled by each provider. Until the owner adds those credentials, use email/password.
 
 ## 2. Patient / Individual workspace
 

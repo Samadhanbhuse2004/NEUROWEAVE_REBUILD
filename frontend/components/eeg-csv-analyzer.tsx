@@ -139,6 +139,7 @@ export default function EegCsvAnalyzer() {
   const [analysis, setAnalysis] = useState<EegAnalysis | null>(null);
   const [filename, setFilename] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sampleLoading, setSampleLoading] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [backendState, setBackendState] = useState<'checking' | 'connected' | 'unavailable' | 'not-configured'>('checking');
@@ -166,6 +167,29 @@ export default function EegCsvAnalyzer() {
 
     return () => controller.abort();
   }, []);
+
+  async function loadSampleRecording() {
+    setSampleLoading(true);
+    setError('');
+    setStatus('');
+    setAnalysis(null);
+    try {
+      const response = await fetch('/neuroweave_synthetic_eeg.csv', { cache: 'no-store' });
+      if (!response.ok) throw new Error('The built-in synthetic EEG sample could not be loaded.');
+      const sampleBlob = await response.blob();
+      const sampleFile = new File([sampleBlob], 'neuroweave_synthetic_eeg.csv', { type: 'text/csv' });
+      setFile(sampleFile);
+      setSampleRate('256');
+      setFilename('');
+      setSelectedChannel('');
+      setPlaybackPlaying(false);
+      setStatus('Synthetic EEG sample loaded (1,024 samples · 256 Hz · 3 channels). Sign in, then run EEG analysis.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to load the synthetic EEG sample.');
+    } finally {
+      setSampleLoading(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -327,9 +351,13 @@ export default function EegCsvAnalyzer() {
         <b>CSV:</b> wide table with numeric channel columns and a sampling rate. <b>EDF/EDF+:</b> read from headers. <b>BrainVision ZIP:</b> one flat .vhdr/.eeg/.vmrk triplet. <b>BDF/FIF:</b> MNE readers. <b>SET:</b> embedded-data EEGLAB only. <b>MAT:</b> numeric 2-D matrix with samples × channels (or transposed); sampling rate comes from srate/fs or the form. MAT v7.3 and linked external .fdt files are not supported. Maximum 32 EEG channels and 100,000 samples for tabular inputs.
       </div>
 
-      <p className={styles.methodNote}>
-        New to testing? <a className={styles.sampleDownload} href="/neuroweave_synthetic_eeg.csv">Download the synthetic 256 Hz CSV sample</a>. It contains 1,024 simulated samples across three channels and is not clinical data.
-      </p>
+      <div className={styles.sampleActions}>
+        <span>New to testing? The synthetic sample contains 1,024 simulated samples at 256 Hz across three channels; it is not clinical data.</span>
+        <a className={styles.sampleDownload} href="/neuroweave_synthetic_eeg.csv" download>Download sample CSV</a>
+        <button className={styles.sampleLoad} type="button" onClick={() => void loadSampleRecording()} disabled={sampleLoading || busy}>
+          {sampleLoading ? 'Loading sample…' : 'Load sample into analyzer'}
+        </button>
+      </div>
 
       {!apiBase ? (
         <p className={styles.warning}>Backend not connected: GitHub Pages hosts only this static website. Deploy the FastAPI service, then set the GitHub Actions variable NEXT_PUBLIC_API_URL to its HTTPS API base ending in /api/v1 and redeploy.</p>

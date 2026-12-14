@@ -1,6 +1,6 @@
-# Google, GitHub and LinkedIn sign-in setup
+# GitHub and LinkedIn sign-in setup
 
-The Account page supports email/password authentication and three optional OAuth providers. A social provider is usable only after its own developer application is created and its credentials are stored on the backend. The web page cannot generate those credentials.
+The Account page supports email/password authentication plus GitHub and LinkedIn OAuth. Google OAuth support may remain in the backend for compatibility, but the Google option is intentionally hidden in the website UI. A social provider is usable only after its own developer application is created and its credentials are stored on the backend. The web page cannot generate those credentials.
 
 ## 1. Confirm the application origin
 
@@ -23,7 +23,6 @@ Create one application in the developer console for each provider you plan to en
 
 | Provider | Backend variables | Exact callback URL |
 |---|---|---|
-| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback` |
 | GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback` |
 | LinkedIn | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback` |
 
@@ -31,7 +30,7 @@ For the provider console's allowed JavaScript origin / website field, use `https
 
 ## 3. Add secrets to Render
 
-Open the Render dashboard, select the FastAPI service (`neuroweave-api`), and add the two variables for the provider you created. For example, Google requires both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+Open the Render dashboard, select the FastAPI service (`neuroweave-api`), and add the two variables for the provider you created. For example, GitHub requires both `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 
 Save the changes and let the backend redeploy. Do not:
 - add provider secrets to `NEXT_PUBLIC_*` variables;

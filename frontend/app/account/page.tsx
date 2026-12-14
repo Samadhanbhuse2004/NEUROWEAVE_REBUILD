@@ -8,23 +8,21 @@ import { apiUrl, fetchWithTimeout } from '@/lib/api';
 
 type Account = { id: number; email: string; account_type: 'patient' | 'researcher'; onboarding_completed: boolean; created_at: string };
 type AuthResponse = { user: Account; csrf_token: string };
-type Provider = { id: 'google' | 'github' | 'linkedin'; label: string; configured: boolean; missing_environment_variables?: string[]; callback_url?: string };
+type Provider = { id: 'github' | 'linkedin'; label: string; configured: boolean; missing_environment_variables?: string[]; callback_url?: string };
+type BackendProvider = Omit<Provider, 'id'> & { id: 'google' | 'github' | 'linkedin' };
 type Connection = { provider: string; email: string | null; created_at: string };
 
 const apiConfigured = Boolean(apiUrl('/auth/me'));
 const defaultProviders: Provider[] = [
-  { id: 'google', label: 'Google', configured: false, missing_environment_variables: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], callback_url: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback' },
   { id: 'github', label: 'GitHub', configured: false, missing_environment_variables: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'], callback_url: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback' },
   { id: 'linkedin', label: 'LinkedIn', configured: false, missing_environment_variables: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'], callback_url: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback' },
 ];
 
 const PROVIDER_ENV: Record<Provider['id'], [string, string]> = {
-  google: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
   github: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
   linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
 };
 const PROVIDER_CALLBACK: Record<Provider['id'], string> = {
-  google: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback',
   github: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback',
   linkedin: 'https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback',
 };
@@ -78,17 +76,17 @@ export default function AccountPage() {
       if (!response.ok) {
         throw new Error(await responseError(response, 'Could not check social sign-in setup.'));
       }
-      const payload = await response.json() as { providers?: Provider[] };
+      const payload = await response.json() as { providers?: BackendProvider[] };
       if (!Array.isArray(payload.providers)) {
         throw new Error('The authentication service returned an invalid provider list.');
       }
       if (!signal?.aborted) {
-        setProviders(payload.providers);
+        setProviders(payload.providers.filter((provider): provider is Provider => provider.id === 'github' || provider.id === 'linkedin'));
         setProviderHelp(null);
       }
     } catch (reason) {
       if (!signal?.aborted) {
-        setProvidersError(readableError(reason, 'Could not check Google/GitHub/LinkedIn sign-in setup.'));
+        setProvidersError(readableError(reason, 'Could not check GitHub/LinkedIn sign-in setup.'));
       }
     } finally {
       if (!signal?.aborted) setProvidersLoading(false);
@@ -238,16 +236,7 @@ export default function AccountPage() {
   }
 
   function providerIcon(provider: Provider['id']) {
-    if (provider === 'github') return <Github size={16} />;
-    if (provider === 'linkedin') return <Linkedin size={16} />;
-    return (
-      <svg className="social-google-mark" viewBox="0 0 48 48" role="img" aria-label="Google">
-        <path fill="#4285F4" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-        <path fill="#34A853" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6c4.51-4.17 7.07-10.3 7.07-17.65z" />
-        <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19z" />
-        <path fill="#EA4335" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.9 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.97 6.19C6.51 42.62 14.62 48 24 48z" />
-      </svg>
-    );
+    return provider === 'github' ? <Github size={16} /> : <Linkedin size={16} />;
   }
 
   return (
@@ -310,7 +299,7 @@ export default function AccountPage() {
                 </button>
               ) : provider.configured ? (
                 <a
-                  className={'social-login' + (provider.id === 'google' ? ' social-google' : '')}
+                  className="social-login"
                   href={apiUrl('/auth/oauth/' + provider.id)}
                   key={provider.id}
                   aria-label={'Continue with ' + provider.label}
@@ -367,7 +356,7 @@ export default function AccountPage() {
                 <button type="button" onClick={() => void refreshProviders()}>Retry provider check</button>
               </p>
             ) : !providersLoading && providers.every(provider => !provider.configured) ? (
-              <p className="social-note">Social providers are not configured yet. Select Google, GitHub or LinkedIn to view the exact backend variables and callback URL. Email and password sign-in remain available.</p>
+              <p className="social-note">Social providers are not configured yet. Select GitHub or LinkedIn to view the exact backend variables and callback URL. Email and password sign-in remain available.</p>
             ) : (
               <p className="social-note">Select a configured provider to continue. Provider credentials stay on the backend and are never placed in browser code.</p>
             )}

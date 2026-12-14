@@ -7,7 +7,7 @@ A student-led, educational neuroscience research platform focused on organizing 
 - Read the [Step-by-step User Guide](docs/USER_GUIDE.md) for practical examples, accepted formats, outputs and current restrictions.
 - Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance and safety gates.
 - Read the [Platform Reliability Roadmap](docs/PLATFORM_RELIABILITY_ROADMAP.md) for authentication, database and storage constraints.
-- Read [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md) for Google, GitHub and LinkedIn OAuth configuration.
+- Read [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md) for GitHub and LinkedIn OAuth configuration.
 - The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
 - The Vercel production demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
 
@@ -209,11 +209,10 @@ The Render Blueprint is deliberately free-tier and prototype-only. It provisions
 
 - The public landing page keeps the animated neural visual and presents a sign-in / create-account welcome dialog to visitors without an authenticated session.
 - Email registration creates the user first; the first successful registration opens `/onboarding` so the user can choose Patient / Individual or Lab / Researcher. Returning users are routed to the workspace already saved on their account.
-- Google, GitHub and LinkedIn OAuth are supported through backend authorization-code flows. Provider buttons are shown as enabled only when the matching client ID and secret are configured on the backend.
+- The website exposes GitHub and LinkedIn OAuth through backend authorization-code flows. Google OAuth compatibility may remain in the backend, but its button is intentionally hidden in the website UI. Visible provider buttons are enabled only when the matching client ID and secret are configured on the backend.
 - Add the provider credentials to the Render service environment, not to the repository or browser build. Register these exact callback URLs with the corresponding OAuth applications:
-  - Google: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/google/callback`
   - GitHub: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback`
   - LinkedIn: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback`
 - Set `PUBLIC_APP_ORIGIN=https://neuroweave-rebuild.vercel.app` and all relevant `*_CLIENT_ID` / `*_CLIENT_SECRET` values. The OAuth account migration is `4b1a8f0c2d77`; the Docker startup command applies Alembic migrations before the API starts.
 - OAuth provider identity and verified email are stored in the `oauth_accounts` table. Access and refresh tokens are not stored. New OAuth users are sent to the same workspace-choice onboarding as email registrants.
-- The Account page checks provider readiness. Unconfigured Google/GitHub/LinkedIn buttons open provider-specific instructions showing missing backend variables and the exact callback URL; a provider becomes a sign-in link only after credentials are configured. Google uses the Google identity mark, not the Chrome browser mark. See [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md).
+- The Account page checks GitHub and LinkedIn readiness. Unconfigured buttons open provider-specific instructions showing missing backend variables and the exact callback URL; a provider becomes a sign-in link only after credentials are configured. See [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md).
