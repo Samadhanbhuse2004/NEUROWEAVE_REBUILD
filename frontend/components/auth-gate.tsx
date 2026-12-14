@@ -33,7 +33,6 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   const isLanding = normalizedPath === '/';
   const isAccount = normalizedPath === '/account';
-  const isPublic = isLanding || normalizedPath === '/team';
 
   const [showWelcome, setShowWelcome] = useState(isLanding);
 
