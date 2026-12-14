@@ -70,6 +70,8 @@ class WorkspaceRoleTests(unittest.TestCase):
         return registered_user
 
     def login(self, email: str):
+        # Each simulated actor needs exactly one active session cookie.
+        self.client.cookies.clear()
         response = self.client.post(
             "/api/v1/auth/login",
             json={"email": email, "password": "a-long-test-password"},
