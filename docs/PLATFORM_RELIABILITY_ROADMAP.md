@@ -7,7 +7,7 @@ This document records the implementation boundary and the next engineering steps
 ## Changes in this revision
 
 - Backend CI now builds the same Docker image used by Render and starts it with a temporary SQLite database to verify `/api/v1/health` and the migration/boot path. This catches container startup regressions before Render auto-deploys.
-- Added an optional nightly PostgreSQL backup workflow. When its GitHub Actions secrets are configured, it creates a custom-format `pg_dump`, encrypts it with a separately held passphrase, verifies the encrypted dump can be decrypted and listed, then uploads it to a private S3-compatible backup bucket.
+- Added an optional nightly PostgreSQL backup workflow. When its GitHub Actions secrets are configured, it creates a custom-format `pg_dump`, encrypts it with authenticated AES-256-GCM using a separately held passphrase, verifies decryption and the PostgreSQL archive listing, then uploads it to a private S3-compatible backup bucket.
 
 - Added a private S3-compatible Vault storage adapter. It stores randomized per-user object keys, keeps bucket access server-side, streams authenticated downloads, and quarantines objects while database deletion is committed. Production uploads fail closed unless an S3-compatible backend and credentials are configured.
 
@@ -43,7 +43,7 @@ The scheduled GitHub Actions workflow `.github/workflows/postgres-backup.yml` ru
 - `BACKUP_ENCRYPTION_PASSPHRASE`: a strong, unique passphrase. Store it separately in a password manager; loss of this value makes backups unrecoverable.
 - Optional `BACKUP_S3_PREFIX`: object prefix; defaults to `neuroweave/postgres`.
 
-The workflow does not print the connection string or credentials. It encrypts the dump before upload and verifies the uploaded object's size and checksum metadata. Configure a provider-side lifecycle policy on the private backup bucket (for example, retain a rolling 90-day window) and periodically perform a real restore drill into a separate database.
+The workflow does not print the connection string or credentials. It encrypts the dump with AES-256-GCM before upload and verifies the uploaded object's size and checksum metadata. Configure a provider-side lifecycle policy on the private backup bucket (for example, retain a rolling 90-day window) and periodically perform a real restore drill into a separate database.
 
 This backup is a recovery measure, not a substitute for durable managed PostgreSQL. Free Postgres can still expire; restoring requires creating a replacement database and applying the backup. For production use, move the database to a paid Render Postgres plan with managed backups/PITR, or to another managed Postgres service with an explicit backup and restore policy.
 
