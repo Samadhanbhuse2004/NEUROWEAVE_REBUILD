@@ -474,3 +474,10 @@
   .workspace-choice { min-height: 190px; }
   .onboarding-card { padding: 17px; }
 }
+
+.social-google { border-color: #496a89; background: #152a3d; }
+.social-google:hover { border-color: #77b8dd; background: #1a344a; }
+.social-google .social-google-mark { width: 17px; height: 17px; flex: 0 0 auto; }
+.social-login small { font-size: 7px; }
+.social-provider-error button { margin-left: 7px; border: 1px solid #43596d; border-radius: 5px; padding: 4px 7px; background: #152638; color: #c6e0e8; font: inherit; cursor: pointer; }
+.social-note code { display: block; margin-top: 6px; padding: 7px; border: 1px solid #344b5e; border-radius: 5px; background: #0c1724; color: #a7ded8; font: 8px 'DM Mono', monospace; overflow-wrap: anywhere; }
