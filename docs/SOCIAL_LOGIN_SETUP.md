@@ -54,7 +54,7 @@ If a configured provider redirects back with `oauth=failed`, check that the call
 
 ## 5. Email/password fallback
 
-Email/password sign-in remains available even when no social provider is configured. New passwords must contain at least 12 characters. Registration creates the account and server-side session together; first-time users then choose Patient / Individual or Lab / Researcher.
+Email/password sign-in remains available even when no social provider is configured. New passwords must contain at least 8 characters. Registration creates the account and server-side session together; first-time users then choose Patient / Individual or Lab / Researcher.
 
 ## Database and privacy
 
