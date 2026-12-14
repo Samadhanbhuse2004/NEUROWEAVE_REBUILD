@@ -438,7 +438,7 @@ def register(
     user = User(
         email=email,
         hashed_password=hash_password(payload.password),
-        account_type=payload.account_type,
+        account_type="patient",
     )
     db.add(user)
     try:
