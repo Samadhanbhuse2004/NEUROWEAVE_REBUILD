@@ -29,8 +29,8 @@ class PrivateVaultApiTests(unittest.TestCase):
         Base.metadata.create_all(self.engine)
         self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
         with self.session_factory() as db:
-            owner = User(email="vault-owner@example.com", hashed_password="test-hash")
-            other = User(email="vault-other@example.com", hashed_password="test-hash")
+            owner = User(email="vault-owner@example.com", hashed_password="test-hash", onboarding_completed=True)
+            other = User(email="vault-other@example.com", hashed_password="test-hash", onboarding_completed=True)
             db.add_all([owner, other])
             db.commit()
             db.refresh(owner)
