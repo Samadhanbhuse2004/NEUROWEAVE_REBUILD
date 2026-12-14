@@ -5,6 +5,7 @@ import EegCsvAnalyzer from "./eeg-csv-analyzer";
 import MriInspector from "./mri-inspector";
 import BloodReportInspector from "./blood-report-inspector";
 import MedicalVault from "./medical-vault";
+import ResearchSampleDemos from "./research-sample-demos";
 import {
   Activity, CheckCircle2, FileText, Info, Scan, ShieldCheck, UploadCloud
 } from 'lucide-react';
@@ -137,6 +138,9 @@ export default function ModuleWorkspace(props: Props) {
         </div>
       )}
 
+      {isEeg && <ResearchSampleDemos kind="eeg" />}
+      {isMri && <ResearchSampleDemos kind="mri" />}
+      {isBlood && <ResearchSampleDemos kind="blood" />}
       {isEeg && <EegCsvAnalyzer />}
       {isMri && <MriInspector />}
       {isBlood && <BloodReportInspector />}
