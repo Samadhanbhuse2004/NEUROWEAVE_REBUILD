@@ -1,4 +1,3 @@
-import copy
 import unittest
 from unittest.mock import patch
 
@@ -46,7 +45,13 @@ class WorkspaceRoleTests(unittest.TestCase):
         # Registration always begins as Patient. Complete the protected,
         # one-time role-selection step for researcher fixtures before restoring
         # any previously active actor in multi-user scenarios.
-        active_cookies = copy.deepcopy(self.client.cookies)
+        active_cookie = next(
+            (
+                cookie for cookie in reversed(list(self.client.cookies.jar))
+                if cookie.name == settings.session_cookie_name
+            ),
+            None,
+        )
         response = self.client.post(
             "/api/v1/auth/register",
             json={
@@ -65,8 +70,15 @@ class WorkspaceRoleTests(unittest.TestCase):
             )
             self.assertEqual(selected.status_code, 200, selected.text)
             registered_user = selected.json()
-        if active_cookies:
-            self.client.cookies = active_cookies
+        if active_cookie:
+            self.client.cookies.clear()
+            self.client.cookies.set(
+                active_cookie.name,
+                active_cookie.value,
+                domain=active_cookie.domain,
+                path=active_cookie.path,
+                secure=active_cookie.secure,
+            )
         return registered_user
 
     def login(self, email: str):
