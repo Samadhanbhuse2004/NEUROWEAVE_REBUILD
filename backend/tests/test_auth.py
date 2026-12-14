@@ -220,6 +220,36 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"connections": []})
 
+    def test_provider_status_exposes_missing_variable_names_and_exact_callbacks(self):
+        with (
+            patch.object(settings, "google_client_id", None),
+            patch.object(settings, "google_client_secret", None),
+            patch.object(settings, "github_client_id", None),
+            patch.object(settings, "github_client_secret", None),
+            patch.object(settings, "linkedin_client_id", None),
+            patch.object(settings, "linkedin_client_secret", None),
+            patch.object(settings, "public_app_origin", "https://neuroweave-rebuild.vercel.app"),
+        ):
+            response = self.client.get("/api/v1/auth/providers")
+
+        self.assertEqual(response.status_code, 200)
+        providers = {item["id"]: item for item in response.json()["providers"]}
+        self.assertFalse(providers["google"]["configured"])
+        self.assertEqual(
+            providers["google"]["missing_environment_variables"],
+            ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+        )
+        self.assertEqual(
+            providers["github"]["callback_url"],
+            "https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback",
+        )
+        self.assertEqual(
+            providers["linkedin"]["missing_environment_variables"],
+            ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
+        )
+        self.assertNotIn("client_secret", response.text.lower())
+        self.assertNotIn("google-test-secret", response.text)
+
     def test_google_oauth_uses_the_public_vercel_callback_and_state_cookie(self):
         with (
             patch.object(settings, "google_client_id", "google-test-client"),
