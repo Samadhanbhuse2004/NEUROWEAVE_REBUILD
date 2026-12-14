@@ -11,6 +11,15 @@ const internalApiUrl = (
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Retire legacy AI routes so saved links cannot expose stale assistant pages.
+  async redirects() {
+    return [
+      { source: "/assistant", destination: "/guide", permanent: false },
+      { source: "/assistant/:path*", destination: "/guide", permanent: false },
+      { source: "/models", destination: "/guide", permanent: false },
+      { source: "/models/:path*", destination: "/guide", permanent: false },
+    ];
+  },
   outputFileTracingRoot: path.resolve(projectDir, ".."),
 
   ...(isGitHubPages
