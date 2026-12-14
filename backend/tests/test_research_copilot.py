@@ -2,7 +2,7 @@ import asyncio
 import unittest
 from unittest.mock import patch
 
-from app.services.research_copilot import ask_ollama, validate_citations
+from app.services.research_copilot import ask_ai_api, ask_ollama, validate_citations
 
 
 class ResearchCopilotTests(unittest.TestCase):
@@ -42,6 +42,46 @@ class ResearchCopilotTests(unittest.TestCase):
             result = asyncio.run(ask_ollama("Summarize the evidence", self.evidence))
         self.assertEqual(result["model_status"], "not_configured")
         self.assertIsNone(result["answer"])
+
+    def test_configured_ai_api_uses_server_side_key_and_openai_compatible_path(self):
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {
+                    "model": "test-model",
+                    "choices": [{"message": {"content": '{"claims": [], "limitations": []}'}}],
+                }
+
+        class FakeClient:
+            def __init__(self, *args, **kwargs):
+                self.request = None
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return None
+
+            async def post(self, url, **kwargs):
+                self.request = {"url": url, **kwargs}
+                return FakeResponse()
+
+        fake_client = FakeClient()
+        with (
+            patch("app.services.research_copilot.settings.ai_api_base_url", "https://example.test/v1"),
+            patch("app.services.research_copilot.settings.ai_api_key", "server-secret"),
+            patch("app.services.research_copilot.settings.ai_model", "test-model"),
+            patch("app.services.research_copilot.httpx.AsyncClient", return_value=fake_client),
+        ):
+            result = asyncio.run(ask_ai_api("Summarize source values", self.evidence))
+
+        self.assertEqual(result["model_status"], "available")
+        self.assertEqual(result["model_provider"], "openai_compatible")
+        self.assertEqual(fake_client.request["url"], "https://example.test/v1/chat/completions")
+        self.assertEqual(fake_client.request["headers"]["Authorization"], "Bearer server-secret")
+        self.assertIn("source_ref", fake_client.request["json"]["messages"][1]["content"])
 
     def test_empty_evidence_never_calls_model(self):
         with patch("app.services.research_copilot.settings.ollama_base_url", "http://127.0.0.1:11434"):
