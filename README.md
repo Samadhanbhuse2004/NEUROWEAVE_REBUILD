@@ -95,7 +95,7 @@ Source files are processed temporarily; they are not saved to the NEUROWEAVE vau
 
 ## Blood laboratory PDF extraction
 
-Endpoint: POST /api/v1/blood/extract with multipart fields file and optional use_ocr. Accepts PDF reports up to 20 MB and 50 pages. By default, pypdf 7.3.1 extracts selectable text only. Optional scanned-page OCR is disabled by default and requires ENABLE_OCR=true plus the Tesseract system binary on the backend host; Python packages pypdfium2 and pytesseract are installed through requirements.txt. OCR is restricted to pages with no selectable text, a maximum of 20 pages, a 4-million-pixel render cap per page and a 12-second per-page timeout. Pages that contain any selectable text are not OCRed even if they also contain scanned tables or images.
+Endpoint: POST /api/v1/blood/extract with multipart fields file and optional use_ocr. Accepts PDF reports up to 20 MB and 50 pages. By default, pypdfium2 5.15.2 (PDFium) extracts selectable text using its native text engine; pypdf 7.3.1 is used for PDF structure and password checks. Optional scanned-page OCR is disabled by default and requires ENABLE_OCR=true plus the Tesseract system binary on the backend host; Python packages pypdfium2 and pytesseract are installed through requirements.txt. OCR is restricted to pages with no selectable text, a maximum of 20 pages, a 4-million-pixel render cap per page and a 12-second per-page timeout. Pages that contain any selectable text are not OCRed even if they also contain scanned tables or images.
 
 Supported marker names are mapped through a deterministic allowlist. A result row is returned only when its marker and numeric value can be confidently parsed. The output preserves the source-reported name/value, unit if present, reference interval if present, explicit HIGH/LOW flags when included, and the 1-based source page. Missing units and reference ranges remain null; values are never assigned fabricated intervals or automatically classified as abnormal.
 
@@ -142,7 +142,7 @@ Open http://localhost:3000.
 - FastAPI backend with registration, Argon2id password hashing and revocable server-side sessions
 - MNE-Python 1.13.2 + SciPy for EDF/EDF+ ingestion and Welch PSD research summaries
 - NiBabel 5.5.0 + pydicom 3.0.2 for NIfTI and DICOM metadata/slice-preview inspection
-- pypdf 7.3.1 for searchable PDF lab-result extraction with source-page tracking
+- pypdfium2 5.15.2 (PDFium) for native searchable-PDF text extraction; pypdf 7.3.1 for PDF structure/password checks and source-page tracking
 - PostgreSQL-backed accounts, private object storage and DICOMweb/OHIF are separate infrastructure milestones.
 
 ## Authentication prototype
