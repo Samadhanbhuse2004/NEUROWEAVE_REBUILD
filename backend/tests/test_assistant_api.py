@@ -60,19 +60,28 @@ class RoleAssistantApiTests(unittest.TestCase):
             },
         )
         self.assertEqual(registration.status_code, 201, registration.text)
-        if account_type == "researcher":
-            selected = self.client.put(
-                "/api/v1/auth/account-type",
-                headers={"X-CSRF-Token": registration.json()["csrf_token"]},
-                json={"account_type": "researcher"},
-            )
-            self.assertEqual(selected.status_code, 200, selected.text)
+        selected = self.client.put(
+            "/api/v1/auth/account-type",
+            headers={"X-CSRF-Token": registration.json()["csrf_token"]},
+            json={"account_type": account_type},
+        )
+        self.assertEqual(selected.status_code, 200, selected.text)
         login = self.client.post(
             "/api/v1/auth/login",
             json={"email": email, "password": "a-long-test-password"},
         )
         self.assertEqual(login.status_code, 200, login.text)
         return login.json()["csrf_token"]
+
+    def test_assistant_is_unavailable_until_workspace_onboarding_is_complete(self):
+        registration = self.client.post(
+            "/api/v1/auth/register",
+            json={"email": "pending-onboarding@example.com", "password": "a-long-test-password"},
+        )
+        self.assertEqual(registration.status_code, 201)
+        history = self.client.get("/api/v1/assistant/history")
+        self.assertEqual(history.status_code, 403)
+        self.assertIn("workspace selection", history.json()["detail"].lower())
 
     def test_patient_chat_is_role_aware_and_persisted_per_user(self):
         csrf = self.register_and_login("patient-chat@example.com", "patient")
