@@ -76,7 +76,7 @@ export default function ModuleWorkspace(props: Props) {
         ) : isBlood ? (
           <span><b>Blood research mode:</b> choose a text-searchable laboratory PDF. Only supported numeric rows are extracted; every value, unit and reference interval must be checked against the original report.</span>
         ) : isVault ? (
-          <span><b>Private vault:</b> files are stored in the authenticated backend's private directory. Listing, download and deletion are restricted to the signed-in owner.</span>
+          <span><b>Vault demo mode:</b> hosted uploads are disabled until durable private storage is configured. The sample file labels are placeholders, not stored records.</span>
         ) : (
           <span><b>Demo mode:</b> sample values are synthetic. This screen does not upload or store medical records.</span>
         )}
@@ -98,19 +98,19 @@ export default function ModuleWorkspace(props: Props) {
             <div className="card-heading">
               <div className="card-icon"><UploadCloud size={18} /></div>
               <div>
-                <h2>{isVault ? 'Private file storage' : 'EEG recording input'}</h2>
-                <p>{isVault ? 'Use the authenticated Vault panel below to store and manage files.' : 'Choose a supported recording in the EEG analyzer below.'}</p>
+                <h2>{isVault ? 'Vault storage status' : 'EEG recording input'}</h2>
+                <p>{isVault ? 'Hosted uploads are disabled; review the demo-only file labels below.' : 'Choose a supported recording in the EEG analyzer below.'}</p>
               </div>
             </div>
             <div className="drop-zone" aria-label="File handling guidance">
               <UploadCloud size={27} />
-              <b>{isVault ? 'Private upload' : 'Run EEG analysis'}</b>
-              <span>{isVault ? 'Owner-only storage and file management' : 'The EEG analyzer below handles the actual upload.'}</span>
+              <b>{isVault ? 'Demo Mode · Upload Disabled' : 'Run EEG analysis'}</b>
+              <span>{isVault ? 'No files are stored by the public demo; sample labels are illustrative only.' : 'The EEG analyzer below handles the actual upload.'}</span>
               <small>{props.formats.join(' · ')}</small>
             </div>
             <div className="privacy-note">
               <ShieldCheck size={15} />
-              <span>{isVault ? 'Files are stored only when durable private storage is enabled.' : 'EEG processing is temporary; the original recording is not added to the Vault.'}</span>
+              <span>{isVault ? 'Durable private storage is not configured for this hosted demo.' : 'EEG processing is temporary; the original recording is not added to the Vault.'}</span>
             </div>
           </section>
 
