@@ -477,6 +477,7 @@ async def research_copilot(
             question=payload.question,
             file_ids=payload.file_ids,
             sample_rate_hz=payload.sample_rate_hz,
+            allow_ai_processing=payload.allow_ai_processing,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
