@@ -211,6 +211,12 @@ export default function MedicalVault() {
       </div>
 
       <BackendStatus feature="vault" />
+      {!uploadsEnabled && (
+        <div className={styles.demoNotice} role="status">
+          <b>DEMO MODE — UPLOAD DISABLED</b>
+          <span>Durable private storage is not enabled in this hosted environment. The sample entries below are illustrative labels only; they are not stored files and cannot be downloaded.</span>
+        </div>
+      )}
 
       <div className={styles.uploadRow}>
         <label className={styles.fileField}>
@@ -218,13 +224,14 @@ export default function MedicalVault() {
           <input
             type="file"
             multiple
+            disabled={busy || !uploadsEnabled}
             accept=".pdf,.png,.jpg,.jpeg,.csv,.edf,.nii,.nii.gz,.dcm,.zip,.gz"
             onChange={selectFiles}
           />
           <small>{selected.length ? selected.map(file => file.name).join(', ') : 'PDF, CSV, EDF, NIfTI, DICOM, ZIP and image files · 20 MB each'}</small>
         </label>
         <button type="button" className={styles.submit} onClick={() => void uploadSelected()} disabled={busy || selected.length === 0 || !uploadsEnabled}>
-          <UploadCloud size={14} /> {busy ? 'Working…' : uploadsEnabled ? 'Upload privately' : 'Storage disabled'}
+          <UploadCloud size={14} /> {busy ? 'Working…' : uploadsEnabled ? 'Upload privately' : 'Demo Mode · Upload Disabled'}
         </button>
       </div>
 
@@ -261,6 +268,22 @@ export default function MedicalVault() {
             </article>
           ))}
         </div>
+      )}
+
+      {!uploadsEnabled && (
+        <section className={styles.demoFiles} aria-label="Illustrative demo files">
+          <div className={styles.listHeading}><b>Demo files · not stored</b><span>3 examples</span></div>
+          {[
+            ['sample-eeg.csv', 'EEG / signal sample · synthetic CSV'],
+            ['sample-mri.nii', 'MRI / imaging example · placeholder only'],
+            ['sample-blood.pdf', 'Laboratory report example · placeholder only'],
+          ].map(([name, detail]) => (
+            <div className={styles.demoFile} key={name}>
+              <span className={styles.fileIcon}><FileText size={17} /></span>
+              <div className={styles.fileCopy}><b>{name}</b><small>{detail}</small><small>Demo only · no server object</small></div>
+            </div>
+          ))}
+        </section>
       )}
 
       <p className={styles.disclaimer}>
