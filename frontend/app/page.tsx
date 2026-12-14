@@ -110,6 +110,13 @@ export default function Home() {
         <NeuralVisual />
       </section>
 
+      <section className={styles.statusStrip} aria-label="Prototype capabilities">
+        <article><strong>7</strong><span>EEG file formats</span><small>CSV · EDF · BDF · FIF · BV · SET · MAT</small></article>
+        <article><strong>3</strong><span>MRI preview planes</span><small>Axial · Coronal · Sagittal</small></article>
+        <article><strong>3</strong><span>Core research demos</span><small>EEG · MRI · Blood — synthetic examples</small></article>
+        <article><strong>01</strong><span>Multimodal case study</span><small><Link href="/research">Aarav teaching example ↗</Link></small></article>
+      </section>
+
       <section id="workspaces" className={styles.section}>
         <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>01 / CORE MODULES</span><h2>Explore the workspaces</h2></div><p>Each module states what is interactive today and what remains a research scaffold.</p></div>
         <div className={styles.workspaceGrid}>
