@@ -228,8 +228,11 @@ def _inspect_dicom_datasets(datasets: list[Any]) -> dict[str, Any]:
                 return 0.0
 
         datasets = sorted(datasets, key=position_key)
-        slices = []
-        for dataset in datasets:
+        # Preallocate the final volume and fill it slice-by-slice. Building a
+        # Python list of decoded slices and then np.stack() duplicates the
+        # entire volume in memory, which is costly on the 512 MB free service.
+        volume = np.empty((len(datasets), *reference_shape), dtype=np.float32)
+        for slice_number, dataset in enumerate(datasets):
             if (int(dataset.Rows), int(dataset.Columns)) != reference_shape:
                 raise ValueError("DICOM series contains inconsistent slice dimensions")
             current_orientation = getattr(dataset, "ImageOrientationPatient", None)
@@ -241,10 +244,10 @@ def _inspect_dicom_datasets(datasets: list[Any]) -> dict[str, Any]:
                 ):
                     raise ValueError("DICOM series contains inconsistent slice orientations")
             pixels = _dicom_pixel_array(dataset, np)
-            if pixels.shape[0] != 1:
+            if pixels.shape != (1, *reference_shape):
                 raise ValueError("Each DICOM series file must contain one slice")
-            slices.append(pixels[0])
-        volume = np.stack(slices, axis=0)
+            volume[slice_number] = pixels[0]
+            del pixels
         rows, columns = reference_shape
         first = datasets[0]
         pixel_spacing = getattr(first, "PixelSpacing", [1.0, 1.0])
@@ -271,6 +274,12 @@ def _inspect_dicom_datasets(datasets: list[Any]) -> dict[str, Any]:
             slice_spacing = float(
                 getattr(first, "SpacingBetweenSlices", getattr(first, "SliceThickness", 1.0))
             )
+
+        # PixelData byte buffers are no longer needed once the final float32
+        # volume has been assembled. Release them before preview generation.
+        del positions
+        del first
+        del datasets
 
     dimensions = _validate_volume_shape(volume.shape)
     if volume.size > MAX_VOLUME_VOXELS:
