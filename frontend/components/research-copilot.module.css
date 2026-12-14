@@ -76,3 +76,9 @@
   .referenceList { display: grid; }
   .referenceButton { width: 100%; }
 }
+
+.consent { display: flex; align-items: flex-start; gap: 9px; padding: 11px; border: 1px solid #36516a; border-radius: 8px; background: #101f2e; cursor: pointer; }
+.consent input { flex: 0 0 auto; margin-top: 2px; accent-color: #68dcc7; }
+.consent span { display: grid; gap: 5px; min-width: 0; }
+.consent b { color: #d7e4eb; font-size: 9px; }
+.consent small { color: #91a6b8; font-size: 8px; line-height: 1.65; }
