@@ -33,11 +33,6 @@ const publicTools = [
     description: 'Read an educational guide to seizure first aid, awareness, preparing for a clinician visit and trusted learning resources.',
     meta: 'English · Marathi · Hindi', icon: '✳',
   },
-  {
-    href: '/public-demo/index.html', tag: 'INSTALLABLE DEMO', title: 'Public Research PWA',
-    description: 'Try the offline-capable public demo, neural visualisation and browser-side research utilities with sample data only.',
-    meta: 'Installable · Offline app shell', icon: '◉',
-  },
 ];
 
 function NeuralVisual() {
@@ -85,7 +80,6 @@ export default function Home() {
         <div><span className={styles.kicker}>EEG · SIGNALS · RESEARCH</span><span className={styles.buildTag}><i/> PUBLIC PROTOTYPE</span></div>
         <nav aria-label="Public site navigation">
           <a href="#workspaces">Workspaces</a><a href="#public-tools">Explore</a><a href="#principles">Principles</a>
-          <Link href="/public-demo/index.html" className={styles.navAction}>Try public demo</Link>
           <a href="#account-access" className={styles.navAction}>Sign in</a>
           <a href="#account-access" className={styles.navAction} onClick={() => window.dispatchEvent(new CustomEvent('nw-auth-mode', { detail: 'register' }))}>Create account</a>
         </nav>
@@ -99,7 +93,6 @@ export default function Home() {
           <div className={styles.actions}>
             <a className={styles.primaryButton} href="#account-access">Sign in <span>↗</span></a>
             <a className={styles.secondaryButton} href="#account-access" onClick={() => window.dispatchEvent(new CustomEvent('nw-auth-mode', { detail: 'register' }))}>Create account <span>↗</span></a>
-            <Link className={styles.secondaryButton} href="/public-demo/index.html">Try no-sign-in demo <span>↗</span></Link>
           </div>
           <div className={styles.heroFoot}><span>BUILT AS A RESEARCH PROTOTYPE</span><span>NOT A MEDICAL DEVICE</span></div>
         </div>
