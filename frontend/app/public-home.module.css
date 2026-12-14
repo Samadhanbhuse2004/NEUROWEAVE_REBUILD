@@ -22,3 +22,13 @@
 .navAction:hover { border-color: #70e6d0; background: #183743; }
 @media (max-width: 760px) { .topbar nav { flex-wrap: wrap; justify-content: flex-end; } .navAction { min-height: 40px; } }
 @media (max-width: 500px) { .topbar nav { max-width: 100%; } }
+
+.statusStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:8px 0 30px}
+.statusStrip article{display:flex;flex-direction:column;gap:5px;min-width:0;padding:14px 15px;border:1px solid var(--line);border-radius:11px;background:linear-gradient(145deg,#102337,#0b1928)}
+.statusStrip article>strong{font-size:clamp(25px,3vw,34px);line-height:1;color:var(--mint);letter-spacing:-.06em}
+.statusStrip article>span{font-size:11px;font-weight:800;color:var(--text)}
+.statusStrip article>small{font-size:9px;line-height:1.5;color:var(--muted)}
+.statusStrip a{color:#9ee9dd;text-decoration:none}
+.statusStrip a:hover{text-decoration:underline}
+@media(max-width:760px){.statusStrip{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:22px}}
+@media(max-width:420px){.statusStrip article{padding:11px}.statusStrip article>small{font-size:8px}}
