@@ -8,6 +8,7 @@ import styles from './backend-status.module.css';
 type Feature = 'blood' | 'mri' | 'vault';
 type Health = {
   status?: string;
+  database?: string;
   research_inspection_enabled?: boolean;
   uploads_enabled?: boolean;
   ocr_enabled?: boolean;
@@ -16,7 +17,7 @@ type Health = {
 const apiBase = API_BASE_URL;
 
 export default function BackendStatus({ feature }: { feature: Feature }) {
-  const [state, setState] = useState<'checking' | 'connected' | 'unavailable' | 'not-configured'>('checking');
+  const [state, setState] = useState<'checking' | 'connected' | 'degraded' | 'unavailable' | 'not-configured'>('checking');
   const [health, setHealth] = useState<Health | null>(null);
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export default function BackendStatus({ feature }: { feature: Feature }) {
       .then(data => {
         if (controller.signal.aborted) return;
         setHealth(data);
-        setState(data.status === 'ok' ? 'connected' : 'unavailable');
+        setState(data.status === 'ok' && data.database === 'ok' ? 'connected' : data.database === 'unavailable' || data.status === 'degraded' ? 'degraded' : 'connected');
       })
       .catch(() => {
         if (!controller.signal.aborted) setState('unavailable');
@@ -52,7 +53,10 @@ export default function BackendStatus({ feature }: { feature: Feature }) {
   }
   if (state === 'checking') return <p className={styles.info}>Checking NEUROWEAVE backend…</p>;
   if (state === 'unavailable') {
-    return <p className={styles.warning}>Backend unavailable. Check the API service, HTTPS proxy and allowed frontend origin.</p>;
+    return <p className={styles.warning}>Backend unavailable. Check the API service and HTTPS proxy.</p>;
+  }
+  if (state === 'degraded') {
+    return <p className={styles.warning}>API reachable, but the database health check failed. Sign-in, saved records and lab membership may not work until PostgreSQL is available.</p>;
   }
 
   const enabled = feature === 'vault'
