@@ -44,7 +44,7 @@ type EegAnalysis = {
 type ApiError = { detail?: string };
 type ApiSuccess = { filename: string; analysis: EegAnalysis };
 type CsrfResponse = { csrf_token: string };
-type ApiHealth = { status: string; eeg_analysis_enabled?: boolean };
+type ApiHealth = { status: string; database?: string; eeg_analysis_enabled?: boolean };
 
 const apiBase = API_BASE_URL;
 
@@ -156,8 +156,8 @@ export default function EegCsvAnalyzer() {
         return response.json() as Promise<ApiHealth>;
       })
       .then(health => {
-        setEegEnabled(health.eeg_analysis_enabled === true);
-        setBackendState('connected');
+        setEegEnabled(health.eeg_analysis_enabled === true && health.database !== 'unavailable');
+        setBackendState(health.database === 'unavailable' || health.status === 'degraded' ? 'unavailable' : 'connected');
       })
       .catch(() => {
         if (!controller.signal.aborted) setBackendState('unavailable');
