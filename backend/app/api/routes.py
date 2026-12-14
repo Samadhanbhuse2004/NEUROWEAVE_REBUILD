@@ -1,9 +1,10 @@
 import hashlib
 from pathlib import Path
+from urllib.parse import quote
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,6 +21,18 @@ from app.services.eeg_mne import analyze_eeg_mne_file
 from app.services.eeg_mat import analyze_eeg_mat
 from app.services.mri import inspect_mri_file
 from app.services.blood import extract_blood_report_pdf
+from app.services.vault_storage import (
+    StorageError,
+    StorageNotFound,
+    durable_vault_ready,
+    delete_private_object,
+    finalize_quarantined_delete,
+    get_private_object_body,
+    is_object_locator,
+    persist_private_upload,
+    quarantine_private_object,
+    restore_private_object,
+)
 
 router = APIRouter()
 
@@ -42,13 +55,15 @@ def health(db: Session = Depends(get_db)):
         "environment": settings.app_env,
         "database": database_status,
         "uploads_enabled": settings.enable_uploads,
+        "vault_storage_backend": settings.vault_storage_backend,
+        "vault_storage_ready": durable_vault_ready(),
         "eeg_analysis_enabled": settings.enable_eeg_analysis,
         "research_inspection_enabled": settings.enable_research_inspection,
         "ocr_enabled": settings.enable_ocr,
     }
 
 
-@router.post("/uploads", status_code=202)
+@router.post("/uploads", status_code=202, tags=["vault"])
 async def upload_private_file(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -58,16 +73,14 @@ async def upload_private_file(
     if not settings.enable_uploads:
         raise HTTPException(
             status_code=403,
-            detail="Uploads are disabled. Set ENABLE_UPLOADS=true for local testing only.",
+            detail="Uploads are disabled until durable private Vault storage is configured.",
         )
 
-    original_name = (file.filename or "upload").replace("\\", "/").split("/")[-1]
-
+    original_name = (file.filename or "upload").replace("\\\\", "/").split("/")[-1]
     if not original_name or len(original_name) > 255:
         raise HTTPException(status_code=400, detail="Invalid filename")
 
     suffix = Path(original_name).suffix.lower()
-
     if suffix not in ALLOWED:
         raise HTTPException(status_code=415, detail="File type is not allowed")
 
@@ -76,45 +89,46 @@ async def upload_private_file(
     root.mkdir(parents=True, exist_ok=True)
 
     file_id = uuid4().hex
-    target = root / f"{file_id}{suffix}"
     temporary_target = root / f".{file_id}.upload"
-
+    content_type = (file.content_type or "application/octet-stream")[:100]
     size_bytes = 0
     sha256 = hashlib.sha256()
     temporary_created = False
-    stored = False
+    stored_locator: str | None = None
 
     try:
         with temporary_target.open("xb") as output:
             temporary_created = True
-
             while chunk := await file.read(64 * 1024):
                 size_bytes += len(chunk)
-
                 if size_bytes > max_bytes:
                     raise HTTPException(
                         status_code=413,
                         detail=f"File exceeds {settings.max_upload_mb} MB limit",
                     )
-
                 sha256.update(chunk)
                 await run_in_threadpool(output.write, chunk)
 
         if not size_bytes:
             raise HTTPException(status_code=400, detail="Empty file")
 
-        temporary_target.replace(target)
-        stored = True
-
+        stored_locator = await run_in_threadpool(
+            persist_private_upload,
+            temporary_target,
+            user.id,
+            file_id,
+            suffix,
+            content_type,
+            sha256.hexdigest(),
+        )
         asset = FileAsset(
             user_id=user.id,
             original_name=original_name,
-            stored_path=str(target),
-            mime_type=(file.content_type or "application/octet-stream")[:100],
+            stored_path=stored_locator,
+            mime_type=content_type,
             size_bytes=size_bytes,
             sha256=sha256.hexdigest(),
         )
-
         db.add(asset)
         db.commit()
         db.refresh(asset)
@@ -125,22 +139,48 @@ async def upload_private_file(
             "original_name": original_name,
             "size_bytes": size_bytes,
             "sha256": asset.sha256,
-            "status": "staged",
+            "status": "stored",
         }
-
+    except HTTPException:
+        db.rollback()
+        if stored_locator:
+            try:
+                if is_object_locator(stored_locator):
+                    delete_private_object(stored_locator, user.id)
+                else:
+                    Path(stored_locator).unlink(missing_ok=True)
+            except (StorageError, OSError):
+                pass
+        raise
+    except StorageError as exc:
+        db.rollback()
+        if stored_locator:
+            try:
+                if is_object_locator(stored_locator):
+                    delete_private_object(stored_locator, user.id)
+                else:
+                    Path(stored_locator).unlink(missing_ok=True)
+            except (StorageError, OSError):
+                pass
+        raise HTTPException(
+            status_code=503,
+            detail="Private Vault storage is not configured or is temporarily unavailable.",
+        ) from exc
     except Exception:
         db.rollback()
-
-        if stored:
-            target.unlink(missing_ok=True)
-
+        if stored_locator:
+            try:
+                if is_object_locator(stored_locator):
+                    delete_private_object(stored_locator, user.id)
+                else:
+                    Path(stored_locator).unlink(missing_ok=True)
+            except (StorageError, OSError):
+                pass
         raise
-
     finally:
         if temporary_created:
             temporary_target.unlink(missing_ok=True)
-
-
+        await file.close()
 
 
 def _private_asset_path(asset: FileAsset) -> Path:
@@ -185,7 +225,7 @@ def download_private_file(
     db: Session = Depends(get_db),
     user: User = Depends(require_completed_onboarding),
 ):
-    """Download an owned private asset as an attachment."""
+    """Stream an owned private asset without exposing a public object URL."""
     asset = db.scalar(
         select(FileAsset).where(
             FileAsset.id == asset_id,
@@ -195,15 +235,41 @@ def download_private_file(
     if asset is None:
         raise HTTPException(status_code=404, detail="File not found")
 
+    headers = {
+        "Cache-Control": "no-store, private",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if is_object_locator(asset.stored_path):
+        try:
+            body = get_private_object_body(asset.stored_path, asset.user_id)
+        except StorageNotFound as exc:
+            raise HTTPException(status_code=404, detail="Stored file is missing") from exc
+        except StorageError as exc:
+            raise HTTPException(status_code=503, detail="Private Vault storage is unavailable") from exc
+
+        def stream_object():
+            try:
+                for chunk in body.iter_chunks(chunk_size=64 * 1024):
+                    if chunk:
+                        yield chunk
+            finally:
+                body.close()
+
+        headers["Content-Disposition"] = (
+            f"attachment; filename*=UTF-8''{quote(asset.original_name, safe='')}"
+        )
+        return StreamingResponse(
+            stream_object(),
+            media_type=asset.mime_type or "application/octet-stream",
+            headers=headers,
+        )
+
     path = _private_asset_path(asset)
     return FileResponse(
         path=path,
         media_type=asset.mime_type or "application/octet-stream",
         filename=asset.original_name,
-        headers={
-            "Cache-Control": "no-store, private",
-            "X-Content-Type-Options": "nosniff",
-        },
+        headers=headers,
     )
 
 
@@ -214,7 +280,7 @@ def delete_private_file(
     user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
-    """Delete only an owned file; temporarily quarantine the path during DB deletion."""
+    """Delete only an owned file; quarantine object data while committing metadata deletion."""
     asset = db.scalar(
         select(FileAsset).where(
             FileAsset.id == asset_id,
@@ -237,6 +303,39 @@ def delete_private_file(
             status_code=409,
             detail="File is referenced by an analysis and cannot be deleted yet",
         )
+
+    if is_object_locator(asset.stored_path):
+        try:
+            quarantine_locator = quarantine_private_object(asset.stored_path, asset.user_id)
+        except StorageNotFound as exc:
+            raise HTTPException(status_code=404, detail="Stored file is missing") from exc
+        except StorageError as exc:
+            raise HTTPException(status_code=503, detail="Private Vault storage is unavailable") from exc
+
+        try:
+            db.delete(asset)
+            db.commit()
+        except Exception:
+            db.rollback()
+            try:
+                restore_private_object(quarantine_locator, asset.stored_path, asset.user_id)
+            except StorageError as exc:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Database deletion failed and the private file could not be restored automatically.",
+                ) from exc
+            raise
+
+        cleanup_pending = False
+        try:
+            finalize_quarantined_delete(quarantine_locator)
+        except StorageError:
+            cleanup_pending = True
+        return {
+            "deleted": True,
+            "asset_id": asset_id,
+            "storage_cleanup_pending": cleanup_pending,
+        }
 
     path = _private_asset_path(asset)
     quarantine = path.with_name(f".{path.name}.{uuid4().hex}.deleting")
