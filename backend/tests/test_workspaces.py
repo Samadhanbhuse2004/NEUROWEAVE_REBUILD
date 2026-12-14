@@ -42,6 +42,9 @@ class WorkspaceRoleTests(unittest.TestCase):
         self.engine.dispose()
 
     def register(self, email: str, account_type: str = "researcher"):
+        # Registration now creates a secure session. Preserve an already active
+        # test actor when provisioning additional users for multi-user scenarios.
+        active_session = self.client.cookies.get(settings.session_cookie_name)
         response = self.client.post(
             "/api/v1/auth/register",
             json={
@@ -51,7 +54,9 @@ class WorkspaceRoleTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 201, response.text)
-        return response.json()
+        if active_session:
+            self.client.cookies.set(settings.session_cookie_name, active_session)
+        return response.json()["user"]
 
     def login(self, email: str):
         response = self.client.post(
