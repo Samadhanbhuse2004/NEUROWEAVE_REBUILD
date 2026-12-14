@@ -442,15 +442,20 @@ def register(
     )
     db.add(user)
     try:
-        db.commit()
+        # Flush the user ID but do not commit yet. _start_session adds the
+        # session row and commits both records together.
+        db.flush()
+        csrf_token = _start_session(response, user, db)
     except IntegrityError:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email already registered",
         )
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(user)
-    csrf_token = _start_session(response, user, db)
     return SessionResponse(user=user, csrf_token=csrf_token)
 
 
