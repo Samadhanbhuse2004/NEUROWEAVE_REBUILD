@@ -291,13 +291,13 @@ export default function AccountPage() {
               <input id="account-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required />
               <label htmlFor="account-password">Password</label>
               <div className="password-wrap">
-                <input id="account-password" type={showPassword ? 'text' : 'password'} autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 12 : undefined} value={password} onChange={event => setPassword(event.target.value)} required />
+                <input id="account-password" type={showPassword ? 'text' : 'password'} autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} value={password} onChange={event => setPassword(event.target.value)} required />
                 <button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
                   {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
-              {registering && <small>Use at least 12 characters. Workspace type is selected after account creation.</small>}
-              <button className="btn primary account-submit" type="submit" disabled={busy || !apiConfigured || (registering && password.length < 12)}>
+              {registering && <small>Use at least 8 characters. Workspace type is selected after account creation.</small>}
+              <button className="btn primary account-submit" type="submit" disabled={busy || !apiConfigured || (registering && password.length < 8)}>
                 {busy ? 'Please wait…' : registering ? 'Register new account' : 'Sign in'}
               </button>
             </form>
