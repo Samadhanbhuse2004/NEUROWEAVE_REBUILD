@@ -401,7 +401,7 @@ async def oauth_callback(
         return _oauth_failure(provider)
 
     destination = (
-        "/onboarding" if is_new_user
+        "/onboarding" if not user.onboarding_completed
         else "/lab" if user.account_type == "researcher"
         else "/patient"
     )
@@ -420,10 +420,11 @@ async def oauth_callback(
     return response
 
 
-@router.post("/register", response_model=UserRead, status_code=201)
+@router.post("/register", response_model=SessionResponse, status_code=201)
 def register(
     payload: UserCreate,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ):
     validate_origin(request)
@@ -449,7 +450,8 @@ def register(
             detail="Email already registered",
         )
     db.refresh(user)
-    return user
+    csrf_token = _start_session(response, user, db)
+    return SessionResponse(user=user, csrf_token=csrf_token)
 
 
 @router.post("/login", response_model=SessionResponse)
@@ -505,6 +507,7 @@ def update_account_type(
             detail="Leave all lab workspaces before changing this account type",
         )
     user.account_type = payload.account_type
+    user.onboarding_completed = True
     db.commit()
     db.refresh(user)
     return user
