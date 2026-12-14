@@ -54,6 +54,7 @@ export default function AccountPage() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [providers, setProviders] = useState<Provider[]>(defaultProviders);
   const [providersLoading, setProvidersLoading] = useState(true);
+  const [databaseStatus, setDatabaseStatus] = useState<'checking' | 'ready' | 'unavailable' | 'unknown'>('checking');
   const [providersError, setProvidersError] = useState('');
   const [providerHelp, setProviderHelp] = useState<Provider | null>(null);
   const [csrfToken, setCsrfToken] = useState('');
@@ -142,6 +143,21 @@ export default function AccountPage() {
         }
       }
     }
+
+    void fetchWithTimeout(apiUrl('/health'), {
+      credentials: 'include', cache: 'no-store', signal: controller.signal,
+    }, 12_000)
+      .then(response => {
+        if (!response.ok) throw new Error('Database health check failed.');
+        return response.json() as Promise<{ status?: string; database?: string }>;
+      })
+      .then(health => {
+        if (!active) return;
+        setDatabaseStatus(health.database === 'unavailable' || health.status === 'degraded' ? 'unavailable' : 'ready');
+      })
+      .catch(() => {
+        if (active && !controller.signal.aborted) setDatabaseStatus('unknown');
+      });
 
     void refreshProviders(controller.signal);
     void loadSession();
@@ -262,6 +278,8 @@ export default function AccountPage() {
             <div className="account-state">{registering ? 'NEW ACCOUNT' : 'SECURE SESSION'}</div>
             <h2>{registering ? 'Create your account' : 'Sign in to NEUROWEAVE'}</h2>
             <p>{notice || (registering ? 'Create your credentials first. You will choose Patient or Researcher next.' : 'Use your email and password, or continue with a connected provider.')}</p>
+            {databaseStatus === 'checking' && <p className="social-note">Checking account database availability…</p>}
+            {databaseStatus === 'unavailable' && <p className="account-error" role="alert">The API is reachable, but its database is unavailable. Sign-in and registration may fail until the database service recovers. Please retry later.</p>}
 
             <div className="account-tabs" role="tablist" aria-label="Account access options">
               <button type="button" role="tab" aria-selected={!registering} className={!registering ? 'selected' : ''} onClick={() => { setRegistering(false); setError(''); setNotice(''); setPassword(''); }}>Sign in</button>
