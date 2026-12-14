@@ -558,3 +558,58 @@
   .account-form { gap: 11px; }
   .account-form .account-submit { width: 100%; justify-self: stretch; }
 }
+
+
+/* Social provider setup is an actionable panel, not a dead disabled button. */
+.provider-help {
+  display: grid;
+  gap: 9px;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #4b7774;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #17353b, #102332);
+  color: #c5dce0;
+}
+.provider-help-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.provider-help-head b { color: #e4f5f2; font-size: 12px; }
+.provider-help-head button {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #45616d;
+  border-radius: 6px;
+  background: #142838;
+  color: #b8cdd7;
+  font-size: 9px;
+  cursor: pointer;
+}
+.provider-help p { margin: 0; color: #a9c1cc; font-size: 10px; line-height: 1.7; }
+.provider-help ul { display: grid; gap: 5px; margin: 0; padding-left: 18px; }
+.provider-help li { color: #b4d2d6; font-size: 10px; }
+.provider-help li code, .provider-callback {
+  color: #a6eddf;
+  font: 9px 'DM Mono', monospace;
+  overflow-wrap: anywhere;
+}
+.provider-callback {
+  display: block;
+  padding: 9px;
+  border: 1px solid #345469;
+  border-radius: 6px;
+  background: #081825;
+  line-height: 1.6;
+}
+.provider-help > small { color: #91a9b6; font-size: 9px; line-height: 1.65; }
+.provider-email-link {
+  justify-self: start;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid #4b8079;
+  border-radius: 6px;
+  background: #194047;
+  color: #baf4e8;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.provider-email-link:hover, .provider-help-head button:hover { border-color: #8ee6d5; }
