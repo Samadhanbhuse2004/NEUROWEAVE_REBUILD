@@ -1,3 +1,4 @@
+import copy
 import unittest
 from unittest.mock import patch
 
@@ -44,7 +45,7 @@ class WorkspaceRoleTests(unittest.TestCase):
     def register(self, email: str, account_type: str = "researcher"):
         # Registration now creates a secure session. Preserve an already active
         # test actor when provisioning additional users for multi-user scenarios.
-        active_session = self.client.cookies.get(settings.session_cookie_name)
+        active_cookies = copy.deepcopy(self.client.cookies)
         response = self.client.post(
             "/api/v1/auth/register",
             json={
@@ -54,8 +55,8 @@ class WorkspaceRoleTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 201, response.text)
-        if active_session:
-            self.client.cookies.set(settings.session_cookie_name, active_session)
+        if active_cookies:
+            self.client.cookies = active_cookies
         return response.json()["user"]
 
     def login(self, email: str):
