@@ -59,12 +59,7 @@ export default function UserGuidePage() {
           <li>Choose <b>Patient / Individual</b> or <b>Lab / Researcher</b>. The selected role is saved against the account and checked again by backend APIs.</li>
           <li>Next time, sign in using the same account. You should be routed to the workspace saved on your account.</li>
         </ol>
-        <div className={styles.example}><b>Example</b><p>A first-time demo user registers as <code>student.demo@example.com</code>, chooses Lab / Researcher, then opens Lab Management. A Patient account cannot directly call Researcher-only EEG, MRI, Blood or lab endpoints by typing their URLs.</p></div>
-        <div className={styles.example}><b>Public demo boundary</b><p>The no-sign-in route opens synthetic learning tools only. It does not create a user, issue a session cookie or provide access to private patient or researcher workspaces. Google/GitHub/LinkedIn buttons have been removed from this account page because provider sign-in was not configured for the demo.</p></div>
-        <div className={styles.socialGuide}>
-          <h3>Provider sign-in is not part of this demo entry</h3>
-          <p>The current account screen uses email and password only. OAuth provider support may be added later after its backend credentials, callback URLs and tests are configured.</p>
-        </div>
+        <div className={styles.example}><b>Access example</b><p>A new user can select Patient / Individual or Lab / Researcher during account creation. The chosen role is stored on the account, and backend APIs enforce the matching workspace permissions.</p></div>
       </section>
 
       <section className={styles.guideSection} id="patient">
