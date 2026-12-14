@@ -9,6 +9,7 @@ import io
 import math
 import re
 from typing import Any
+from threading import Lock
 
 MAX_PDF_PAGES = 50
 MAX_EXTRACTED_CHARS = 250_000
@@ -20,6 +21,9 @@ OCR_RENDER_DPI = 200
 OCR_TIMEOUT_SECONDS = 12
 OCR_LINE_CONFIDENCE = 60.0
 OCR_NUMERIC_CONFIDENCE = 75.0
+
+# PDFium is not thread-safe; serialize all PDFium text/OCR operations.
+_PDFIUM_LOCK = Lock()
 
 MARKERS: dict[str, tuple[str, ...]] = {
     "hemoglobin": ("hemoglobin", "haemoglobin", "hb"),
@@ -231,116 +235,149 @@ def _ocr_missing_pdf_pages(content: bytes, page_indexes: list[int]) -> dict[int,
     return output
 
 
-def extract_blood_report_pdf(content: bytes, use_ocr: bool = False) -> dict[str, Any]:
-    """Extract supported numeric rows; OCR is disabled unless explicitly requested."""
+def _extract_blood_report_pdf_locked(content: bytes, use_ocr: bool = False) -> dict[str, Any]:
+    """Extract supported numeric rows using native PDFium text extraction.
+
+    OCR is opt-in and restricted to pages with no selectable text. PDFium
+    performs the expensive text extraction in native code; pypdf is retained
+    for password/structure validation and the existing page-count safeguards.
+    """
     if not content:
         raise ValueError("The PDF file is empty")
 
     try:
         from pypdf import PdfReader
+        import pypdfium2 as pdfium
     except ImportError as exc:
-        raise RuntimeError("PDF text extraction is unavailable: pypdf is not installed") from exc
+        raise RuntimeError(
+            "PDF text extraction is unavailable: install pypdf and pypdfium2"
+        ) from exc
 
     try:
-        reader = PdfReader(io.BytesIO(content), strict=True)
+        reader = PdfReader(io.BytesIO(content), strict=False)
     except Exception as exc:
         raise ValueError("The file could not be parsed as a valid PDF report") from exc
 
     if reader.is_encrypted:
         raise ValueError("Password-protected PDFs are not supported. Export an unlocked copy locally.")
-    page_count = len(reader.pages)
-    if page_count < 1:
-        raise ValueError("The PDF contains no pages")
-    if page_count > MAX_PDF_PAGES:
-        raise ValueError(f"PDF extraction page limit is {MAX_PDF_PAGES} pages")
 
-    results: list[dict[str, Any]] = []
-    text_page_count = 0
-    extracted_chars = 0
-    candidate_line_count = 0
-    pages_without_text: list[int] = []
+    try:
+        document = pdfium.PdfDocument(content)
+    except Exception as exc:
+        raise ValueError("The file could not be parsed as a valid PDF report") from exc
 
-    for page_index, page in enumerate(reader.pages):
-        try:
-            page_text = page.extract_text() or ""
-        except Exception as exc:
-            raise ValueError(
-                f"Text extraction failed on PDF page {page_index + 1}"
-            ) from exc
+    try:
+        page_count = len(document)
+        if page_count < 1:
+            raise ValueError("The PDF contains no pages")
+        if page_count > MAX_PDF_PAGES:
+            raise ValueError(f"PDF extraction page limit is {MAX_PDF_PAGES} pages")
 
-        extracted_chars += len(page_text)
-        if extracted_chars > MAX_EXTRACTED_CHARS:
-            raise ValueError(
-                f"PDF text exceeds the {MAX_EXTRACTED_CHARS:,}-character extraction limit"
-            )
+        results: list[dict[str, Any]] = []
+        text_page_count = 0
+        extracted_chars = 0
+        candidate_line_count = 0
+        pages_without_text: list[int] = []
 
-        if page_text.strip():
-            text_page_count += 1
-        else:
-            pages_without_text.append(page_index)
+        for page_index in range(page_count):
+            page = None
+            text_page = None
+            try:
+                page = document.get_page(page_index)
+                text_page = page.get_textpage()
+                # get_text_bounded() supports full Unicode text and uses PDFium's
+                # native text engine instead of pypdf's slower Python parser.
+                page_text = text_page.get_text_bounded() or ""
+            except Exception as exc:
+                raise ValueError(
+                    f"Text extraction failed on PDF page {page_index + 1}"
+                ) from exc
+            finally:
+                if text_page is not None:
+                    text_page.close()
+                if page is not None:
+                    page.close()
 
-        for raw_line in page_text.splitlines():
-            line = re.sub(r"\s+", " ", raw_line).strip()
-            if not line or len(line) > MAX_LINE_LENGTH:
-                continue
-            if _resolve_marker(line) is None:
-                continue
-            candidate_line_count += 1
-            parsed = _parse_result_line(line, page_index + 1)
-            if parsed is not None:
-                parsed["extraction_method"] = "text"
-                parsed["human_review_required"] = True
-                results.append(parsed)
-                if len(results) > MAX_RESULTS:
-                    raise ValueError(f"PDF contains more than the {MAX_RESULTS}-result limit")
+            extracted_chars += len(page_text)
+            if extracted_chars > MAX_EXTRACTED_CHARS:
+                raise ValueError(
+                    f"PDF text exceeds the {MAX_EXTRACTED_CHARS:,}-character extraction limit"
+                )
 
+            if page_text.strip():
+                text_page_count += 1
+            else:
+                pages_without_text.append(page_index)
 
-    ocr_pages_processed = 0
-    if use_ocr:
-        if len(pages_without_text) > MAX_OCR_PAGES:
-            raise ValueError(f"OCR is limited to {MAX_OCR_PAGES} pages per PDF")
-        ocr_rows = _ocr_missing_pdf_pages(content, pages_without_text)
-        ocr_pages_processed = len(pages_without_text)
-        for page_index in pages_without_text:
-            for line, confidence in ocr_rows.get(page_index, []):
-                normalized = re.sub(r"\s+", " ", line).strip()
-                if _resolve_marker(normalized) is None:
+            for raw_line in page_text.splitlines():
+                line = re.sub(r"\\s+", " ", raw_line).strip()
+                if not line or len(line) > MAX_LINE_LENGTH:
+                    continue
+                if _resolve_marker(line) is None:
                     continue
                 candidate_line_count += 1
-                parsed = _parse_result_line(normalized, page_index + 1)
-                if parsed is None:
-                    continue
-                parsed["extraction_method"] = "ocr"
-                parsed["ocr_confidence"] = round(float(confidence), 1)
-                parsed["human_review_required"] = True
-                results.append(parsed)
-                if len(results) > MAX_RESULTS:
-                    raise ValueError(f"PDF contains more than the {MAX_RESULTS}-result limit")
+                parsed = _parse_result_line(line, page_index + 1)
+                if parsed is not None:
+                    parsed["extraction_method"] = "text"
+                    parsed["human_review_required"] = True
+                    results.append(parsed)
+                    if len(results) > MAX_RESULTS:
+                        raise ValueError(f"PDF contains more than the {MAX_RESULTS}-result limit")
 
-    notes = [
-        "All extracted values require human verification against the original laboratory report; OCR confidence is not an accuracy guarantee.",
-        "Marker aliases are mapped to canonical research labels; original reported labels and page numbers are retained.",
-        "No reference interval is invented. Missing units or ranges remain blank.",
-        "Reported high/low flags are copied only when explicitly present in source text; no clinical status is inferred.",
-        "No diagnosis, treatment recommendation or medical interpretation is produced.",
-    ]
-    if text_page_count == 0 and not use_ocr:
-        notes.append("No selectable text was found; no OCR was performed by default. This may be a scanned/image-only PDF; OCR can be requested separately when enabled by the backend operator.")
-    elif use_ocr and ocr_pages_processed:
-        notes.append("OCR was applied only to pages with no selectable text. Pages containing any selectable text were not OCRed, even if they also contain scanned tables or images.")
-    elif not results:
-        notes.append("Selectable text exists, but no supported numeric lab-result rows were confidently recognized.")
-    elif len(results) < candidate_line_count:
-        notes.append("Some candidate marker lines could not be parsed confidently and were omitted.")
+        ocr_pages_processed = 0
+        if use_ocr:
+            if len(pages_without_text) > MAX_OCR_PAGES:
+                raise ValueError(f"OCR is limited to {MAX_OCR_PAGES} pages per PDF")
+            ocr_rows = _ocr_missing_pdf_pages(content, pages_without_text)
+            ocr_pages_processed = len(pages_without_text)
+            for page_index in pages_without_text:
+                for line, confidence in ocr_rows.get(page_index, []):
+                    normalized = re.sub(r"\\s+", " ", line).strip()
+                    if _resolve_marker(normalized) is None:
+                        continue
+                    candidate_line_count += 1
+                    parsed = _parse_result_line(normalized, page_index + 1)
+                    if parsed is None:
+                        continue
+                    parsed["extraction_method"] = "ocr"
+                    parsed["ocr_confidence"] = round(float(confidence), 1)
+                    parsed["human_review_required"] = True
+                    results.append(parsed)
+                    if len(results) > MAX_RESULTS:
+                        raise ValueError(f"PDF contains more than the {MAX_RESULTS}-result limit")
 
-    return {
-        "processor_version": "0.1.0",
-        "source_format": "PDF",
-        "document_pages": page_count,
-        "text_pages": text_page_count,
-        "ocr_requested": use_ocr,
-        "ocr_pages_processed": ocr_pages_processed,
-        "extracted_result_count": len(results),
-        "markers": results,
-        "notes": notes,
-    }
+        notes = [
+            "All extracted values require human verification against the original laboratory report; OCR confidence is not an accuracy guarantee.",
+            "Marker aliases are mapped to canonical research labels; original reported labels and page numbers are retained.",
+            "No reference interval is invented. Missing units or ranges remain blank.",
+            "Reported high/low flags are copied only when explicitly present in source text; no clinical status is inferred.",
+            "No diagnosis, treatment recommendation or medical interpretation is produced.",
+        ]
+        if text_page_count == 0 and not use_ocr:
+            notes.append("No selectable text was found; no OCR was performed by default. This may be a scanned/image-only PDF; OCR can be requested separately when enabled by the backend operator.")
+        elif use_ocr and ocr_pages_processed:
+            notes.append("OCR was applied only to pages with no selectable text. Pages containing any selectable text were not OCRed, even if they also contain scanned tables or images.")
+        elif not results:
+            notes.append("Selectable text exists, but no supported numeric lab-result rows were confidently recognized.")
+        elif len(results) < candidate_line_count:
+            notes.append("Some candidate marker lines could not be parsed confidently and were omitted.")
+
+        return {
+            "processor_version": "0.2.0",
+            "source_format": "PDF",
+            "document_pages": page_count,
+            "text_pages": text_page_count,
+            "ocr_requested": use_ocr,
+            "ocr_pages_processed": ocr_pages_processed,
+            "extracted_result_count": len(results),
+            "markers": results,
+            "notes": notes,
+        }
+    finally:
+        document.close()
+
+
+def extract_blood_report_pdf(content: bytes, use_ocr: bool = False) -> dict[str, Any]:
+    """Thread-safe entry point for bounded PDF text extraction."""
+    with _PDFIUM_LOCK:
+        return _extract_blood_report_pdf_locked(content, use_ocr)
