@@ -1,6 +1,6 @@
 # NEUROWEAVE platform reliability and research roadmap
 
-Updated: 2026-12-13
+Updated: 2026-12-14
 
 This document records the implementation boundary and the next engineering steps. NEUROWEAVE is a student research/education prototype, not a clinical product or medical device.
 
@@ -8,12 +8,17 @@ This document records the implementation boundary and the next engineering steps
 
 - Added a non-blocking client-side session check to the Next.js application shell. The public UI renders immediately; on protected routes, a confirmed 401/403 redirects to `/account`. Network, CORS, cold-start or 5xx failures never blank the entire app. All private data and operations remain protected by backend authorization.
 - The account page now presents registration and sign-in as the entry flow, asks new users to choose Patient / Individual or Lab / Researcher, and redirects successful sign-ins to the workspace hub.
-- Added an explicit note that Google/GitHub sign-in is not active until OAuth applications, secrets and callback URLs are configured. The UI does not pretend that non-functional social buttons work.
+- Added an explicit note that Google/GitHub/LinkedIn sign-in is not active until OAuth applications, secrets and callback URLs are configured. The UI does not pretend that non-functional social buttons work.
+- Added claim-level Proof Threads to the Research Copilot: supported statements require request-scoped PDF, EEG or MRI source locators; unlinked claims are omitted; selected source references navigate to the matching evidence item.
+- Added deterministic review flags for blood-report unit/value/reference-range differences and extracted HIGH/LOW flags that conflict with the same row's reference interval.
+- Added OpenAI-compatible AI API support using backend-only environment variables, with Ollama retained as an alternative.
+- Added opt-in, per-request AI consent. Evidence retrieval remains available when consent is off; no model request is made by default.
+- Added explicit “What NEUROWEAVE Cannot Determine” limitations and provider-processing disclosure in the Research Copilot.
 - Existing backend account, session, researcher-organization, membership and audit tables remain the source of truth. The client must never grant roles by itself.
 
 ## Known deployment constraints (do not bypass)
 
-- The current public frontend is a static GitHub Pages export. It cannot itself run server-side API routes or securely proxy requests.
+- The primary application is the Next.js frontend hosted on Vercel. Its `/api/v1/*` route handlers proxy supported requests to the Render API using server-side configuration. A legacy GitHub Pages static demo also exists; it is not the primary authenticated application and must not be treated as a secure backend-for-frontend.
 - The configured Render Blueprint uses a Free web service and sets `ENABLE_UPLOADS=false`. The Vault upload API is therefore intentionally disabled.
 - Render documents that Free web services have an ephemeral filesystem and do not support persistent disks. Files written to local storage can be lost on restart, spin-down or redeploy. The current Vault implementation writes file bytes to the backend filesystem; enabling it on this free service would risk data loss.
 - The current Render free Postgres offering is also time-limited and has no backups. It is suitable for demos, not a dependable store for real medical records.
@@ -34,7 +39,7 @@ Current implementation:
 
 Before enabling external users:
 1. Prefer a same-site deployment for the frontend and API (or a backend-for-frontend proxy) so browser third-party-cookie restrictions do not break sessions.
-2. Add Google and GitHub OAuth using Authorization Code flow with PKCE/state/nonce where applicable. Store provider client secrets only in backend environment secrets. Validate callback URLs exactly; never put client secrets in frontend variables.
+2. Configure the existing Google, GitHub and LinkedIn OAuth Authorization Code integrations. Create provider applications, register the exact HTTPS callback URLs, and store client IDs/secrets only in backend environment secrets. Validate each provider's allowed scopes and callback requirements; never put client secrets in frontend variables.
 3. Add email verification, password reset, login rate limiting, session rotation/revocation UI, account deletion and security-event logging.
 4. Add automated tests for login, logout, expired sessions, CSRF, CORS, cookie behavior on Safari/Firefox/Chrome, role boundaries and direct API access.
 5. Ensure all workspace API calls include credentials and all mutating calls include CSRF protection. Do not rely on client-side route gating as the authorization boundary.
@@ -42,7 +47,8 @@ Before enabling external users:
 OAuth provider setup requires administrator-owned credentials:
 - Google Cloud OAuth Web Client ID/Secret and approved HTTPS callback URL.
 - GitHub OAuth App Client ID/Secret and approved callback URL.
-No credentials are committed to the repository.
+- LinkedIn OpenID Connect Client ID/Secret and approved HTTPS callback URL.
+No credentials are committed to the repository. The provider endpoints are present in code, but provider sign-in remains disabled until valid credentials are configured in the backend environment.
 
 ## Durable data architecture
 
@@ -78,7 +84,7 @@ Build a reproducible research pipeline, not a diagnostic chatbot:
 5. Use MNE-Python for EEG preprocessing and documented feature extraction; record filters, reference, sampling rate and artifact handling.
 6. MRI research should start with public, licensed, de-identified datasets and validated segmentation/registration libraries. Do not train on private patient files without explicit consent and governance.
 7. Blood-report NLP should combine OCR/text extraction with schema validation, unit normalization, reference-range provenance and confidence; never silently convert ambiguous values.
-8. Research Copilot should retrieve only the signed-in user's authorized evidence, cite source files/pages, state uncertainty and refuse diagnosis, prognosis, seizure prediction or treatment decisions.
+8. The Research Copilot currently retrieves only the signed-in Researcher account's own Vault evidence. With explicit per-request consent, it may send de-identified structured summaries to the configured AI API or Ollama endpoint. Claim-level source locators are validated and unlinked claims are omitted; locator validation does not prove semantic or clinical correctness. The patient-facing multimodal AI session and cross-session reasoning remain separate future work.
 9. Every model needs a model card: intended research use, prohibited use, training data, limitations, metrics, bias assessment and version.
 
 ## Acceptance checklist
