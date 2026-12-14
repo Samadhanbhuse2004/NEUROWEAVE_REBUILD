@@ -45,3 +45,48 @@ jobs:
         run: python -m unittest discover -s backend/tests -v
         env:
           PYTHONPATH: backend
+
+      - name: Build backend Docker image
+        run: docker build --tag neuroweave-api:ci backend
+
+      - name: Smoke-test container health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker logs neuroweave-api-ci 2>/dev/null || true
+            docker rm --force neuroweave-api-ci 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach \
+            --name neuroweave-api-ci \
+            --publish 127.0.0.1:18080:10000 \
+            --env APP_ENV=development \
+            --env DATABASE_URL=sqlite:////tmp/neuroweave-ci.db \
+            --env JWT_SECRET=ci-only-development-secret-not-for-production \
+            --env SESSION_COOKIE_SECURE=false \
+            neuroweave-api:ci
+
+          for attempt in $(seq 1 45); do
+            if python - <<'PY'
+          import json
+          import urllib.request
+
+          with urllib.request.urlopen("http://127.0.0.1:18080/api/v1/health", timeout=3) as response:
+              payload = json.load(response)
+              assert response.status == 200, payload
+              assert payload["status"] == "ok", payload
+              assert payload["database"] == "ok", payload
+              assert payload["service"] == "neuroweave-api", payload
+          print("Backend container health check passed.")
+          PY
+            then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Backend container did not become healthy in time." >&2
+          docker logs neuroweave-api-ci
+          exit 1

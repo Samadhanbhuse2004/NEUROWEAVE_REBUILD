@@ -1,0 +1,166 @@
+name: NEUROWEAVE Encrypted Postgres Backup
+
+on:
+  schedule:
+    # Daily at 00:00 Asia/Kolkata (18:30 UTC).
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neuroweave-postgres-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEUROWEAVE_DATABASE_URL: ${{ secrets.NEUROWEAVE_DATABASE_URL }}
+      BACKUP_S3_ENDPOINT_URL: ${{ secrets.BACKUP_S3_ENDPOINT_URL }}
+      BACKUP_S3_REGION: ${{ secrets.BACKUP_S3_REGION }}
+      BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+      BACKUP_S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+      BACKUP_S3_PREFIX: ${{ secrets.BACKUP_S3_PREFIX }}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+
+    steps:
+      - name: Check backup configuration without printing secret values
+        id: configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for key in \
+            NEUROWEAVE_DATABASE_URL \
+            BACKUP_S3_ENDPOINT_URL \
+            BACKUP_S3_REGION \
+            BACKUP_S3_BUCKET \
+            BACKUP_S3_ACCESS_KEY_ID \
+            BACKUP_S3_SECRET_ACCESS_KEY \
+            BACKUP_ENCRYPTION_PASSPHRASE; do
+            if [[ -z "${!key:-}" ]]; then
+              missing+=("$key")
+            fi
+          done
+
+          if (( ${#missing[@]} > 0 )); then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Postgres backup is not configured. Add the required GitHub Actions secrets listed in docs/PLATFORM_RELIABILITY_ROADMAP.md."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install PostgreSQL client and Python S3 SDK
+        if: steps.configuration.outputs.ready == 'true'
+        run: |
+          docker pull postgres:18-alpine
+          python -m pip install --disable-pip-version-check boto3 cryptography
+
+      - name: Create, verify, and upload encrypted database backup
+        if: steps.configuration.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/neuroweave-postgres-backup"
+          mkdir -p "$workdir"
+          trap 'rm -rf "$workdir"' EXIT
+
+          docker run --rm \
+            --env NEUROWEAVE_DATABASE_URL \
+            --volume "$workdir:/backup" \
+            --entrypoint sh \
+            postgres:18-alpine \
+            -lc 'pg_dump --no-owner --no-privileges --format=custom --compress=6 --dbname="$NEUROWEAVE_DATABASE_URL" --file=/backup/database.dump'
+
+          python - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          from cryptography.hazmat.primitives.hashes import SHA256
+          from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+          workdir = Path(os.environ["RUNNER_TEMP"]) / "neuroweave-postgres-backup"
+          plaintext = (workdir / "database.dump").read_bytes()
+          salt = os.urandom(16)
+          nonce = os.urandom(12)
+          aad = b"NEUROWEAVE_POSTGRES_BACKUP_V1"
+          kdf = PBKDF2HMAC(algorithm=SHA256(), length=32, salt=salt, iterations=600_000)
+          key = kdf.derive(os.environ["BACKUP_ENCRYPTION_PASSPHRASE"].encode("utf-8"))
+          ciphertext = AESGCM(key).encrypt(nonce, plaintext, aad)
+          encrypted = b"NWPG1" + salt + nonce + ciphertext
+          (workdir / "database.dump.enc").write_bytes(encrypted)
+
+          header_size = 5
+          decrypted_salt = encrypted[header_size:header_size + 16]
+          decrypted_nonce = encrypted[header_size + 16:header_size + 28]
+          decrypted_ciphertext = encrypted[header_size + 28:]
+          verify_kdf = PBKDF2HMAC(
+              algorithm=SHA256(), length=32, salt=decrypted_salt, iterations=600_000
+          )
+          verify_key = verify_kdf.derive(
+              os.environ["BACKUP_ENCRYPTION_PASSPHRASE"].encode("utf-8")
+          )
+          restored = AESGCM(verify_key).decrypt(
+              decrypted_nonce, decrypted_ciphertext, aad
+          )
+          if hashlib.sha256(restored).digest() != hashlib.sha256(plaintext).digest():
+              raise RuntimeError("Encrypted database backup verification failed")
+          (workdir / "restore-check.dump").write_bytes(restored)
+          print("Authenticated AES-GCM backup created and decrypted successfully.")
+          PY
+
+          docker run --rm \
+            --volume "$workdir:/backup:ro" \
+            --entrypoint pg_restore \
+            postgres:18-alpine \
+            --list /backup/restore-check.dump > "$workdir/restore-check.list"
+
+          test -s "$workdir/restore-check.list"
+          echo "Encrypted Postgres dump created and validated."
+
+          BACKUP_KEY="${BACKUP_S3_PREFIX:-neuroweave/postgres}/$(date -u +'%Y%m%dT%H%M%SZ')-database.dump.enc" \
+            python - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+
+          import boto3
+
+          backup = Path(os.environ["RUNNER_TEMP"]) / "neuroweave-postgres-backup" / "database.dump.enc"
+          checksum = hashlib.sha256(backup.read_bytes()).hexdigest()
+
+          client = boto3.client(
+              "s3",
+              endpoint_url=os.environ["BACKUP_S3_ENDPOINT_URL"],
+              region_name=os.environ["BACKUP_S3_REGION"],
+              aws_access_key_id=os.environ["BACKUP_S3_ACCESS_KEY_ID"],
+              aws_secret_access_key=os.environ["BACKUP_S3_SECRET_ACCESS_KEY"],
+          )
+          client.upload_file(
+              str(backup),
+              os.environ["BACKUP_S3_BUCKET"],
+              os.environ["BACKUP_KEY"],
+              ExtraArgs={
+                  "ContentType": "application/octet-stream",
+                  "Metadata": {
+                      "sha256": checksum,
+                      "encryption": "AES-256-GCM-PBKDF2-SHA256",
+                  },
+              },
+          )
+          result = client.head_object(
+              Bucket=os.environ["BACKUP_S3_BUCKET"],
+              Key=os.environ["BACKUP_KEY"],
+          )
+          if result["ContentLength"] != backup.stat().st_size:
+              raise RuntimeError("Uploaded backup size verification failed")
+          if result.get("Metadata", {}).get("sha256") != checksum:
+              raise RuntimeError("Uploaded backup checksum metadata verification failed")
+          print("Encrypted database backup uploaded and verified.")
+          PY
