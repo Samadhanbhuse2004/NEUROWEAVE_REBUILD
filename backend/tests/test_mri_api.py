@@ -177,5 +177,14 @@ class MriInspectionApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
 
 
+    def test_patient_account_is_forbidden_from_mri_inspection(self):
+        with self.session_factory() as db:
+            user = db.get(User, 1)
+            user.account_type = "patient"
+            db.commit()
+        response = self.request_inspection()
+        self.assertEqual(response.status_code, 403)
+
+
 if __name__ == "__main__":
     unittest.main()
