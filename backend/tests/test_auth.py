@@ -159,6 +159,19 @@ class AuthenticationTests(unittest.TestCase):
         )
         self.assertEqual(second_selection.status_code, 409)
 
+    def test_registration_cannot_assign_researcher_role_before_onboarding(self):
+        response = self.client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "role-bypass@example.com",
+                "password": "a-long-test-password",
+                "account_type": "researcher",
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["user"]["account_type"], "patient")
+        self.assertFalse(response.json()["user"]["onboarding_completed"])
+
     def test_registration_rejects_short_password_and_untrusted_origin(self):
         short_password = self.client.post(
             "/api/v1/auth/register",
