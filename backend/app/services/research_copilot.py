@@ -413,8 +413,9 @@ async def answer_research_question(
     question: str,
     file_ids: list[int] | None,
     sample_rate_hz: float | None,
+    allow_ai_processing: bool = False,
 ) -> dict[str, Any]:
-    """Retrieve evidence only from private assets owned by the current user."""
+    """Retrieve owned evidence; call a model only after explicit per-request consent."""
     query = select(FileAsset).where(FileAsset.user_id == user.id)
     if file_ids is not None:
         if not file_ids:
@@ -434,7 +435,21 @@ async def answer_research_question(
 
     evidence, warnings = await run_in_threadpool(build_user_evidence, assets, sample_rate_hz)
     model_evidence, source_map = redact_evidence_for_model(evidence)
-    model_result = await ask_configured_model(question, model_evidence)
+    if allow_ai_processing:
+        model_result = await ask_configured_model(question, model_evidence)
+    else:
+        model_result = _model_unavailable(
+            "consent_required",
+            None,
+            "Evidence was retrieved, but no AI service was called. Explicitly consent to sending your research question and de-identified structured evidence to the configured AI endpoint to generate claims.",
+            None,
+        )
+        model_result["processing_disclosure"] = (
+            "No AI request was made. If you enable AI processing, only the research question and "
+            "de-identified structured evidence summaries are sent to the configured model endpoint; "
+            "raw files are not sent. The endpoint may be operated by a third party. Review its "
+            "privacy and retention terms before consenting."
+        )
     raw_answer = model_result.get("answer")
 
     if model_result.get("model_status") == "available":
