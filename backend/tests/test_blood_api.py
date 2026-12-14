@@ -112,5 +112,14 @@ class BloodReportApiTests(unittest.TestCase):
         self.assertTrue(extractor.call_args.args[1])
 
 
+    def test_patient_account_is_forbidden_from_blood_extraction(self):
+        with self.session_factory() as db:
+            user = db.get(User, 1)
+            user.account_type = "patient"
+            db.commit()
+        response = self.request_extract()
+        self.assertEqual(response.status_code, 403)
+
+
 if __name__ == "__main__":
     unittest.main()
