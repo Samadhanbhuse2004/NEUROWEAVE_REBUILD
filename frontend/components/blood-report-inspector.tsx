@@ -38,11 +38,11 @@ type HealthResponse = { status?: string; ocr_enabled?: boolean };
 
 const apiBase = API_BASE_URL;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 54_000;
+const REQUEST_TIMEOUT_MS = 108_000;
 
 function describeUploadError(reason: unknown): string {
   if (reason instanceof Error && reason.name === 'TimeoutError') {
-    return 'PDF extraction exceeded the 54-second response window. Try exporting only the laboratory-result pages as a searchable PDF, then retry.';
+    return 'PDF extraction exceeded the 108-second response window. The hosted API may be waking from idle; retry after the backend status is connected, or export only the laboratory-result pages as a searchable PDF.';
   }
   return reason instanceof Error ? reason.message : 'Unable to extract this report. Please try again.';
 }
@@ -63,7 +63,7 @@ export default function BloodReportInspector() {
     fetchWithTimeout(
       apiBase + '/health',
       { credentials: 'include', cache: 'no-store', signal: controller.signal },
-      10_000,
+      75_000,
     )
       .then(async response => {
         if (!response.ok) throw new Error('Could not read backend feature status');
@@ -143,7 +143,7 @@ export default function BloodReportInspector() {
       const csrfResponse = await fetchWithTimeout(
         apiBase + '/auth/csrf',
         { credentials: 'include', cache: 'no-store' },
-        12_000,
+        75_000,
       );
       if (!csrfResponse.ok) {
         throw new Error(
@@ -162,7 +162,7 @@ export default function BloodReportInspector() {
 
       setStatus(useOcr
         ? 'Uploading the PDF and inspecting text plus eligible scanned pages…'
-        : 'Uploading the PDF and extracting selectable text…');
+        : 'Uploading the PDF and extracting selectable text… Large reports or an idle API may take up to about two minutes. Keep this page open.');
 
       const response = await fetchWithTimeout(
         apiBase + '/blood/extract',
