@@ -43,8 +43,9 @@ class WorkspaceRoleTests(unittest.TestCase):
         self.engine.dispose()
 
     def register(self, email: str, account_type: str = "researcher"):
-        # Registration now creates a secure session. Preserve an already active
-        # test actor when provisioning additional users for multi-user scenarios.
+        # Registration always begins as Patient. Complete the protected,
+        # one-time role-selection step for researcher fixtures before restoring
+        # any previously active actor in multi-user scenarios.
         active_cookies = copy.deepcopy(self.client.cookies)
         response = self.client.post(
             "/api/v1/auth/register",
@@ -55,9 +56,18 @@ class WorkspaceRoleTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 201, response.text)
+        registered_user = response.json()["user"]
+        if account_type == "researcher":
+            selected = self.client.put(
+                "/api/v1/auth/account-type",
+                json={"account_type": "researcher"},
+                headers=self.csrf_headers(response.json()["csrf_token"]),
+            )
+            self.assertEqual(selected.status_code, 200, selected.text)
+            registered_user = selected.json()
         if active_cookies:
             self.client.cookies = active_cookies
-        return response.json()["user"]
+        return registered_user
 
     def login(self, email: str):
         response = self.client.post(
