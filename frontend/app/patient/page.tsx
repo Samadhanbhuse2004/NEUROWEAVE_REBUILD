@@ -187,6 +187,28 @@ export default function PatientWorkspacePage() {
             </div>
           </section>
 
+          {!uploadsEnabled && (
+            <section className={styles.panel} aria-labelledby="patient-demo-files-title" style={{ marginTop: 14 }}>
+              <div className={styles.panelHeader}>
+                <div><span className={styles.kicker}>ILLUSTRATIVE PLACEHOLDERS</span><h2 id="patient-demo-files-title">Demo files · not saved</h2></div>
+                <span style={{ color: '#d9bd8e', fontSize: 9, fontWeight: 800 }}>DEMO MODE</span>
+              </div>
+              <div className={styles.fileList}>
+                {[
+                  ['sample-eeg.csv', 'EEG / Data · synthetic example'],
+                  ['sample-mri.nii', 'Imaging / Archive · placeholder only'],
+                  ['sample-blood.pdf', 'Report / Document · placeholder only'],
+                ].map(([name, detail]) => (
+                  <div className={styles.fileRow} key={name}>
+                    <span className={styles.fileIcon}><FileText size={17} /></span>
+                    <div className={styles.fileInfo}><b>{name}</b><small>{detail} · not stored in your account</small></div>
+                  </div>
+                ))}
+              </div>
+              <p className={styles.emptyText} style={{ marginBottom: 0 }}>These examples do not increase Saved Files or Stored Size and cannot be downloaded from the Vault.</p>
+            </section>
+          )}
+
           <section className={styles.tools}>
             <div><span className={styles.kicker}>NEXT STEPS</span><h2>Open a research tool</h2><p>These tools provide technical inspection or educational research summaries. They do not replace clinician interpretation.</p></div>
             <div className={styles.toolLinks}>
