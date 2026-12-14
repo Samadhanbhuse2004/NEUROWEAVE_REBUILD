@@ -18,7 +18,7 @@ type VaultFile = {
   size_bytes: number;
   created_at: string;
 };
-type HealthStatus = { uploads_enabled?: boolean };
+type HealthStatus = { status?: string; database?: string; uploads_enabled?: boolean };
 
 const apiBase = API_BASE_URL;
 
