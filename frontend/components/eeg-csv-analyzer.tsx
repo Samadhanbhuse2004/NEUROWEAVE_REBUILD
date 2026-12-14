@@ -1,6 +1,6 @@
 'use client';
 
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 
 import { useEffect, useState, type FormEvent } from 'react';
 import styles from './eeg-csv-analyzer.module.css';
@@ -135,6 +135,7 @@ export default function EegCsvAnalyzer() {
   const [lowpassHz, setLowpassHz] = useState('0');
   const [notchHz, setNotchHz] = useState('0');
   const [selectedChannel, setSelectedChannel] = useState('');
+  const [playbackPlaying, setPlaybackPlaying] = useState(true);
   const [analysis, setAnalysis] = useState<EegAnalysis | null>(null);
   const [filename, setFilename] = useState('');
   const [busy, setBusy] = useState(false);
@@ -217,9 +218,9 @@ export default function EegCsvAnalyzer() {
 
     setBusy(true);
     try {
-      const csrfResponse = await fetch(apiBase + '/auth/csrf', {
+      const csrfResponse = await fetchWithTimeout(apiBase + '/auth/csrf', {
         credentials: 'include',
-      });
+      }, 75_000);
       if (!csrfResponse.ok) {
         throw new Error(
           csrfResponse.status === 401
@@ -235,18 +236,19 @@ export default function EegCsvAnalyzer() {
       if (lowpass > 0) body.append('lowpass_hz', String(lowpass));
       if (notch > 0) body.append('notch_hz', String(notch));
 
-      const response = await fetch(apiBase + '/eeg/analyze', {
+      const response = await fetchWithTimeout(apiBase + '/eeg/analyze', {
         method: 'POST',
         credentials: 'include',
         headers: { 'X-CSRF-Token': csrf.csrf_token },
         body,
-      });
+      }, 108_000);
       const payload = (await response.json().catch(() => ({}))) as ApiSuccess & ApiError;
       if (!response.ok) {
         throw new Error(payload.detail || ('Analysis failed (HTTP ' + response.status + ').'));
       }
 
       setAnalysis(payload.analysis);
+      setPlaybackPlaying(true);
       setFilename(payload.filename);
       setSelectedChannel(payload.analysis.channels[0]?.name ?? '');
       const formatName = isCsv ? 'CSV' : isEdf ? 'EDF/EDF+' : isBrainVision ? 'BrainVision ZIP' : isBdf ? 'BDF' : isSet ? 'EEGLAB SET' : isFif ? 'FIF' : 'MATLAB MAT';
@@ -281,6 +283,7 @@ export default function EegCsvAnalyzer() {
               if (nextFile?.name.toLowerCase().endsWith('.mat')) setSampleRate('');
               else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
               setAnalysis(null);
+              setPlaybackPlaying(false);
               setError('');
               setStatus('');
             }}
@@ -411,13 +414,22 @@ export default function EegCsvAnalyzer() {
                     ))}
                   </div>
                   {activeChannel.preview_values?.length ? (
+                    <>
+                    <div className={styles.playbackControls}>
+                      <span>Playback marker · actual uploaded samples</span>
+                      <button type="button" className={styles.playbackButton} onClick={() => setPlaybackPlaying(value => !value)} aria-pressed={playbackPlaying}>
+                        {playbackPlaying ? 'Pause animation' : 'Play animation'}
+                      </button>
+                    </div>
                     <div className={styles.waveform}>
                       <svg viewBox="0 0 900 180" role="img" aria-label={'Recorded EEG waveform preview for ' + activeChannel.name}>
                         {[30, 70, 110, 150].map(y => <line key={y} x1="0" x2="900" y1={y} y2={y} className={styles.waveGrid} />)}
                         <path d={signalPath(activeChannel.preview_values)} className={styles.waveLine} />
                       </svg>
+                      {playbackPlaying && <span className={styles.playbackSweep} style={{ animationDuration: Math.max(6, Math.min(30, analysis.duration_seconds)) + 's' }} aria-hidden="true" />}
                       <div className={styles.waveLabels}><span>0 s</span><span>{(analysis.duration_seconds / 2).toFixed(2)} s</span><span>{analysis.duration_seconds.toFixed(2)} s</span></div>
                     </div>
+                    </>
                   ) : (
                     <p className={styles.methodNote}>Waveform preview is not available for this result.</p>
                   )}
