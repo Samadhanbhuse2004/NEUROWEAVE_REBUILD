@@ -1,6 +1,6 @@
 # NEUROWEAVE platform reliability and research roadmap
 
-Updated: 2026-12-13
+Updated: 2026-12-14
 
 This document records the implementation boundary and the next engineering steps. NEUROWEAVE is a student research/education prototype, not a clinical product or medical device.
 
@@ -8,12 +8,12 @@ This document records the implementation boundary and the next engineering steps
 
 - Added a non-blocking client-side session check to the Next.js application shell. The public UI renders immediately; on protected routes, a confirmed 401/403 redirects to `/account`. Network, CORS, cold-start or 5xx failures never blank the entire app. All private data and operations remain protected by backend authorization.
 - The account page now presents registration and sign-in as the entry flow, asks new users to choose Patient / Individual or Lab / Researcher, and redirects successful sign-ins to the workspace hub.
-- Added an explicit note that Google/GitHub sign-in is not active until OAuth applications, secrets and callback URLs are configured. The UI does not pretend that non-functional social buttons work.
+- The Account page exposes GitHub and LinkedIn sign-in only. A provider is shown as available only after both backend credentials are configured. Google OAuth compatibility remains in the backend but its website option is intentionally hidden.
 - Existing backend account, session, researcher-organization, membership and audit tables remain the source of truth. The client must never grant roles by itself.
 
 ## Known deployment constraints (do not bypass)
 
-- The current public frontend is a static GitHub Pages export. It cannot itself run server-side API routes or securely proxy requests.
+- The primary application is a Next.js app intended to run on Vercel from the repository's `frontend/` root. The Vercel Next.js route handlers proxy authentication and ordinary API calls to the Render FastAPI service; rewrite rules stream larger EEG, MRI, Blood and Vault upload requests directly to Render. GitHub Pages is a legacy redirect/compatibility address, not the primary application host. A static GitHub Pages export cannot run the server-side proxy.
 - The configured Render Blueprint uses a Free web service and sets `ENABLE_UPLOADS=false`. The Vault upload API is therefore intentionally disabled.
 - Render documents that Free web services have an ephemeral filesystem and do not support persistent disks. Files written to local storage can be lost on restart, spin-down or redeploy. The current Vault implementation writes file bytes to the backend filesystem; enabling it on this free service would risk data loss.
 - The current Render free Postgres offering is also time-limited and has no backups. It is suitable for demos, not a dependable store for real medical records.
@@ -22,7 +22,7 @@ This document records the implementation boundary and the next engineering steps
 
 ## Authentication and session design
 
-- The global UI gate is intentionally non-blocking because the static GitHub Pages frontend and Render API are cross-origin. It is a navigation convenience only, never an authorization boundary. Private API endpoints must reject unauthenticated requests even if the client renders a workspace shell.
+- The global UI gate is intentionally non-blocking so a cold-starting or temporarily unavailable API does not blank the public interface. It is a navigation convenience only, never an authorization boundary. In the Vercel deployment, browser requests use the same-origin Next.js proxy; private API endpoints must still reject unauthenticated requests even if the client renders a workspace shell.
 
 Current implementation:
 - Email/password registration and sign-in.
@@ -33,15 +33,17 @@ Current implementation:
 - Membership roles and organization-management audit events.
 
 Before enabling external users:
-1. Prefer a same-site deployment for the frontend and API (or a backend-for-frontend proxy) so browser third-party-cookie restrictions do not break sessions.
-2. Add Google and GitHub OAuth using Authorization Code flow with PKCE/state/nonce where applicable. Store provider client secrets only in backend environment secrets. Validate callback URLs exactly; never put client secrets in frontend variables.
+1. Keep authentication behind the same-origin Vercel route handler. Verify that the session `Set-Cookie` header is forwarded unchanged, that cookie flags are `HttpOnly; Secure`, and that CSRF checks protect state-changing requests. Do not move auth calls to a separate browser-visible API origin without retesting cross-site cookie behavior.
+2. The website exposes GitHub and LinkedIn OAuth through the Authorization Code flow. The backend retains Google compatibility, but Google is hidden from the website UI. Store provider client secrets only in backend environment secrets. Validate callback URLs exactly; never put client secrets in frontend variables. Add PKCE and OIDC nonce validation before expanding external provider access.
 3. Add email verification, password reset, login rate limiting, session rotation/revocation UI, account deletion and security-event logging.
 4. Add automated tests for login, logout, expired sessions, CSRF, CORS, cookie behavior on Safari/Firefox/Chrome, role boundaries and direct API access.
 5. Ensure all workspace API calls include credentials and all mutating calls include CSRF protection. Do not rely on client-side route gating as the authorization boundary.
 
-OAuth provider setup requires administrator-owned credentials:
-- Google Cloud OAuth Web Client ID/Secret and approved HTTPS callback URL.
-- GitHub OAuth App Client ID/Secret and approved callback URL.
+OAuth provider setup requires administrator-owned credentials for the visible providers:
+- GitHub OAuth App Client ID/Secret and approved HTTPS callback URL.
+- LinkedIn OAuth application Client ID/Secret and approved HTTPS callback URL.
+
+Google credentials are not required for the current website UI. They are only relevant if Google sign-in is intentionally re-enabled later.
 No credentials are committed to the repository.
 
 ## Durable data architecture
@@ -74,6 +76,13 @@ Before enabling Vault uploads:
 - EEG, MRI and Blood modules run their documented deterministic technical processing or extraction pipeline only.
 - Any future advanced analysis feature would need a separate product decision, validation plan, privacy review and explicit approval before it is added.
 - Research work in this prototype should focus on source quality, reproducible processing parameters, dataset licences, patient-level separation, provenance and manual review.
+
+## Deployment and release checks
+
+- Keep the Vercel project linked to `SamadhanBhuse2004/NEUROWEAVE_REBUILD` with its root directory set to `frontend/` and production branch set to `main`.
+- Verify the exact commit, preview build and project domains before promoting a production deployment. Never attach the public domain to a project built from a different repository.
+- Keep the FastAPI backend on the configured Render service. Check `/api/v1/health` and database status after a backend deploy; a running web process does not prove that PostgreSQL is healthy.
+- Current repository CI: frontend TypeScript check and Next.js production build pass on `main`; backend tests and dependency audit passed on the latest backend-code commit. Re-run backend CI whenever `backend/**` changes.
 
 ## Acceptance checklist
 
