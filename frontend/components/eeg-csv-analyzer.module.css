@@ -157,7 +157,7 @@
 }
 .channelActive { border-color: #5aa99a; background: #173a3e; color: #c7f0e8; }
 .channelButton:focus-visible, .channelActive:focus-visible { outline: 2px solid #78e2d0; outline-offset: 2px; }
-.waveform { overflow: hidden; border: 1px solid #24394c; border-radius: 8px; background: #0b1522; }
+.waveform { position: relative; overflow: hidden; border: 1px solid #24394c; border-radius: 8px; background: #0b1522; }
 .waveform svg { display: block; width: 100%; height: auto; }
 .waveGrid { stroke: #2a3e50; stroke-width: 1; stroke-dasharray: 4 5; }
 .waveLine { fill: none; stroke: #6de0cb; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -185,4 +185,61 @@
   .visualHeading { display: block; }
   .visualHeading > span { display: block; margin-top: 7px; text-align: left; }
   .qualityMetrics { grid-template-columns: 1fr 1fr; }
+}
+
+
+/* Uploaded-recording playback: the moving cursor is a visual time marker,
+   while the waveform and band-power values remain the actual analysis output. */
+.playbackControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0;
+  color: #8298aa;
+  font: 8px 'DM Mono', monospace;
+}
+.playbackButton {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #426b70;
+  border-radius: 6px;
+  background: #102b34;
+  color: #b9e9df;
+  font: 700 8px Manrope, sans-serif;
+  cursor: pointer;
+}
+.playbackButton:hover { border-color: #78e2d0; background: #173a43; }
+.playbackButton:focus-visible { outline: 2px solid #78e2d0; outline-offset: 2px; }
+.playbackSweep {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 24px;
+  left: 0;
+  width: 2px;
+  pointer-events: none;
+  background: #effffb;
+  box-shadow: 0 0 8px 2px rgba(109, 224, 203, .8);
+  animation: eeg-recording-sweep 12s linear infinite;
+}
+@keyframes eeg-recording-sweep {
+  from { left: 0; }
+  to { left: 100%; }
+}
+.bandFill {
+  transform-origin: left center;
+  animation: eeg-band-reveal .9s cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes eeg-band-reveal {
+  from { transform: scaleX(0); opacity: .45; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@media (max-width: 520px) {
+  .playbackControls { align-items: flex-start; flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playbackSweep { animation: none; left: 50%; opacity: .5; }
+  .bandFill { animation: none; }
+  .playbackButton { transition: none; }
 }
