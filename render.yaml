@@ -1,4 +1,4 @@
-# FREE-only prototype deployment. No paid compute, persistent disk, or Vault storage.
+# FREE-only prototype deployment. The S3 Vault adapter is code-ready but not provisioned or enabled.
 # Vercel hosts the frontend; this Blueprint provisions only the API and temporary Postgres.
 services:
   - type: web
