@@ -121,3 +121,22 @@ def require_csrf_session(
             detail="Missing or invalid CSRF token",
         )
     return user_session
+
+def require_completed_onboarding(user: User = Depends(get_current_user)) -> User:
+    """Require the first-time workspace choice before any protected app feature."""
+    if not user.onboarding_completed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Complete your Patient / Researcher workspace selection before using NEUROWEAVE tools.",
+        )
+    return user
+
+
+def require_researcher(user: User = Depends(require_completed_onboarding)) -> User:
+    """Restrict laboratory processing endpoints to the Researcher workspace."""
+    if user.account_type != "researcher":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This tool requires a Lab / Researcher account.",
+        )
+    return user

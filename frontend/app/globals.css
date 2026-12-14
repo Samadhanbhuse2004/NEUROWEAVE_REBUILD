@@ -542,3 +542,19 @@
   .social-login > span { flex: 0 1 auto; text-align: center; }
   .social-login small { width: 100%; margin-left: 0; text-align: center; }
 }
+
+/* Account actions: full-size touch targets and legible setup feedback. */
+.account-tabs button { min-height: 44px; touch-action: manipulation; }
+.account-form input { min-height: 46px; font-size: 16px; }
+.account-submit { min-height: 46px; padding: 12px 18px; touch-action: manipulation; }
+.password-toggle { min-width: 40px; min-height: 40px; }
+.social-login, .social-login.unavailable { min-height: 48px; touch-action: manipulation; }
+.account-toggle { display: inline-flex; align-items: center; min-height: 42px; }
+@media (max-width: 700px) {
+  .account-page { width: 100%; }
+  .account-card { padding: 18px 14px; margin-top: 16px; }
+  .social-divider { margin-top: 20px; }
+  .social-login-grid { grid-template-columns: 1fr; }
+  .account-form { gap: 11px; }
+  .account-form .account-submit { width: 100%; justify-self: stretch; }
+}

@@ -88,7 +88,7 @@ class MriInspectionApiTests(unittest.TestCase):
         self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
 
         with self.session_factory() as db:
-            db.add(User(email="mri-api@example.com", hashed_password="test-hash"))
+            db.add(User(email="mri-api@example.com", hashed_password="test-hash", account_type="researcher", onboarding_completed=True))
             db.commit()
 
         def override_get_db():
@@ -175,6 +175,15 @@ class MriInspectionApiTests(unittest.TestCase):
         with patch.object(settings, "enable_uploads", False):
             response = self.request_inspection()
         self.assertEqual(response.status_code, 200)
+
+
+    def test_patient_account_is_forbidden_from_mri_inspection(self):
+        with self.session_factory() as db:
+            user = db.get(User, 1)
+            user.account_type = "patient"
+            db.commit()
+        response = self.request_inspection()
+        self.assertEqual(response.status_code, 403)
 
 
 if __name__ == "__main__":

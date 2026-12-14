@@ -32,7 +32,7 @@ class BloodReportApiTests(unittest.TestCase):
         Base.metadata.create_all(self.engine)
         self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
         with self.session_factory() as db:
-            db.add(User(email="blood-api@example.com", hashed_password="test-hash"))
+            db.add(User(email="blood-api@example.com", hashed_password="test-hash", account_type="researcher", onboarding_completed=True))
             db.commit()
 
         def override_get_db():
@@ -110,6 +110,15 @@ class BloodReportApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         extractor.assert_called_once()
         self.assertTrue(extractor.call_args.args[1])
+
+
+    def test_patient_account_is_forbidden_from_blood_extraction(self):
+        with self.session_factory() as db:
+            user = db.get(User, 1)
+            user.account_type = "patient"
+            db.commit()
+        response = self.request_extract()
+        self.assertEqual(response.status_code, 403)
 
 
 if __name__ == "__main__":

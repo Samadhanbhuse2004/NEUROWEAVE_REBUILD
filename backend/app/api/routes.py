@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_csrf
+from app.api.deps import require_completed_onboarding, require_csrf, require_researcher
 from app.core.config import settings
 from app.db.models import Analysis, FileAsset, User
 from app.db.session import get_db
@@ -44,7 +44,7 @@ async def health():
 async def upload_private_file(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
     if not settings.enable_uploads:
@@ -148,7 +148,7 @@ def _private_asset_path(asset: FileAsset) -> Path:
 @router.get("/uploads", tags=["vault"])
 def list_private_files(
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
 ):
     """List only file assets owned by the authenticated user."""
     assets = db.scalars(
@@ -175,7 +175,7 @@ def list_private_files(
 def download_private_file(
     asset_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
 ):
     """Download an owned private asset as an attachment."""
     asset = db.scalar(
@@ -203,7 +203,7 @@ def download_private_file(
 def delete_private_file(
     asset_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
     """Delete only an owned file; temporarily quarantine the path during DB deletion."""
@@ -268,7 +268,7 @@ async def analyze_eeg_csv_file(
     highpass_hz: float = Form(default=0.0, ge=0.0, le=2048.0),
     lowpass_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
     notch_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_researcher),
     _: None = Depends(require_csrf),
 ):
     """Analyze supported EEG formats temporarily; uploaded source files are not persisted."""
@@ -361,7 +361,7 @@ async def analyze_eeg_csv_file(
 @router.post("/mri/inspect", tags=["mri"])
 async def inspect_mri_upload(
     file: UploadFile = File(...),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_researcher),
     _: None = Depends(require_csrf),
 ):
     """Inspect one NIfTI/DICOM MRI input and return metadata plus a central slice preview."""
@@ -416,7 +416,7 @@ async def inspect_mri_upload(
 async def extract_blood_report(
     file: UploadFile = File(...),
     use_ocr: bool = Form(default=False),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_researcher),
     _: None = Depends(require_csrf),
 ):
     """Extract reported lab rows from a PDF; OCR is optional and never persisted."""
@@ -464,12 +464,10 @@ async def extract_blood_report(
 async def research_copilot(
     payload: ResearchQuestion,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_researcher),
     _: None = Depends(require_csrf),
 ):
     """Answer only from a Researcher account's own private evidence."""
-    if user.account_type != "researcher":
-        raise HTTPException(status_code=403, detail="Research Copilot requires a Lab / Researcher account.")
     try:
         return await answer_research_question(
             db=db,

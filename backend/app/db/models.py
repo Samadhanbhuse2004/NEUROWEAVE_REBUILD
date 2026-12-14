@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    BigInteger, DateTime, ForeignKey, Index, String, Text, UniqueConstraint,
+    BigInteger, DateTime, ForeignKey, Index, String, Text, UniqueConstraint, false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -17,6 +17,9 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255))
     account_type: Mapped[str] = mapped_column(
         String(20), default="patient", server_default="patient", nullable=False
+    )
+    onboarding_completed: Mapped[bool] = mapped_column(
+        default=False, server_default=false(), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 

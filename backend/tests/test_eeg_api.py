@@ -60,7 +60,7 @@ class EegAnalysisApiTests(unittest.TestCase):
         self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
 
         with self.session_factory() as db:
-            db.add(User(email="eeg-api@example.com", hashed_password="test-hash"))
+            db.add(User(email="eeg-api@example.com", hashed_password="test-hash", account_type="researcher", onboarding_completed=True))
             db.commit()
 
         def override_get_db():
@@ -234,6 +234,24 @@ class EegAnalysisApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn("DELETE", response.headers["access-control-allow-methods"])
+
+
+    def test_researcher_account_without_completed_onboarding_is_forbidden(self):
+        with self.session_factory() as db:
+            user = db.get(User, 1)
+            user.account_type = "researcher"
+            user.onboarding_completed = False
+            db.commit()
+        response = self.request_analysis()
+        self.assertEqual(response.status_code, 403)
+
+    def test_patient_account_is_forbidden_from_research_eeg_processing(self):
+        with self.session_factory() as db:
+            user = db.get(User, 1)
+            user.account_type = "patient"
+            db.commit()
+        response = self.request_analysis()
+        self.assertEqual(response.status_code, 403)
 
 
 if __name__ == "__main__":
