@@ -98,7 +98,7 @@ class ResearchCopilotApiTests(unittest.TestCase):
         self.guard_mock.return_value = str(user_id)
         self.deps_mock.return_value = str(user_id)
 
-    def ask(self, file_ids=None):
+    def ask(self, file_ids=None, allow_ai_processing=True):
         return self.client.post(
             "/api/v1/research/ask",
             headers={"Authorization": "Bearer valid"},
@@ -106,7 +106,7 @@ class ResearchCopilotApiTests(unittest.TestCase):
                 "question": "Summarize the alpha band estimate.",
                 "file_ids": file_ids if file_ids is not None else [self.asset_id],
                 "sample_rate_hz": 256,
-                "allow_ai_processing": True,
+                "allow_ai_processing": allow_ai_processing,
             },
         )
 
@@ -124,6 +124,15 @@ class ResearchCopilotApiTests(unittest.TestCase):
         )
         self.assertNotIn("owner-eeg.csv", response.text)
         self.assertNotIn(str(self.csv_bytes[:30]), response.text)
+
+    def test_does_not_call_ai_without_explicit_consent(self):
+        response = self.ask(allow_ai_processing=False)
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["model_status"], "consent_required")
+        self.assertEqual(payload["proof_threads"]["validation_status"], "not_run")
+        self.assertIsNone(payload["answer"])
+        self.assertIn("No AI request was made", payload["processing_disclosure"])
 
     def test_rejects_file_ids_owned_by_another_user(self):
         self.set_identity(self.other_id)
