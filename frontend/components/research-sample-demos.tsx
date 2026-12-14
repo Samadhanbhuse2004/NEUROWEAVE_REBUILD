@@ -195,7 +195,7 @@ const HEMOGLOBIN_TREND = [12.7, 13.1, 13.8];
 function BloodDemo() {
   const [loaded, setLoaded] = useState(false);
   const points = HEMOGLOBIN_TREND.map((value, index) => {
-    const x = 30 + index * 310;
+    const x = 30 + index * 295;
     const y = 128 - ((value - 12) / 2) * 90;
     return x + ',' + y;
   }).join(' ');
