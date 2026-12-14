@@ -121,3 +121,12 @@ def require_csrf_session(
             detail="Missing or invalid CSRF token",
         )
     return user_session
+ 
+def require_researcher(user: User = Depends(get_current_user)) -> User:
+    """Restrict laboratory processing endpoints to the Researcher workspace."""
+    if user.account_type != "researcher":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This tool requires a Lab / Researcher account. Choose the Researcher workspace during onboarding.",
+        )
+    return user
