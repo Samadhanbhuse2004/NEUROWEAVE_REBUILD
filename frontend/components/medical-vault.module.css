@@ -29,3 +29,10 @@
 .actions button:last-child { color: #e5a5a5; }
 .disclaimer { margin: 15px 0 0; padding-top: 12px; border-top: 1px solid #293e50; color: #b9aa83; font-size: 8px; line-height: 1.7; }
 @media (max-width: 680px) { .panel { padding: 14px; } .heading { display: block; } .refresh { margin-top: 12px; } .uploadRow { grid-template-columns: 1fr; } .submit { width: 100%; justify-content: center; } .file { grid-template-columns: 30px minmax(0, 1fr); } .actions { grid-column: 2; justify-content: flex-start; } }
+
+
+.demoNotice { display: grid; gap: 5px; margin: 14px 0; padding: 12px 13px; border: 1px solid #806b3b; border-radius: 8px; background: #2a2518; color: #e7d4a6; font-size: 9px; line-height: 1.65; }
+.demoNotice b { color: #f1d38f; font: 8px 'DM Mono', monospace; letter-spacing: .09em; }
+.demoFiles { margin-top: 16px; padding-top: 12px; border-top: 1px solid #2a3f51; }
+.demoFile { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px dashed #385167; border-radius: 8px; background: #0d1a28; margin-top: 7px; }
+.demoFile .fileIcon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; background: #19363d; color: #80dfcf; }
