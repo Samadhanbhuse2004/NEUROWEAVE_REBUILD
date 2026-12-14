@@ -17,3 +17,159 @@
 @media(max-width:760px){.topbar{align-items:flex-start}.topbar nav{gap:11px}.topbar nav a{font-size:9px}.topbar>div{align-items:flex-start;flex-direction:column;gap:7px}.hero{grid-template-columns:1fr;padding:32px 0 18px}.hero h1{max-width:570px}.visual{min-height:285px;margin-top:5px}.neuralSvg{max-width:470px}.visualMeta{right:8%;top:9%}.sectionHeading{align-items:flex-start;flex-direction:column;gap:8px}.sectionHeading>p{max-width:560px}.workflow{grid-template-columns:1fr;padding:18px;gap:18px}.safety{padding:14px}}
 @media(max-width:500px){.page{padding-top:0}.topbar nav{gap:9px}.topbar nav a{font-size:8px}.kicker{font-size:8px}.buildTag{font-size:7px;padding:6px 8px}.hero h1{font-size:41px}.lead{font-size:11px}.visual{min-height:235px}.workspaceGrid,.toolsGrid{grid-template-columns:1fr}.workspaceCard,.toolCard{min-height:190px}.steps{grid-template-columns:1fr 1fr}.steps article{min-height:110px}.footer{align-items:flex-start;flex-direction:column}.footerNames{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.page *,.page *::before,.page *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+
+/* Public-demo neural animation merged into the main homepage hero. */
+.demoVisual {
+  min-height: 380px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.demoOrb {
+  position: absolute;
+  width: min(420px, 90%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 49% 48%, rgba(74,203,194,.17), rgba(40,112,144,.06) 42%, transparent 70%);
+  border: 1px solid rgba(111,220,215,.12);
+  animation: demoFloat 7s ease-in-out infinite;
+}
+.demoOrb::before,
+.demoOrb::after {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border: 1px solid rgba(94,210,220,.17);
+  border-radius: 50%;
+  transform: rotateX(68deg) rotateZ(22deg);
+}
+.demoOrb::after {
+  inset: 20%;
+  transform: rotateX(68deg) rotateZ(-31deg);
+  border-color: rgba(151,150,255,.21);
+}
+.demoBrainWrap {
+  position: relative;
+  width: min(370px, 85%);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 0 45px rgba(62,209,220,.18));
+  animation: demoFloat 8s ease-in-out infinite reverse;
+}
+.demoBrainWrap svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.demoOrbit {
+  position: absolute;
+  inset: -3%;
+  border: 1px dashed rgba(93,228,207,.28);
+  border-radius: 50%;
+  animation: demoSpin 45s linear infinite;
+}
+.demoOrbit::before,
+.demoOrbit::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #70e6d0;
+  box-shadow: 0 0 20px #70e6d0;
+  top: 13%;
+  left: 17%;
+}
+.demoOrbit::after {
+  top: auto;
+  left: auto;
+  right: 10%;
+  bottom: 23%;
+  background: #ad9cff;
+  box-shadow: 0 0 20px #ad9cff;
+}
+.demoFloatCard {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 16px;
+  border: 1px solid rgba(117,221,217,.22);
+  border-radius: 14px;
+  background: rgba(8,28,39,.9);
+  box-shadow: 0 18px 50px #0005;
+  backdrop-filter: blur(12px);
+  color: #c8dbe2;
+  font-size: 10px;
+  animation: demoTelemetry 6s ease-in-out infinite;
+}
+.demoFloatCard b {
+  display: block;
+  margin-bottom: 2px;
+  color: #70e6d0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: .1em;
+}
+.demoCardOne {
+  top: 49px;
+  right: -6px;
+}
+.demoCardTwo {
+  bottom: 60px;
+  left: -4px;
+  animation-delay: -2s;
+}
+.demoCardThree {
+  bottom: 13px;
+  right: 38px;
+  animation-delay: -4s;
+}
+.demoSignalLine {
+  display: block;
+  width: 150px;
+  height: 30px;
+}
+.demoSignalLine svg {
+  width: 100%;
+  height: 100%;
+}
+.demoSignalLine path {
+  fill: none;
+  stroke: #70e6d0;
+  stroke-width: 1.7;
+  stroke-dasharray: 500;
+  animation: demoDash 4s linear infinite;
+}
+@keyframes demoSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes demoFloat {
+  50% { transform: translateY(-12px); }
+}
+@keyframes demoDash {
+  to { stroke-dashoffset: -1000; }
+}
+@keyframes demoTelemetry {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+@media (max-width: 720px) {
+  .demoVisual { min-height: 320px; }
+  .demoFloatCard { padding: 9px 11px; font-size: 9px; }
+  .demoCardOne { top: 24px; right: 0; }
+  .demoCardTwo { left: 0; bottom: 34px; }
+  .demoCardThree { right: 0; bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demoOrb,
+  .demoOrbit,
+  .demoFloatCard,
+  .demoSignalLine path {
+    animation: none !important;
+  }
+}
