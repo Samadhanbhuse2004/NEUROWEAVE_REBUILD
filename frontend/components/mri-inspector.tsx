@@ -1,7 +1,6 @@
 'use client';
 
-import { API_BASE_URL } from '@/lib/api';
-
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 import { useState, type FormEvent } from 'react';
 import styles from './mri-inspector.module.css';
 import BackendStatus from './backend-status';
@@ -29,6 +28,22 @@ type ApiError = { detail?: string };
 type CsrfResponse = { csrf_token: string };
 
 const apiBase = API_BASE_URL;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 50_000;
+const SUPPORTED_MESSAGE = 'MRI accepts .nii, .nii.gz, .dcm, or a .zip containing exactly one MR DICOM series.';
+
+function isSupportedMriFile(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower.endsWith('.nii') || lower.endsWith('.nii.gz') ||
+    lower.endsWith('.dcm') || lower.endsWith('.zip');
+}
+
+function describeUploadError(reason: unknown): string {
+  if (reason instanceof Error && reason.name === 'TimeoutError') {
+    return 'MRI inspection timed out. The backend did not finish within 50 seconds. Try a smaller NIfTI volume or a smaller single-series DICOM ZIP.';
+  }
+  return reason instanceof Error ? reason.message : 'Unable to inspect this MRI file. Please try again.';
+}
 
 export default function MriInspector() {
   const [file, setFile] = useState<File | null>(null);
@@ -38,65 +53,125 @@ export default function MriInspector() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
 
+  function selectFile(selected: File | null, input: HTMLInputElement) {
+    setInspection(null);
+    setFilename('');
+    setStatus('');
+
+    if (!selected) {
+      setFile(null);
+      setError('');
+      return;
+    }
+
+    if (!isSupportedMriFile(selected.name)) {
+      setFile(null);
+      input.value = '';
+      setError(
+        selected.name.toLowerCase().endsWith('.pdf')
+          ? 'You selected a PDF report. ' + SUPPORTED_MESSAGE + ' Use Blood Analytics for laboratory PDF reports.'
+          : 'Unsupported MRI file. ' + SUPPORTED_MESSAGE,
+      );
+      return;
+    }
+
+    if (selected.size === 0) {
+      setFile(null);
+      input.value = '';
+      setError('The selected file is empty. Choose a valid MRI image or DICOM series.');
+      return;
+    }
+
+    if (selected.size > MAX_FILE_BYTES) {
+      setFile(null);
+      input.value = '';
+      setError('This file is larger than the 20 MB upload limit. Use a smaller research volume or DICOM series.');
+      return;
+    }
+
+    setFile(selected);
+    setError('');
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     setStatus('');
     setInspection(null);
 
-    if (!apiBase) {
-      setError('The live backend is not configured. Deploy the API, set NEXT_PUBLIC_API_URL to its HTTPS /api/v1 address, and rebuild the frontend.');
-      return;
-    }
     if (!file) {
-      setError('Choose one NIfTI, DICOM or DICOM ZIP file first.');
+      setError('Choose one supported MRI file before starting inspection.');
       return;
     }
-
-    const name = file.name.toLowerCase();
-    const supported = name.endsWith('.nii') || name.endsWith('.nii.gz') ||
-      name.endsWith('.dcm') || name.endsWith('.zip');
-    if (!supported) {
-      setError('Supported formats are .nii, .nii.gz, .dcm and .zip (one DICOM series).');
-      return;
-    }
-    if (file.size > 20 * 1024 * 1024) {
-      setError('The default backend upload limit is 20 MB.');
+    if (!isSupportedMriFile(file.name)) {
+      setError(SUPPORTED_MESSAGE);
       return;
     }
 
     setBusy(true);
+    setStatus('Verifying your session and preparing the MRI inspection…');
+
     try {
-      const csrfResponse = await fetch(apiBase + '/auth/csrf', {
-        credentials: 'include',
-      });
+      const csrfResponse = await fetchWithTimeout(
+        apiBase + '/auth/csrf',
+        { credentials: 'include', cache: 'no-store' },
+        12_000,
+      );
       if (!csrfResponse.ok) {
         throw new Error(
           csrfResponse.status === 401
-            ? 'Sign in from the Account page before inspecting an MRI file.'
+            ? 'Please sign in from the Account page before inspecting an MRI file.'
             : 'Could not verify your session. Please sign in again.',
         );
       }
+
       const csrf = (await csrfResponse.json()) as CsrfResponse;
+      if (!csrf.csrf_token) throw new Error('The session check did not return a security token. Please sign in again.');
+
       const body = new FormData();
       body.append('file', file);
 
-      const response = await fetch(apiBase + '/mri/inspect', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'X-CSRF-Token': csrf.csrf_token },
-        body,
-      });
+      setStatus('Uploading and generating the three MRI slice previews…');
+      const response = await fetchWithTimeout(
+        apiBase + '/mri/inspect',
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'X-CSRF-Token': csrf.csrf_token },
+          body,
+        },
+        REQUEST_TIMEOUT_MS,
+      );
+
       const payload = (await response.json().catch(() => ({}))) as ApiSuccess & ApiError;
       if (!response.ok) {
-        throw new Error(payload.detail || ('MRI inspection failed (HTTP ' + response.status + ').'));
+        if (response.status === 413) {
+          throw new Error('The MRI file exceeds the server upload limit. Choose a smaller volume or DICOM series.');
+        }
+        if (response.status === 415) throw new Error(SUPPORTED_MESSAGE);
+        if (response.status === 503) {
+          throw new Error(payload.detail || 'MRI inspection is temporarily disabled by the backend operator.');
+        }
+        throw new Error(payload.detail || 'MRI inspection failed (HTTP ' + response.status + ').');
       }
 
-      setInspection(payload.inspection);
-      setFilename(payload.filename);
-      setStatus('MRI inspection completed. The source file was processed temporarily and not added to the NEUROWEAVE vault.');
+      const result = payload.inspection;
+      if (
+        !result ||
+        !Array.isArray(result.dimensions_voxels) ||
+        !Array.isArray(result.voxel_spacing_mm) ||
+        !Array.isArray(result.notes) ||
+        (!result.preview_png_base64 && !result.views)
+      ) {
+        throw new Error('The backend returned an incomplete MRI preview. Please retry with a valid NIfTI or DICOM input.');
+      }
+
+      setInspection(result);
+      setFilename(payload.filename || file.name);
+      setStatus('MRI inspection completed. The source file was processed temporarily and was not saved to the NEUROWEAVE Vault.');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to inspect this MRI file.');
+      setStatus('');
+      setError(describeUploadError(reason));
     } finally {
       setBusy(false);
     }
@@ -108,7 +183,7 @@ export default function MriInspector() {
         <div>
           <span className={styles.eyebrow}>NIFTI + DICOM · TEMPORARY PROCESSING</span>
           <h2 id="mri-inspector-title">MRI volume inspector</h2>
-          <p>Inspect a 3D NIfTI volume, one DICOM image or a ZIP containing a single DICOM MR series. Three orthogonal central-slice previews are generated.</p>
+          <p>Upload one 3D NIfTI volume, one DICOM image, or a ZIP containing a single DICOM MR series. The inspector generates axial, coronal and sagittal central-slice previews.</p>
         </div>
         <span className={styles.method}>3-plane preview</span>
       </div>
@@ -118,28 +193,24 @@ export default function MriInspector() {
           <span>MRI source file</span>
           <input
             type="file"
-            accept=".nii,.nii.gz,.dcm,.zip,application/zip,application/octet-stream"
-            onChange={event => {
-              setFile(event.target.files?.[0] ?? null);
-              setInspection(null);
-              setError('');
-              setStatus('');
-            }}
+            accept=".nii,.nii.gz,.dcm,.zip,application/zip,application/x-zip-compressed"
+            disabled={busy}
+            onChange={event => selectFile(event.currentTarget.files?.[0] ?? null, event.currentTarget)}
           />
-          <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'NIfTI / DICOM / DICOM ZIP · up to 20 MB'}</small>
+          <small>{file ? file.name + ' · ' + (file.size / 1024 / 1024).toFixed(2) + ' MB' : 'NIfTI / NIfTI.GZ / DICOM / one-series DICOM ZIP · up to 20 MB'}</small>
         </label>
         <button className={styles.submit} type="submit" disabled={busy || !file}>
-          {busy ? 'Inspecting volume…' : 'Inspect MRI file'}
+          {busy ? 'Inspecting MRI…' : 'Inspect MRI file'}
         </button>
       </form>
 
       <div className={styles.guidance}>
-        <b>ZIP rule:</b> include one MR DICOM series only. Archive members are read without extracting paths to disk. Patient identifiers and free-text header fields are not returned.
+        <b>Accepted formats:</b> {SUPPORTED_MESSAGE} PDF reports, CT reports and screenshots are not MRI image volumes. ZIP archives must contain one MR series only.
       </div>
 
-      <BackendStatus feature="research" />
+      <BackendStatus feature="mri" />
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {status && <p className={styles.success} role="status">{status}</p>}
+      {status && <p className={styles.success} role="status" aria-live="polite">{status}</p>}
 
       {inspection && (
         <div className={styles.results}>
@@ -171,7 +242,7 @@ export default function MriInspector() {
                       alt={'Intensity-normalized central ' + axis + ' MRI slice preview'}
                     />
                     <div className={styles.previewCaption}>
-                      Central {axis} slice · index {view.slice_index + 1} · not for diagnosis
+                      Central {axis} slice · index {view.slice_index + 1} · technical preview only
                     </div>
                   </div>
                 );

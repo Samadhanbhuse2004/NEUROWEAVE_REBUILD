@@ -5,28 +5,80 @@ import { API_BASE_URL } from '@/lib/api';
 import { useEffect, useState } from 'react';
 import styles from './backend-status.module.css';
 
-type Feature = 'research' | 'vault';
-type Health = { status?: string; research_inspection_enabled?: boolean; uploads_enabled?: boolean; ocr_enabled?: boolean; };
+type Feature = 'blood' | 'mri' | 'vault';
+type Health = {
+  status?: string;
+  research_inspection_enabled?: boolean;
+  uploads_enabled?: boolean;
+  ocr_enabled?: boolean;
+};
+
 const apiBase = API_BASE_URL;
 
 export default function BackendStatus({ feature }: { feature: Feature }) {
   const [state, setState] = useState<'checking' | 'connected' | 'unavailable' | 'not-configured'>('checking');
   const [health, setHealth] = useState<Health | null>(null);
+
   useEffect(() => {
-    if (!apiBase) { setState('not-configured'); return; }
+    if (!apiBase) {
+      setState('not-configured');
+      return;
+    }
+
     const controller = new AbortController();
-    fetch(apiBase + '/health', { credentials: 'include', signal: controller.signal })
-      .then(response => { if (!response.ok) throw new Error('Health check failed'); return response.json() as Promise<Health>; })
-      .then(data => { setHealth(data); setState(data.status === 'ok' ? 'connected' : 'unavailable'); })
-      .catch(() => { if (!controller.signal.aborted) setState('unavailable'); });
+    fetch(apiBase + '/health', {
+      credentials: 'include',
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then(response => {
+        if (!response.ok) throw new Error('Health check failed');
+        return response.json() as Promise<Health>;
+      })
+      .then(data => {
+        if (controller.signal.aborted) return;
+        setHealth(data);
+        setState(data.status === 'ok' ? 'connected' : 'unavailable');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState('unavailable');
+      });
+
     return () => controller.abort();
   }, []);
-  if (state === 'not-configured') return <p className={styles.warning}>Backend not configured. Deploy the API and set NEXT_PUBLIC_API_URL to its HTTPS /api/v1 address, then rebuild the frontend.</p>;
+
+  if (state === 'not-configured') {
+    return <p className={styles.warning}>Backend not configured. Set the API URL in the frontend deployment and rebuild.</p>;
+  }
   if (state === 'checking') return <p className={styles.info}>Checking NEUROWEAVE backend…</p>;
-  if (state === 'unavailable') return <p className={styles.warning}>Backend unavailable. Check the API service, HTTPS URL and the frontend origin in CORS_ORIGINS.</p>;
-  const enabled = feature === 'research' ? health?.research_inspection_enabled : health?.uploads_enabled;
-  if (feature === 'vault' && !enabled) return <p className={styles.warning}>Backend connected. Private Vault uploads are disabled until durable private storage, backups and retention controls are configured (ENABLE_UPLOADS=false).</p>;
-  if (!enabled) return <p className={styles.warning}>Backend connected, but this feature is disabled by the backend operator. Enable the required feature flag and restart the API.</p>;
-  if (feature === 'research' && health?.ocr_enabled !== true) return <p className={styles.success}>Backend connected · MRI and PDF text inspection enabled. Scanned-PDF OCR is disabled.</p>;
-  return <p className={styles.success}>Backend connected · {feature === 'research' ? 'MRI and blood-report inspection' : 'private Vault uploads'} enabled.</p>;
+  if (state === 'unavailable') {
+    return <p className={styles.warning}>Backend unavailable. Check the API service, HTTPS proxy and allowed frontend origin.</p>;
+  }
+
+  const enabled = feature === 'vault'
+    ? health?.uploads_enabled
+    : health?.research_inspection_enabled;
+
+  if (!enabled) {
+    const message = feature === 'vault'
+      ? 'Private Vault uploads are disabled until durable storage, backups and retention controls are configured.'
+      : feature === 'mri'
+        ? 'Backend connected, but MRI inspection is disabled by the server operator.'
+        : 'Backend connected, but blood-report extraction is disabled by the server operator.';
+    return <p className={styles.warning}>{message}</p>;
+  }
+
+  if (feature === 'mri') {
+    return <p className={styles.success}>Backend connected · MRI metadata inspection and 3-plane preview are enabled.</p>;
+  }
+
+  if (feature === 'blood' && health?.ocr_enabled !== true) {
+    return <p className={styles.warning}>Backend connected · searchable-PDF text extraction is enabled. Scanned-page OCR is currently disabled, so image-only pages cannot be read.</p>;
+  }
+
+  if (feature === 'blood') {
+    return <p className={styles.success}>Backend connected · searchable-PDF extraction and optional scanned-page OCR are enabled.</p>;
+  }
+
+  return <p className={styles.success}>Backend connected · private Vault uploads are enabled.</p>;
 }

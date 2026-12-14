@@ -1,8 +1,7 @@
 'use client';
 
-import { API_BASE_URL } from '@/lib/api';
-
-import { useState, type FormEvent } from 'react';
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
+import { useEffect, useState, type FormEvent } from 'react';
 import styles from './blood-report-inspector.module.css';
 import BackendStatus from './backend-status';
 
@@ -35,17 +34,87 @@ type BloodExtraction = {
 type ApiSuccess = { filename: string; extraction: BloodExtraction };
 type ApiError = { detail?: string };
 type CsrfResponse = { csrf_token: string };
+type HealthResponse = { status?: string; ocr_enabled?: boolean };
 
 const apiBase = API_BASE_URL;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 50_000;
+
+function describeUploadError(reason: unknown): string {
+  if (reason instanceof Error && reason.name === 'TimeoutError') {
+    return 'PDF extraction timed out. The backend did not finish within 50 seconds. Try a smaller or shorter PDF, or retry when the API service is ready.';
+  }
+  return reason instanceof Error ? reason.message : 'Unable to extract this report. Please try again.';
+}
 
 export default function BloodReportInspector() {
   const [file, setFile] = useState<File | null>(null);
   const [useOcr, setUseOcr] = useState(false);
+  const [ocrState, setOcrState] = useState<'checking' | 'enabled' | 'disabled' | 'unavailable'>('checking');
   const [extraction, setExtraction] = useState<BloodExtraction | null>(null);
   const [filename, setFilename] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetchWithTimeout(
+      apiBase + '/health',
+      { credentials: 'include', cache: 'no-store', signal: controller.signal },
+      10_000,
+    )
+      .then(async response => {
+        if (!response.ok) throw new Error('Could not read backend feature status');
+        return await response.json() as HealthResponse;
+      })
+      .then(health => {
+        if (controller.signal.aborted) return;
+        setOcrState(health.status === 'ok' && health.ocr_enabled === true ? 'enabled' : 'disabled');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOcrState('unavailable');
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  function selectFile(selected: File | null, input: HTMLInputElement) {
+    setExtraction(null);
+    setFilename('');
+    setStatus('');
+
+    if (!selected) {
+      setFile(null);
+      setError('');
+      return;
+    }
+
+    if (!selected.name.toLowerCase().endsWith('.pdf')) {
+      setFile(null);
+      input.value = '';
+      setError('This extractor accepts PDF laboratory reports only. For NIfTI or DICOM brain images, use MRI Research Lab.');
+      return;
+    }
+
+    if (selected.size === 0) {
+      setFile(null);
+      input.value = '';
+      setError('The selected PDF is empty. Choose a valid laboratory report.');
+      return;
+    }
+
+    if (selected.size > MAX_FILE_BYTES) {
+      setFile(null);
+      input.value = '';
+      setError('This PDF is larger than the 20 MB upload limit. Choose a smaller or compressed report.');
+      return;
+    }
+
+    setFile(selected);
+    setError('');
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,56 +122,90 @@ export default function BloodReportInspector() {
     setStatus('');
     setExtraction(null);
 
-    if (!apiBase) {
-      setError('The live backend is not configured. Deploy the API, set NEXT_PUBLIC_API_URL to its HTTPS /api/v1 address, and rebuild the frontend.');
-      return;
-    }
     if (!file) {
-      setError('Choose a PDF laboratory report first.');
+      setError('Choose one PDF laboratory report before starting extraction.');
       return;
     }
     if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setError('This extraction workflow accepts PDF reports only.');
+      setError('This extractor accepts PDF laboratory reports only.');
       return;
     }
-    if (file.size > 20 * 1024 * 1024) {
-      setError('The default backend upload limit is 20 MB.');
+    if (useOcr && ocrState !== 'enabled') {
+      setUseOcr(false);
+      setError('Scanned-page OCR is not enabled on the backend. Switch to searchable-PDF text extraction or ask the server operator to enable OCR.');
       return;
     }
 
     setBusy(true);
+    setStatus('Verifying your session and preparing PDF extraction…');
+
     try {
-      const csrfResponse = await fetch(apiBase + '/auth/csrf', {
-        credentials: 'include',
-      });
+      const csrfResponse = await fetchWithTimeout(
+        apiBase + '/auth/csrf',
+        { credentials: 'include', cache: 'no-store' },
+        12_000,
+      );
       if (!csrfResponse.ok) {
         throw new Error(
           csrfResponse.status === 401
-            ? 'Sign in from the Account page before extracting a report.'
+            ? 'Please sign in from the Account page before extracting a report.'
             : 'Could not verify your session. Please sign in again.',
         );
       }
+
       const csrf = (await csrfResponse.json()) as CsrfResponse;
+      if (!csrf.csrf_token) throw new Error('The session check did not return a security token. Please sign in again.');
+
       const body = new FormData();
       body.append('file', file);
       body.append('use_ocr', String(useOcr));
 
-      const response = await fetch(apiBase + '/blood/extract', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'X-CSRF-Token': csrf.csrf_token },
-        body,
-      });
+      setStatus(useOcr
+        ? 'Uploading the PDF and inspecting text plus eligible scanned pages…'
+        : 'Uploading the PDF and extracting selectable text…');
+
+      const response = await fetchWithTimeout(
+        apiBase + '/blood/extract',
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'X-CSRF-Token': csrf.csrf_token },
+          body,
+        },
+        REQUEST_TIMEOUT_MS,
+      );
+
       const payload = (await response.json().catch(() => ({}))) as ApiSuccess & ApiError;
       if (!response.ok) {
-        throw new Error(payload.detail || ('Report extraction failed (HTTP ' + response.status + ').'));
+        if (response.status === 413) {
+          throw new Error('The PDF exceeds the server upload limit. Choose a smaller report.');
+        }
+        if (response.status === 415) {
+          throw new Error('The selected file is not a supported PDF report.');
+        }
+        if (response.status === 403 && useOcr) {
+          throw new Error('The backend has OCR disabled. Retry with the OCR option turned off.');
+        }
+        if (response.status === 503) {
+          throw new Error(payload.detail || 'PDF extraction is temporarily disabled by the backend operator.');
+        }
+        throw new Error(payload.detail || 'Report extraction failed (HTTP ' + response.status + ').');
       }
 
-      setExtraction(payload.extraction);
-      setFilename(payload.filename);
-      setStatus((useOcr ? 'OCR-assisted extraction completed; manually verify every value. ' : 'Text extraction completed. ') + 'The original PDF was not saved to the NEUROWEAVE vault.');
+      const result = payload.extraction;
+      if (!result || !Array.isArray(result.markers) || !Array.isArray(result.notes)) {
+        throw new Error('The backend returned an incomplete extraction response. Please retry the PDF.');
+      }
+
+      setExtraction(result);
+      setFilename(payload.filename || file.name);
+      setStatus(
+        (useOcr ? 'OCR-assisted extraction completed; manually verify every value. ' : 'PDF text extraction completed. ') +
+        'The original PDF was processed temporarily and was not saved to the NEUROWEAVE Vault.',
+      );
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to extract this report.');
+      setStatus('');
+      setError(describeUploadError(reason));
     } finally {
       setBusy(false);
     }
@@ -114,9 +217,11 @@ export default function BloodReportInspector() {
         <div>
           <span className={styles.eyebrow}>PDF TEXT + OPTIONAL OCR · HUMAN REVIEW REQUIRED</span>
           <h2 id="blood-extractor-title">Laboratory report extractor</h2>
-          <p>Extract supported numeric results with their original units, reported reference intervals and source page numbers.</p>
+          <p>Extract supported numeric results while keeping their original units, source reference intervals and source page numbers.</p>
         </div>
-        <span className={styles.method}>OCR optional</span>
+        <span className={styles.method}>
+          {ocrState === 'enabled' ? 'OCR available' : 'PDF text'}
+        </span>
       </div>
 
       <form className={styles.form} onSubmit={submit}>
@@ -125,31 +230,39 @@ export default function BloodReportInspector() {
           <input
             type="file"
             accept=".pdf,application/pdf"
-            onChange={event => {
-              setFile(event.target.files?.[0] ?? null);
-              setExtraction(null);
-              setError('');
-              setStatus('');
-            }}
+            disabled={busy}
+            onChange={event => selectFile(event.currentTarget.files?.[0] ?? null, event.currentTarget)}
           />
-          <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'PDF only · up to 20 MB · maximum 50 pages'}</small>
+          <small>{file ? file.name + ' · ' + (file.size / 1024 / 1024).toFixed(2) + ' MB' : 'PDF only · up to 20 MB · maximum 50 pages'}</small>
         </label>
-        <label className={styles.ocrOption}>
-          <input type="checkbox" checked={useOcr} onChange={event => setUseOcr(event.target.checked)} />
-          <span>Try OCR on scanned/image-only pages (backend OCR must be enabled and Tesseract installed; maximum 20 pages).</span>
-        </label>
+
+        {ocrState === 'enabled' ? (
+          <label className={styles.ocrOption}>
+            <input type="checkbox" checked={useOcr} disabled={busy} onChange={event => setUseOcr(event.target.checked)} />
+            <span>Also read scanned/image-only pages (maximum 20 pages; OCR results need manual verification).</span>
+          </label>
+        ) : (
+          <p className={styles.ocrNotice}>
+            {ocrState === 'checking'
+              ? 'Checking whether optional scanned-page OCR is enabled…'
+              : ocrState === 'disabled'
+                ? 'Scanned-page OCR is disabled on this server. Searchable PDF text extraction remains available.'
+                : 'OCR availability could not be verified. OCR stays off; searchable PDF text extraction can still be used.'}
+          </p>
+        )}
+
         <button className={styles.submit} type="submit" disabled={busy || !file}>
-          {busy ? 'Extracting report…' : 'Extract lab results'}
+          {busy ? 'Extracting PDF…' : 'Extract lab results'}
         </button>
       </form>
 
       <div className={styles.guidance}>
-        <b>Privacy + provenance:</b> by default, supported marker rows are extracted from selectable PDF text only. Optional OCR is restricted to pages with no selectable text. Each result keeps its source page; OCR results include confidence and require manual verification.
+        <b>Privacy + provenance:</b> the default workflow reads selectable PDF text only. OCR, when enabled by the server, is limited to pages without selectable text. Each extracted row retains its source page; no missing unit or reference interval is inferred.
       </div>
 
-      <BackendStatus feature="research" />
+      <BackendStatus feature="blood" />
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {status && <p className={styles.success} role="status">{status}</p>}
+      {status && <p className={styles.success} role="status" aria-live="polite">{status}</p>}
 
       {extraction && (
         <div className={styles.results}>
@@ -203,11 +316,11 @@ export default function BloodReportInspector() {
             </div>
           ) : (
             <p className={styles.warning}>
-              No supported numeric result rows were confidently extracted. The file may be scanned, image-only or use an unsupported table layout.
+              No supported numeric result rows were confidently extracted. This PDF may be image-only, scanned, password-protected or use an unsupported table layout. With OCR disabled, image-only pages cannot be read.
             </p>
           )}
 
-          {extraction.notes.map(note => <p className={styles.note} key={note}>{note}</p>)}
+          {extraction.notes.map((note, index) => <p className={styles.note} key={index}>{note}</p>)}
         </div>
       )}
 
