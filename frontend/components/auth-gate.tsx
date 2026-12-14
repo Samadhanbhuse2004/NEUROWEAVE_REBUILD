@@ -17,7 +17,7 @@ function routeFor(account: Account): string {
 
 function requiredWorkspace(path: string): 'patient' | 'researcher' | null {
   if (path === '/patient' || path.startsWith('/patient/')) return 'patient';
-  const researcherPaths = ['/lab', '/eeg', '/mri', '/blood', '/research', '/models'];
+  const researcherPaths = ['/lab', '/eeg', '/mri', '/blood', '/research'];
   return researcherPaths.some(prefix => path === prefix || path.startsWith(prefix + '/'))
     ? 'researcher'
     : null;
