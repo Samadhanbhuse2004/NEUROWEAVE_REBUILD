@@ -203,8 +203,8 @@ class AuthenticationTests(unittest.TestCase):
         self.assertTrue(query["state"][0])
         cookie = response.headers.get("set-cookie", "")
         self.assertIn("nw_oauth_state_google=", cookie)
-        self.assertIn("HttpOnly", cookie)
-        self.assertIn("Path=/api/v1/auth/oauth/google", cookie)
+        self.assertIn("httponly", cookie.lower())
+        self.assertIn("path=/api/v1/auth/oauth/google", cookie.lower())
 
     def test_unconfigured_oauth_provider_does_not_start_external_redirect(self):
         with patch.object(settings, "google_client_id", None), \
