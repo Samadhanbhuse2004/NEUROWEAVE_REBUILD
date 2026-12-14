@@ -6,7 +6,7 @@ This guide describes the features that are currently present in the repository a
 
 1. Open the Overview page.
 2. Choose **Sign in** if you already have an account, or **Create account** if you are new.
-3. Enter your email address and password. New passwords must contain at least 12 characters.
+3. Enter your email address and password. New passwords must contain at least 8 characters.
 4. Select **Register new account**. The server creates the account and its secure session together.
 5. On the first sign-in, choose one workspace:
    - **Patient / Individual** for organising your personal record metadata and using general educational resources.
