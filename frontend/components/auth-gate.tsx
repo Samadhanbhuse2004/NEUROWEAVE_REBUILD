@@ -6,73 +6,107 @@ import { useEffect, useState } from 'react';
 import { apiUrl, fetchWithTimeout } from '@/lib/api';
 import styles from './auth-gate.module.css';
 
-type Account = { account_type: 'patient' | 'researcher' };
+type Account = {
+  account_type: 'patient' | 'researcher';
+  onboarding_completed: boolean;
+};
 
-/** The API remains authoritative; this gate only controls first-visit navigation. */
+function routeFor(account: Account): string {
+  return account.account_type === 'researcher' ? '/lab' : '/patient';
+}
+
+function requiredWorkspace(path: string): 'patient' | 'researcher' | null {
+  if (path === '/patient' || path.startsWith('/patient/')) return 'patient';
+  const researcherPaths = ['/lab', '/eeg', '/mri', '/blood', '/research', '/models'];
+  return researcherPaths.some(prefix => path === prefix || path.startsWith(prefix + '/'))
+    ? 'researcher'
+    : null;
+}
+
+/**
+ * Client-side navigation gate for the prototype UI.
+ * The API still enforces authentication and research-role permissions independently.
+ */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   const isLanding = normalizedPath === '/';
+  const isAccount = normalizedPath === '/account';
+  const isPublic = isLanding || normalizedPath === '/team';
+
   const [showWelcome, setShowWelcome] = useState(isLanding);
 
   useEffect(() => {
-    if (normalizedPath === '/account') {
-      setShowWelcome(false);
-      return;
-    }
-
-    // Keep the project overview pages publicly readable, as in the original
-    // app. Only personal/research workspaces require an authenticated session.
-    const isPublicRoute = ['/', '/team', '/workspaces'].includes(normalizedPath);
-    if (isPublicRoute && !isLanding) {
-      setShowWelcome(false);
-      return;
-    }
-
-    const controller = new AbortController();
     let active = true;
+    const controller = new AbortController();
 
-    async function checkSession() {
+    if (isAccount) {
+      setShowWelcome(false);
+      return () => controller.abort();
+    }
+
+    if (normalizedPath === '/team') {
+      setShowWelcome(false);
+      return () => controller.abort();
+    }
+
+    async function checkAccess() {
       try {
-        const response = await fetchWithTimeout(apiUrl('/auth/me'), {
-          credentials: 'include',
-          cache: 'no-store',
-          signal: controller.signal,
-        }, 75_000);
+        const response = await fetchWithTimeout(
+          apiUrl('/auth/me'),
+          { credentials: 'include', cache: 'no-store', signal: controller.signal },
+          15_000,
+        );
 
         if (!active) return;
+
         if (response.status === 401 || response.status === 403) {
-          if (isLanding) setShowWelcome(true);
-          else router.replace('/account');
+          if (isLanding) {
+            setShowWelcome(true);
+          } else {
+            router.replace('/account');
+          }
           return;
         }
+
         if (!response.ok) {
           if (isLanding) setShowWelcome(true);
           return;
         }
 
         const account = await response.json() as Account;
-        setShowWelcome(false);
-        const patientOnly = normalizedPath === '/patient';
-        const researcherOnly = normalizedPath === '/lab' || normalizedPath === '/models';
-        if (account.account_type === 'patient' && researcherOnly) {
-          router.replace('/patient');
-        } else if (account.account_type === 'researcher' && patientOnly) {
-          router.replace('/lab');
+        if (!active) return;
+
+        if (isLanding) setShowWelcome(false);
+
+        if (!account.onboarding_completed) {
+          if (normalizedPath !== '/onboarding') router.replace('/onboarding');
+          return;
+        }
+
+        if (normalizedPath === '/onboarding') {
+          router.replace(routeFor(account));
+          return;
+        }
+
+        const required = requiredWorkspace(normalizedPath);
+        if (required && required !== account.account_type) {
+          router.replace(routeFor(account));
         }
       } catch {
-        // Keep the landing animation visible during a backend cold start.
         if (active && isLanding) setShowWelcome(true);
+        // Protected routes remain in place while a service recovers; their own
+        // authenticated API requests fail closed and explain the connection error.
       }
     }
 
-    void checkSession();
+    void checkAccess();
     return () => {
       active = false;
       controller.abort();
     };
-  }, [isLanding, normalizedPath, pathname, router]);
+  }, [isAccount, isLanding, normalizedPath, router]);
 
   return (
     <>
@@ -83,12 +117,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             <span className={styles.kicker}>NEUROSCIENCE · DATA · RESEARCH</span>
             <div className={styles.mark} aria-hidden="true">NW</div>
             <h2 id="welcome-title">Welcome to NEUROWEAVE</h2>
-            <p>Sign in to continue, or create a new account. After registration, you will choose Patient / Individual or Lab / Researcher.</p>
+            <p>Sign in or create an account to unlock the platform. New users choose Patient / Individual or Lab / Researcher before entering any workspace.</p>
             <div className={styles.actions}>
               <Link className={styles.primary} href="/account">Sign in</Link>
               <Link className={styles.secondary} href="/account?mode=register">Create account</Link>
             </div>
-            <small>Educational research prototype · Not a medical device</small>
+            <small>Secure account · Role-based access · Educational prototype</small>
           </section>
         </div>
       )}
