@@ -236,5 +236,14 @@ class EegAnalysisApiTests(unittest.TestCase):
         self.assertIn("DELETE", response.headers["access-control-allow-methods"])
 
 
+    def test_patient_account_is_forbidden_from_research_eeg_processing(self):
+        with self.Session() as db:
+            user = db.get(User, 1)
+            user.account_type = "patient"
+            db.commit()
+        response = self.request_analysis()
+        self.assertEqual(response.status_code, 403)
+
+
 if __name__ == "__main__":
     unittest.main()
