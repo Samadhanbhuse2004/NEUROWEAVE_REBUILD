@@ -106,6 +106,7 @@ class ResearchCopilotApiTests(unittest.TestCase):
                 "question": "Summarize the alpha band estimate.",
                 "file_ids": file_ids if file_ids is not None else [self.asset_id],
                 "sample_rate_hz": 256,
+                "allow_ai_processing": True,
             },
         )
 
