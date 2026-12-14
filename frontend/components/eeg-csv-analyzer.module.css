@@ -61,6 +61,11 @@
 .sampleDownload { color: #83e0cf; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .sampleDownload:hover { color: #ffffff; }
 
+.sampleActions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px; margin-top: 14px; color: #8399ac; font-size: 9px; line-height: 1.7; }
+.sampleLoad { min-height: 32px; padding: 0 11px; border: 1px solid #426b70; border-radius: 6px; background: #123238; color: #a8eee0; font: 700 9px 'DM Mono', monospace; cursor: pointer; }
+.sampleLoad:hover:not(:disabled) { background: #1a4650; color: #ffffff; }
+.sampleLoad:disabled { cursor: wait; opacity: .65; }
+
 
 .exportActions {
   display: flex;
