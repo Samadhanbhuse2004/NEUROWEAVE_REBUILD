@@ -6,7 +6,7 @@ import { AuthGate } from '@/components/auth-gate';
 
 export const metadata: Metadata = {
   title: 'NEUROWEAVE — Patient & Research Workspace',
-  description: 'A dual-workspace neuroscience research prototype for personal health-record organisation and lab-based EEG, MRI and laboratory-data research. Not for clinical diagnosis.',
+  description: 'An EEG-focused neuroscience research prototype for waveform visualisation, signal processing and source-aware research summaries. Not for clinical diagnosis.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
