@@ -4,7 +4,10 @@ A student-led, educational neuroscience research platform focused on organizing 
 
 ## Dual-workspace direction
 - Open the [Workspace Hub](https://neuroweave-rebuild.vercel.app/workspaces) to explore the two user journeys.
-- Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance, safety gates and delivery milestones.\n- Read the [Platform Reliability Roadmap](docs/PLATFORM_RELIABILITY_ROADMAP.md) for the current authentication entry flow, upload/storage constraints, OAuth prerequisites and AI/ML/NLP research plan.
+- Read the [Step-by-step User Guide](docs/USER_GUIDE.md) for practical examples, accepted formats, outputs and current restrictions.
+- Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance and safety gates.
+- Read the [Platform Reliability Roadmap](docs/PLATFORM_RELIABILITY_ROADMAP.md) for authentication, database and storage constraints.
+- Read [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md) for Google, GitHub and LinkedIn OAuth configuration.
 - The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
 - The Vercel production demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
 - The current application does not expose an AI Assistant or Research Copilot route. EEG/MRI/Blood results are deterministic technical processing outputs and require human review.
@@ -214,4 +217,4 @@ The Render Blueprint is deliberately free-tier and prototype-only. It provisions
   - LinkedIn: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback`
 - Set `PUBLIC_APP_ORIGIN=https://neuroweave-rebuild.vercel.app` and all relevant `*_CLIENT_ID` / `*_CLIENT_SECRET` values. The OAuth account migration is `4b1a8f0c2d77`; the Docker startup command applies Alembic migrations before the API starts.
 - OAuth provider identity and verified email are stored in the `oauth_accounts` table. Access and refresh tokens are not stored. New OAuth users are sent to the same workspace-choice onboarding as email registrants.
-- The account page checks provider readiness before presenting sign-in buttons. Provider-status network failures are shown separately from missing credentials and can be retried. Google uses the Google identity mark (not the Chrome browser mark). The OAuth buttons remain disabled until the matching credentials exist; each provider application and exact callback URL must be configured by its owner. See [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md).
+- The Account page checks provider readiness. Unconfigured Google/GitHub/LinkedIn buttons open provider-specific instructions showing missing backend variables and the exact callback URL; a provider becomes a sign-in link only after credentials are configured. Google uses the Google identity mark, not the Chrome browser mark. See [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md).
