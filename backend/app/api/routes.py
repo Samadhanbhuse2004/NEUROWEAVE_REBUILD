@@ -56,7 +56,7 @@ def health(db: Session = Depends(get_db)):
         "database": database_status,
         "uploads_enabled": settings.enable_uploads,
         "vault_storage_backend": settings.vault_storage_backend,
-        "vault_storage_ready": durable_vault_ready(),
+        "vault_storage_configured": durable_vault_configured(),
         "eeg_analysis_enabled": settings.enable_eeg_analysis,
         "research_inspection_enabled": settings.enable_research_inspection,
         "ocr_enabled": settings.enable_ocr,
