@@ -81,7 +81,7 @@ export default function PatientWorkspacePage() {
         if (active) {
           setAccount(workspace);
           setFiles(result.files ?? []);
-          setUploadsEnabled(Boolean(health.uploads_enabled));
+          setUploadsEnabled(Boolean(health.uploads_enabled) && health.database !== 'unavailable' && health.status !== 'degraded');
         }
       } catch (reason) {
         if (active) setError(reason instanceof Error ? reason.message : 'Unable to load your personal workspace.');
