@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 import styles from './public-home.module.css';
 import { HomeAuthPanel } from '@/components/home-auth-panel';
@@ -85,7 +87,7 @@ export default function Home() {
           <a href="#workspaces">Workspaces</a><a href="#public-tools">Explore</a><a href="#principles">Principles</a>
           <Link href="/public-demo/index.html" className={styles.navAction}>Try public demo</Link>
           <a href="#account-access" className={styles.navAction}>Sign in</a>
-          <Link href="/?auth=register#account-access" className={styles.navAction}>Create account</Link>
+          <a href="#account-access" className={styles.navAction} onClick={() => window.dispatchEvent(new CustomEvent('nw-auth-mode', { detail: 'register' }))}>Create account</a>
         </nav>
       </header>
 
@@ -96,7 +98,7 @@ export default function Home() {
           <p className={styles.lead}>NEUROWEAVE is a student-built neuroscience research prototype exploring how EEG recordings and research documents can be organised into a clearer, source-aware workspace.</p>
           <div className={styles.actions}>
             <a className={styles.primaryButton} href="#account-access">Sign in <span>↗</span></a>
-            <Link className={styles.secondaryButton} href="/?auth=register#account-access">Create account <span>↗</span></Link>
+            <a className={styles.secondaryButton} href="#account-access" onClick={() => window.dispatchEvent(new CustomEvent('nw-auth-mode', { detail: 'register' }))}>Create account <span>↗</span></a>
             <Link className={styles.secondaryButton} href="/public-demo/index.html">Try no-sign-in demo <span>↗</span></Link>
           </div>
           <div className={styles.heroFoot}><span>BUILT AS A RESEARCH PROTOTYPE</span><span>NOT A MEDICAL DEVICE</span></div>
