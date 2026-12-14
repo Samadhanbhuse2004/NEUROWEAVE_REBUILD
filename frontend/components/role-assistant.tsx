@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Bot, Send, Trash2, ShieldCheck, UserRound } from 'lucide-react';
 import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 import styles from './role-assistant.module.css';
@@ -43,6 +43,39 @@ async function messageFor(response: Response, fallback: string) {
   return body.detail || fallback;
 }
 
+
+function MessageText({ content }: { content: string }) {
+  const blocks = content.trim().split(/\\n{2,}/).filter(Boolean);
+  return (
+    <div className={styles.messageContent}>
+      {blocks.map((block, index) => {
+        const lines = block.split('\\n');
+        const bulletLines = lines.filter(line => /^\\s*[-*]\\s+/.test(line));
+        const numberedLines = lines.filter(line => /^\\s*\\d+[.)]\\s+/.test(line));
+        if (bulletLines.length === lines.length) {
+          return <ul key={index}>{bulletLines.map((line, itemIndex) => <li key={itemIndex}>{inlineMessage(line.replace(/^\\s*[-*]\\s+/, ''))}</li>)}</ul>;
+        }
+        if (numberedLines.length === lines.length) {
+          return <ol key={index}>{numberedLines.map((line, itemIndex) => <li key={itemIndex}>{inlineMessage(line.replace(/^\\s*\\d+[.)]\\s+/, ''))}</li>)}</ol>;
+        }
+        if (lines.length === 1 && /^#{1,3}\\s/.test(lines[0])) {
+          return <h4 key={index}>{inlineMessage(lines[0].replace(/^#{1,3}\\s+/, ''))}</h4>;
+        }
+        return <p key={index}>{lines.map((line, lineIndex) => <span key={lineIndex}>{lineIndex > 0 ? <br /> : null}{inlineMessage(line)}</span>)}</p>;
+      })}
+    </div>
+  );
+}
+
+function inlineMessage(value: string) {
+  const parts = value.split(/(\\*\\*[^*]+\\*\\*|`[^`]+`)/g);
+  return parts.map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith('`') && part.endsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>;
+    return part;
+  });
+}
+
 export default function RoleAssistant() {
   const [accountType, setAccountType] = useState<AccountType | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -53,6 +86,7 @@ export default function RoleAssistant() {
   const [notice, setNotice] = useState('');
   const [aiStatus, setAiStatus] = useState<AIProviderStatus | null>(null);
   const [allowAIProcessing, setAllowAIProcessing] = useState(false);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
 
   async function loadConversation() {
     setLoading(true);
@@ -92,6 +126,10 @@ export default function RoleAssistant() {
 
   useEffect(() => { void loadConversation(); }, []);
 
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, sending]);
+
   async function csrfHeader() {
     const response = await fetchWithTimeout(API_BASE_URL + '/auth/csrf', {
       credentials: 'include',
@@ -108,7 +146,6 @@ export default function RoleAssistant() {
     const message = draft.trim();
     if (message.length < 2 || sending) return;
     const consentForThisMessage = allowAIProcessing;
-    setAllowAIProcessing(false);
     setSending(true);
     setError('');
     setNotice('');
@@ -232,10 +269,16 @@ export default function RoleAssistant() {
               <span className={styles.messageRole}>
                 {item.speaker === 'user' ? <><UserRound size={13} /> You</> : item.speaker === 'system' ? 'SYSTEM' : <><Bot size={13} /> NEUROWEAVE AI</>}
               </span>
-              <p>{item.content}</p>
+              <MessageText content={item.content} />
               <small>{new Date(item.created_at).toLocaleString()} {item.model ? '· ' + item.model : item.model_status !== 'available' ? '· ' + item.model_status.replaceAll('_', ' ') : ''}</small>
             </article>
           ))}
+          {sending && allowAIProcessing && (
+            <div className={styles.thinking} role="status" aria-live="polite">
+              <span /><span /><span /> NEUROWEAVE is thinking…
+            </div>
+          )}
+          <div ref={bottomRef} />
         </div>
 
         <form className={styles.composer} onSubmit={sendMessage}>
@@ -248,18 +291,26 @@ export default function RoleAssistant() {
             rows={3}
             placeholder={isPatient ? 'Ask a general health-education question…' : 'Ask a research or technical question…'}
             disabled={loading || sending || !accountType}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
           />
           <label className={styles.aiConsent}>
             <input
               type="checkbox"
               checked={allowAIProcessing}
               onChange={event => setAllowAIProcessing(event.target.checked)}
-              disabled={loading || sending || !accountType}
+              disabled={loading || sending || !accountType || aiStatus?.status !== 'configured'}
             />
             <span>
-              <b>Allow AI to generate a reply for this message (optional)</b>
+              <b>{allowAIProcessing ? 'AI replies enabled for this conversation' : 'Enable AI replies for this conversation'}</b>
               <small>
-                When selected, this message and up to 12 earlier messages in this conversation may be sent to the AI provider configured by the administrator. The conversation is also saved in your NEUROWEAVE account. Do not include names, addresses, IDs or other identifying details. Review the provider's privacy and retention terms before consenting. No AI request is made when this is unchecked.
+                {aiStatus?.status === 'configured'
+                  ? 'Choose once for this chat; it stays enabled until you turn it off or leave this page. When enabled, your new message and up to 12 earlier messages may be sent to the configured AI provider. Your chat is also saved to your account. Do not include names, addresses, IDs or other identifying details. You can turn this off at any time.'
+                  : 'The AI provider is not configured on the server yet. You can still use this page to view and save chat notes, but live AI replies require the administrator to configure a provider.'}
               </small>
             </span>
           </label>
