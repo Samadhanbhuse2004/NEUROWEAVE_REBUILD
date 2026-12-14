@@ -17,7 +17,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
-  const isPublic = normalizedPath === '/' || normalizedPath === '/account' || normalizedPath === '/team' || normalizedPath.startsWith('/public-demo') || normalizedPath.startsWith('/awareness');
+  const isPublic = normalizedPath === '/' || normalizedPath === '/account' || normalizedPath === '/team' || normalizedPath.startsWith('/awareness');
 
   useEffect(() => {
     if (isPublic) return;
