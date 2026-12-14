@@ -85,8 +85,8 @@ export default function MedicalVault() {
     if (!apiBase) return;
     const controller = new AbortController();
     fetch(apiBase + '/health', { credentials: 'include', signal: controller.signal })
-      .then(response => { if (!response.ok) throw new Error('Health check failed'); return response.json() as Promise<{ uploads_enabled?: boolean }>; })
-      .then(health => setUploadsEnabled(health.uploads_enabled === true))
+      .then(response => { if (!response.ok) throw new Error('Health check failed'); return response.json() as Promise<{ status?: string; database?: string; uploads_enabled?: boolean }>; })
+      .then(health => setUploadsEnabled(health.uploads_enabled === true && health.database !== 'unavailable' && health.status !== 'degraded'))
       .catch(() => { if (!controller.signal.aborted) setUploadsEnabled(false); });
     return () => controller.abort();
   }, []);
