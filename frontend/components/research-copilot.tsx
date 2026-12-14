@@ -1,9 +1,8 @@
 'use client';
 
 import { API_BASE_URL } from '@/lib/api';
-
 import { useEffect, useState, type FormEvent } from 'react';
-import { Bot, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { Bot, RefreshCw, Search, ShieldCheck, ExternalLink } from 'lucide-react';
 import styles from './research-copilot.module.css';
 
 type VaultFile = {
@@ -11,6 +10,15 @@ type VaultFile = {
   original_name: string;
   mime_type: string;
   size_bytes: number;
+};
+type EvidenceReference = {
+  file_id: number;
+  source_type: string;
+  kind: 'pdf_page' | 'eeg_channel_feature' | 'mri_metadata';
+  page?: number;
+  field?: string;
+  channel_reference?: string;
+  feature?: string;
 };
 type Evidence = {
   file_id: number;
@@ -21,6 +29,8 @@ type Evidence = {
   channels?: Array<{
     channel_reference: string;
     bands: Record<string, { relative_percent: number | null; resolvable: boolean }>;
+    standard_deviation?: number;
+    peak_to_peak?: number;
     quality_flags: string[];
   }>;
   markers?: Array<{
@@ -34,14 +44,41 @@ type Evidence = {
   }>;
   dimensions_voxels?: number[];
   voxel_spacing_mm?: number[];
+  voxel_count?: number;
   slice_count?: number;
+  modality?: string | null;
+  intensity_percentile_range?: number[] | null;
+};
+type ProofClaim = {
+  claim_id: string;
+  text: string;
+  provenance: 'source_fact' | 'computed_measurement' | 'model_explanation';
+  support_status: 'reference_validated';
+  evidence_refs: EvidenceReference[];
+};
+type ProofThreads = {
+  schema_version: string;
+  validation_status: string;
+  claims: ProofClaim[];
+  unlinked_count: number;
+  limitations: string[];
+};
+type EvidenceConflict = {
+  kind: string;
+  marker: string;
+  message: string;
+  evidence_refs: EvidenceReference[];
 };
 type CopilotResult = {
   question: string;
   model_status: string;
   model: string | null;
+  model_provider?: string | null;
   answer: string | null;
   message: string | null;
+  processing_disclosure?: string | null;
+  proof_threads?: ProofThreads;
+  conflicts?: EvidenceConflict[];
   citation_check: {
     status: string;
     references: Array<{ file_id: number; page: number | null }>;
@@ -60,6 +97,20 @@ function formatSize(bytes: number) {
   if (bytes < 1024) return bytes + ' B';
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function slug(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function locatorId(reference: EvidenceReference) {
+  if (reference.kind === 'pdf_page') {
+    return 'evidence-' + reference.file_id + '-page-' + reference.page + '-' + slug(reference.field || '');
+  }
+  if (reference.kind === 'eeg_channel_feature') {
+    return 'evidence-' + reference.file_id + '-channel-' + slug(reference.channel_reference || '') + '-' + slug(reference.feature || '');
+  }
+  return 'evidence-' + reference.file_id;
 }
 
 export default function ResearchCopilot() {
@@ -176,9 +227,11 @@ export default function ResearchCopilot() {
       }
       setResult(payload);
       if (payload.model_status === 'not_configured') {
-        setNotice('Evidence retrieval succeeded. No language model is configured, so no AI answer was generated.');
+        setNotice('Evidence retrieval succeeded. Configure AI_API_BASE_URL and AI_API_KEY, or a private Ollama service, to enable structured AI claims.');
       } else if (payload.model_status === 'unavailable') {
-        setNotice('Evidence retrieval succeeded, but the local model is currently unavailable.');
+        setNotice('Evidence retrieval succeeded, but the configured AI service is currently unavailable.');
+      } else if (payload.model_status === 'invalid_response') {
+        setNotice('The model output did not pass Proof Threads validation. Unsupported AI claims were not displayed.');
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to complete this research query.');
@@ -191,14 +244,24 @@ export default function ResearchCopilot() {
     return files.find(file => file.id === fileId)?.original_name || ('Vault file #' + fileId);
   }
 
+  function openEvidence(reference: EvidenceReference) {
+    const exactTarget = document.getElementById(locatorId(reference));
+    const fallbackTarget = document.getElementById('evidence-' + reference.file_id);
+    const target = exactTarget || fallbackTarget;
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.focus({ preventScroll: true });
+    }
+  }
+
   return (
     <section className={styles.panel} aria-labelledby="research-copilot-title">
       <div className={styles.heading}>
         <div className={styles.icon}><Bot size={18} /></div>
         <div className={styles.headingCopy}>
-          <span className={styles.eyebrow}>EVIDENCE-FIRST · OPTIONAL LOCAL LLM</span>
+          <span className={styles.eyebrow}>EVIDENCE-FIRST · PROOF THREADS</span>
           <h2 id="research-copilot-title">Research Copilot</h2>
-          <p>Ask questions about your selected private EEG, MRI and laboratory sources. Evidence is retrieved before any model is called.</p>
+          <p>Ask questions about your selected private EEG, MRI and laboratory sources. Each supported statement links to its source item.</p>
         </div>
         <button className={styles.refresh} type="button" onClick={() => void loadFiles()} disabled={loadingFiles || busy} aria-label="Refresh private sources">
           <RefreshCw size={14} />
@@ -253,7 +316,7 @@ export default function ResearchCopilot() {
             onChange={event => setQuestion(event.target.value)}
             maxLength={1200}
             rows={3}
-            placeholder="Example: Summarize the extracted hemoglobin and sodium values and show which report pages contain them."
+            placeholder="Example: Summarize the extracted hemoglobin value and show the report page that contains it."
           />
           <small>{question.length}/1200</small>
         </label>
@@ -272,25 +335,99 @@ export default function ResearchCopilot() {
             <div>
               <span className={styles.eyebrow}>RESEARCH RESPONSE</span>
               <h3>{result.model ? 'Model: ' + result.model : 'Structured evidence retrieval'}</h3>
+              {result.model_provider && <small className={styles.provider}>Provider: {result.model_provider.replaceAll('_', ' ')}</small>}
             </div>
             <span className={styles.state}>{result.model_status.replaceAll('_', ' ')}</span>
           </div>
 
-          {result.answer ? (
-            <>
-              <div className={styles.answer}>{result.answer}</div>
-              <p className={styles.citations}>
-                Citation check: <b>{result.citation_check.status}</b>
-                {result.citation_check.references.map((reference, index) => (
-                  <span key={index}> · {sourceName(reference.file_id)}{reference.page ? ', p.' + reference.page : ''}</span>
-                ))}
+          {result.proof_threads?.claims?.length ? (
+            <section className={styles.proofSection} aria-labelledby="proof-threads-heading">
+              <div className={styles.sectionTitle}>
+                <b id="proof-threads-heading">Proof Threads</b>
+                <span>{result.proof_threads.claims.length} supported claims</span>
+              </div>
+              <p className={styles.proofIntro}>
+                Each statement below has at least one source locator validated by the backend. This does not establish medical correctness.
               </p>
-              {result.citation_check.status !== 'valid' && (
-                <p className={styles.notice}>The model answer has missing or unverified source references. Check it manually against the evidence below.</p>
+              {result.proof_threads.claims.map(claim => (
+                <article className={styles.proofClaim} key={claim.claim_id}>
+                  <p>{claim.text}</p>
+                  <div className={styles.claimMeta}>
+                    <span>{claim.provenance.replaceAll('_', ' ')}</span>
+                    <span>Reference validated</span>
+                  </div>
+                  <div className={styles.referenceList} aria-label="Evidence sources">
+                    {claim.evidence_refs.map((reference, index) => (
+                      <button
+                        className={styles.referenceButton}
+                        type="button"
+                        key={claim.claim_id + '-' + index}
+                        onClick={() => openEvidence(reference)}
+                      >
+                        <ExternalLink size={12} />
+                        {sourceName(reference.file_id)}
+                        {reference.kind === 'pdf_page'
+                          ? ' · page ' + reference.page + ' · ' + reference.field
+                          : reference.kind === 'eeg_channel_feature'
+                            ? ' · ' + reference.channel_reference + ' · ' + reference.feature
+                            : ' · MRI metadata · ' + reference.field}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              ))}
+              {result.proof_threads.unlinked_count > 0 && (
+                <p className={styles.notice}>
+                  {result.proof_threads.unlinked_count} unsupported statement(s) were omitted because their source references were missing or invalid.
+                </p>
               )}
-            </>
+            </section>
+          ) : result.answer ? (
+            <div className={styles.answer}>{result.answer}</div>
           ) : (
-            <p className={styles.notice}>{result.message || 'No AI-generated answer was returned.'}</p>
+            <p className={styles.notice}>{result.message || 'No validated AI-generated claim was returned.'}</p>
+          )}
+
+          {result.conflicts && result.conflicts.length > 0 && (
+            <section className={styles.conflictSection} aria-labelledby="conflict-heading">
+              <div className={styles.sectionTitle}>
+                <b id="conflict-heading">Evidence requiring review</b>
+                <span>{result.conflicts.length} flag(s)</span>
+              </div>
+              <p className={styles.proofIntro}>These are deterministic extraction mismatches, not a decision about which report is correct.</p>
+              {result.conflicts.map((conflict, index) => (
+                <article className={styles.conflict} key={conflict.kind + '-' + index}>
+                  <b>{conflict.marker} · {conflict.kind.replaceAll('_', ' ')}</b>
+                  <p>{conflict.message}</p>
+                  <div className={styles.referenceList}>
+                    {conflict.evidence_refs.map((reference, refIndex) => (
+                      <button
+                        className={styles.referenceButton}
+                        type="button"
+                        key={conflict.kind + '-' + index + '-' + refIndex}
+                        onClick={() => openEvidence(reference)}
+                      >
+                        <ExternalLink size={12} />
+                        {sourceName(reference.file_id)} · page {reference.page}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+
+          {result.proof_threads?.limitations && result.proof_threads.limitations.length > 0 && (
+            <section className={styles.limitations} aria-labelledby="limitations-heading">
+              <b id="limitations-heading">What NEUROWEAVE Cannot Determine</b>
+              <ul>
+                {result.proof_threads.limitations.map((limitation, index) => <li key={index}>{limitation}</li>)}
+              </ul>
+            </section>
+          )}
+
+          {result.processing_disclosure && (
+            <p className={styles.disclosure}>{result.processing_disclosure}</p>
           )}
 
           <div className={styles.evidenceHeading}>
@@ -298,11 +435,16 @@ export default function ResearchCopilot() {
             <span>{result.evidence.length} source summaries</span>
           </div>
           {result.evidence.map((item, index) => (
-            <article className={styles.evidence} key={item.file_id + '-' + index}>
+            <article className={styles.evidence} id={'evidence-' + item.file_id} tabIndex={-1} key={item.file_id + '-' + index}>
               <b>{sourceName(item.file_id)}</b>
               <small>{item.source_type.replaceAll('_', ' ')}</small>
               {item.markers?.map((marker, markerIndex) => (
-                <p key={marker.marker + '-' + markerIndex}>
+                <p
+                  id={'evidence-' + item.file_id + '-page-' + marker.source_page + '-' + slug(marker.marker)}
+                  tabIndex={-1}
+                  className={styles.sourceTarget}
+                  key={marker.marker + '-' + markerIndex}
+                >
                   {marker.marker.replaceAll('_', ' ')}: {marker.reported_value} {marker.unit || '(unit not stated)'}
                   {marker.reference_interval
                     ? ' · source range ' + marker.reference_interval.lower + '–' + marker.reference_interval.upper
@@ -311,14 +453,23 @@ export default function ResearchCopilot() {
                 </p>
               ))}
               {item.channels?.map((channel, channelIndex) => (
-                <p key={channel.channel_reference + '-' + channelIndex}>
-                  {channel.channel_reference}: {Object.entries(channel.bands).map(([name, value]) =>
-                    name + ' ' + (value.resolvable && value.relative_percent != null ? value.relative_percent.toFixed(1) + '%' : 'N/R')
-                  ).join(' · ')}
-                </p>
+                <div className={styles.channelEvidence} key={channel.channel_reference + '-' + channelIndex}>
+                  <b>{channel.channel_reference}</b>
+                  {Object.entries(channel.bands).map(([name, value]) => (
+                    <p
+                      id={'evidence-' + item.file_id + '-channel-' + slug(channel.channel_reference) + '-' + slug(name)}
+                      tabIndex={-1}
+                      className={styles.sourceTarget}
+                      key={name}
+                    >
+                      {name}: {value.resolvable && value.relative_percent != null ? value.relative_percent.toFixed(1) + '%' : 'Not resolvable from this recording'}
+                    </p>
+                  ))}
+                  {channel.quality_flags.length > 0 && <small>Quality flags: {channel.quality_flags.join(', ')}</small>}
+                </div>
               ))}
               {item.dimensions_voxels && (
-                <p>Volume: {item.dimensions_voxels.join(' × ')} voxels · {item.voxel_spacing_mm?.join(' × ')} mm spacing</p>
+                <p>MRI technical metadata: {item.dimensions_voxels.join(' × ')} voxels · {item.voxel_spacing_mm?.join(' × ')} mm spacing · {item.slice_count} slices</p>
               )}
             </article>
           ))}
@@ -328,7 +479,7 @@ export default function ResearchCopilot() {
       )}
 
       <p className={styles.disclaimer}>
-        <ShieldCheck size={13} /> Local LLM is optional and disabled unless the backend operator configures Ollama. The Copilot is not a medical device. No diagnosis, prognosis, seizure prediction or treatment recommendation is permitted.
+        <ShieldCheck size={13} /> NEUROWEAVE is a research and educational tool, not a medical device. Reference validation is not clinical verification. No diagnosis, prognosis, seizure prediction or treatment recommendation is provided.
       </p>
     </section>
   );
