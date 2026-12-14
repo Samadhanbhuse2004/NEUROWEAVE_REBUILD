@@ -28,7 +28,8 @@ def upgrade() -> None:
             server_default=sa.true(),
         ),
     )
-    op.alter_column("users", "onboarding_completed", server_default=sa.false())
+    with op.batch_alter_table("users") as batch_op:
+        batch_op.alter_column("onboarding_completed", server_default=sa.false())
 
 
 def downgrade() -> None:
