@@ -24,7 +24,7 @@ from app.services.blood import extract_blood_report_pdf
 from app.services.vault_storage import (
     StorageError,
     StorageNotFound,
-    durable_vault_ready,
+    durable_vault_configured,
     delete_private_object,
     finalize_quarantined_delete,
     get_private_object_body,
@@ -76,7 +76,7 @@ async def upload_private_file(
             detail="Uploads are disabled until durable private Vault storage is configured.",
         )
 
-    original_name = (file.filename or "upload").replace("\\\\", "/").split("/")[-1]
+    original_name = (file.filename or "upload").replace("\\", "/").split("/")[-1]
     if not original_name or len(original_name) > 255:
         raise HTTPException(status_code=400, detail="Invalid filename")
 
