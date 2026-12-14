@@ -198,6 +198,8 @@ export default function ResearchCopilot() {
       return;
     }
 
+    const consentForThisRequest = allowAIProcessing;
+    setAllowAIProcessing(false);
     setBusy(true);
     try {
       const csrfResponse = await fetch(apiBase + '/auth/csrf', {
@@ -220,7 +222,7 @@ export default function ResearchCopilot() {
           question: question.trim(),
           file_ids: selectedIds,
           ...(hasCsv ? { sample_rate_hz: parsedRate } : {}),
-          allow_ai_processing: allowAIProcessing,
+          allow_ai_processing: consentForThisRequest,
         }),
       });
       const payload = (await response.json().catch(() => ({}))) as CopilotResult & ApiError;
