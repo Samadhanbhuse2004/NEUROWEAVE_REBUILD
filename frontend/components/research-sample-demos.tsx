@@ -42,7 +42,7 @@ function makeEegSample() {
       7 * Math.sin(2 * Math.PI * 2.5 * time) +
       1.8 * Math.sin(index * 12.9898 + channelIndex * 78.233);
     const artefact = channelIndex === 0 && index >= 400 && index < 450
-      ? 115 * Math.sin((index - 400) * 0.55)
+      ? 110 + 5 * Math.sin((index - 400) * 0.55)
       : 0;
     return Number((signal + artefact).toFixed(4));
   }));
