@@ -4,17 +4,17 @@ import styles from './public-home.module.css';
 const workspaces = [
   {
     href: '/eeg', number: '01', tag: 'SIGNAL WORKSPACE', title: 'EEG Signal Lab',
-    description: 'Explore a multi-channel waveform, adjust the signal view and understand the analysis workflow using clearly labelled synthetic data.',
+    description: 'Load a generated multi-channel waveform, inspect an explicitly labelled quality heuristic and export sample CSV reports before using the separate backend analyzer.',
     status: 'Interactive synthetic demo', tone: 'mint',
   },
   {
     href: '/mri', number: '02', tag: 'IMAGING WORKSPACE', title: 'MRI Research Lab',
-    description: 'A structured starting point for DICOM and NIfTI studies. Full clinical image rendering is not enabled in this prototype.',
-    status: 'Viewer scaffold', tone: 'blue',
+    description: 'Load three illustrative slice views with generated dimensions and toy SNR. This does not render or interpret a real MRI volume.',
+    status: 'Synthetic 3-plane demo', tone: 'blue',
   },
   {
     href: '/blood', number: '03', tag: 'LAB DATA WORKSPACE', title: 'Blood Analytics',
-    description: 'Review fictional laboratory values while keeping units, source intervals and manual verification in view.',
+    description: 'Load an invented CBC table and hemoglobin trend chart; verify that all sample values are synthetic and not a health record.',
     status: 'Synthetic sample data', tone: 'gold',
   },
   {
@@ -89,6 +89,7 @@ export default function Home() {
         <div><span className={styles.kicker}>NEUROSCIENCE · DATA · RESEARCH</span><span className={styles.buildTag}><i/> PUBLIC PROTOTYPE</span></div>
         <nav aria-label="Public site navigation">
           <a href="#workspaces">Workspaces</a><a href="#public-tools">Explore</a><a href="#principles">Principles</a>
+          <Link href="/public-demo/index.html" className={styles.navAction}>Try public demo</Link>
           <Link href="/account" className={styles.navAction}>Sign in</Link>
           <Link href="/account?mode=register" className={styles.navAction}>Create account</Link>
         </nav>
@@ -102,6 +103,7 @@ export default function Home() {
           <div className={styles.actions}>
             <Link className={styles.primaryButton} href="/account">Sign in <span>↗</span></Link>
             <Link className={styles.secondaryButton} href="/account?mode=register">Create account <span>↗</span></Link>
+            <Link className={styles.secondaryButton} href="/public-demo/index.html">Try no-sign-in demo <span>↗</span></Link>
           </div>
           <div className={styles.heroFoot}><span>BUILT AS A RESEARCH PROTOTYPE</span><span>NOT A MEDICAL DEVICE</span></div>
         </div>
