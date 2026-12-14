@@ -9,6 +9,13 @@ class Settings(BaseSettings):
     app_env: str = "development"
     max_upload_mb: int = 20
     private_upload_dir: str = "private_uploads"
+    vault_storage_backend: Literal["local", "s3"] = "local"
+    object_storage_endpoint_url: str | None = None
+    object_storage_region: str = "auto"
+    object_storage_bucket: str | None = None
+    object_storage_access_key_id: str | None = None
+    object_storage_secret_access_key: str | None = None
+    object_storage_prefix: str = "neuroweave/private"
     cors_origins: str = "http://localhost:3000,http://localhost:3001"
     public_app_origin: str = "https://neuroweave-rebuild.vercel.app"
     enable_uploads: bool = False
@@ -79,6 +86,27 @@ def validate_production_settings() -> None:
         raise RuntimeError(
             "SESSION_COOKIE_SECURE must be true when APP_ENV=production"
         )
+    if settings.enable_uploads:
+        if settings.vault_storage_backend != "s3":
+            raise RuntimeError(
+                "ENABLE_UPLOADS requires VAULT_STORAGE_BACKEND=s3 in production"
+            )
+        required_storage_values = {
+            "OBJECT_STORAGE_BUCKET": settings.object_storage_bucket,
+            "OBJECT_STORAGE_ACCESS_KEY_ID": settings.object_storage_access_key_id,
+            "OBJECT_STORAGE_SECRET_ACCESS_KEY": settings.object_storage_secret_access_key,
+        }
+        missing_storage_values = [name for name, value in required_storage_values.items() if not value]
+        if missing_storage_values:
+            raise RuntimeError(
+                "Private Vault storage is incomplete; configure: "
+                + ", ".join(missing_storage_values)
+            )
+        endpoint = settings.object_storage_endpoint_url
+        if endpoint and not endpoint.startswith("https://"):
+            raise RuntimeError(
+                "OBJECT_STORAGE_ENDPOINT_URL must use HTTPS in production"
+            )
 
 
 validate_production_settings()
