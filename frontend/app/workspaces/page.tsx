@@ -7,7 +7,6 @@ import {
   ClipboardCheck,
   FileText,
   Fingerprint,
-  FlaskConical,
   FolderLock,
   Network,
   ShieldCheck,
@@ -16,15 +15,15 @@ import {
 import styles from './workspaces.module.css';
 
 const patientFeatures = [
-  { icon: FolderLock, title: 'Personal record space', detail: 'Keep reports, scans and test records grouped by person and date.' },
-  { icon: Network, title: 'Connected health timeline', detail: 'Bring EEG, MRI and laboratory evidence into one reviewable timeline.' },
+  { icon: FolderLock, title: 'Personal record space', detail: 'Keep EEG recordings and related research notes grouped by person and date.' },
+  { icon: Network, title: 'Connected health timeline', detail: 'Keep EEG recordings, analysis runs and source notes in one reviewable timeline.' },
   { icon: FileText, title: 'Plain-language summaries', detail: 'Explain what a source report says, what is missing and what needs clinician review.' },
   { icon: ClipboardCheck, title: 'Shareable review pack', detail: 'Prepare source-linked notes and a doctor-facing summary for discussion.' },
 ];
 
 const researchFeatures = [
-  { icon: FlaskConical, title: 'Dataset workbench', detail: 'Organise de-identified EEG, MRI and laboratory datasets for research.' },
-  { icon: Activity, title: 'Batch signal and image workflows', detail: 'Run modality-specific quality checks and reproducible processing pipelines.' },
+  { icon: FlaskConical, title: 'Dataset workbench', detail: 'Organise de-identified EEG datasets for research.' },
+  { icon: Activity, title: 'EEG signal processing workflows', detail: 'Run modality-specific quality checks and reproducible processing pipelines.' },
   { icon: Users, title: 'Team-based review', detail: 'Plan lab roles, reviewer checks, annotations and cohort-level workflows.' },
   { icon: Network, title: 'Experiments and evidence', detail: 'Track model versions, evaluation metrics, source provenance and exports.' },
 ];
@@ -114,7 +113,7 @@ export default function WorkspacesPage() {
         <div className={styles.sectionHeading}>
           <p className={styles.kicker}>SHARED INTELLIGENCE FOUNDATION</p>
           <h2>Different workflows. One evidence standard.</h2>
-          <p>Both workspaces use the same modality-specific processing engines, but each result must remain traceable and reviewable.</p>
+          <p>Both workspaces use the same EEG processing pipeline, but each result must remain traceable and reviewable.</p>
         </div>
         <div className={styles.principles}>
           {sharedPrinciples.map(([title, detail], index) => (
@@ -139,8 +138,6 @@ export default function WorkspacesPage() {
           <div className={styles.statusLinks}>
             <Link href="/account">Account foundation <ArrowRight size={15} /></Link>
             <Link href="/eeg">EEG analyzer <ArrowRight size={15} /></Link>
-            <Link href="/mri">MRI analyzer <ArrowRight size={15} /></Link>
-            <Link href="/blood">Blood report analyzer <ArrowRight size={15} /></Link>
           </div>
           <a className={styles.docLink} href="/docs/DUAL_WORKSPACE_ARCHITECTURE.md" target="_blank" rel="noreferrer">
             Read the dual-workspace engineering blueprint <ArrowRight size={15} />
