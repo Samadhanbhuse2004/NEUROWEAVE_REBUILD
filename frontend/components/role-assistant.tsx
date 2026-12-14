@@ -44,22 +44,23 @@ async function messageFor(response: Response, fallback: string) {
 }
 
 
+
 function MessageText({ content }: { content: string }) {
-  const blocks = content.trim().split(/\\n{2,}/).filter(Boolean);
+  const blocks = content.trim().split(/\n{2,}/).filter(Boolean);
   return (
     <div className={styles.messageContent}>
       {blocks.map((block, index) => {
-        const lines = block.split('\\n');
-        const bulletLines = lines.filter(line => /^\\s*[-*]\\s+/.test(line));
-        const numberedLines = lines.filter(line => /^\\s*\\d+[.)]\\s+/.test(line));
+        const lines = block.split('\n');
+        const bulletLines = lines.filter(line => /^\s*[-*]\s+/.test(line));
+        const numberedLines = lines.filter(line => /^\s*\d+[.)]\s+/.test(line));
         if (bulletLines.length === lines.length) {
-          return <ul key={index}>{bulletLines.map((line, itemIndex) => <li key={itemIndex}>{inlineMessage(line.replace(/^\\s*[-*]\\s+/, ''))}</li>)}</ul>;
+          return <ul key={index}>{bulletLines.map((line, itemIndex) => <li key={itemIndex}>{inlineMessage(line.replace(/^\s*[-*]\s+/, ''))}</li>)}</ul>;
         }
         if (numberedLines.length === lines.length) {
-          return <ol key={index}>{numberedLines.map((line, itemIndex) => <li key={itemIndex}>{inlineMessage(line.replace(/^\\s*\\d+[.)]\\s+/, ''))}</li>)}</ol>;
+          return <ol key={index}>{numberedLines.map((line, itemIndex) => <li key={itemIndex}>{inlineMessage(line.replace(/^\s*\d+[.)]\s+/, ''))}</li>)}</ol>;
         }
-        if (lines.length === 1 && /^#{1,3}\\s/.test(lines[0])) {
-          return <h4 key={index}>{inlineMessage(lines[0].replace(/^#{1,3}\\s+/, ''))}</h4>;
+        if (lines.length === 1 && /^#{1,3}\s/.test(lines[0])) {
+          return <h4 key={index}>{inlineMessage(lines[0].replace(/^#{1,3}\s+/, ''))}</h4>;
         }
         return <p key={index}>{lines.map((line, lineIndex) => <span key={lineIndex}>{lineIndex > 0 ? <br /> : null}{inlineMessage(line)}</span>)}</p>;
       })}
@@ -68,10 +69,9 @@ function MessageText({ content }: { content: string }) {
 }
 
 function inlineMessage(value: string) {
-  const parts = value.split(/(\\*\\*[^*]+\\*\\*|`[^`]+`)/g);
+  const parts = value.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith('`') && part.endsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>;
     return part;
   });
 }
