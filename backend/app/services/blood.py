@@ -310,7 +310,7 @@ def _extract_blood_report_pdf_locked(content: bytes, use_ocr: bool = False) -> d
                 pages_without_text.append(page_index)
 
             for raw_line in page_text.splitlines():
-                line = re.sub(r"\\s+", " ", raw_line).strip()
+                line = re.sub(r"\s+", " ", raw_line).strip()
                 if not line or len(line) > MAX_LINE_LENGTH:
                     continue
                 if _resolve_marker(line) is None:
@@ -332,7 +332,7 @@ def _extract_blood_report_pdf_locked(content: bytes, use_ocr: bool = False) -> d
             ocr_pages_processed = len(pages_without_text)
             for page_index in pages_without_text:
                 for line, confidence in ocr_rows.get(page_index, []):
-                    normalized = re.sub(r"\\s+", " ", line).strip()
+                    normalized = re.sub(r"\s+", " ", line).strip()
                     if _resolve_marker(normalized) is None:
                         continue
                     candidate_line_count += 1
