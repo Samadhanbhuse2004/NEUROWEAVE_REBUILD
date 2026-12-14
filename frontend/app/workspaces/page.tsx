@@ -22,14 +22,14 @@ const patientFeatures = [
 ];
 
 const researchFeatures = [
-  { icon: FlaskConical, title: 'Dataset workbench', detail: 'Organise de-identified EEG datasets for research.' },
+  { icon: BrainCircuit, title: 'Dataset workbench', detail: 'Organise de-identified EEG datasets for research.' },
   { icon: Activity, title: 'EEG signal processing workflows', detail: 'Run modality-specific quality checks and reproducible processing pipelines.' },
   { icon: Users, title: 'Team-based review', detail: 'Plan lab roles, reviewer checks, annotations and cohort-level workflows.' },
   { icon: Network, title: 'Experiments and evidence', detail: 'Track model versions, evaluation metrics, source provenance and exports.' },
 ];
 
 const sharedPrinciples = [
-  ['Evidence stays attached', 'Every derived observation should point back to its source file, page, image series or signal segment.'],
+  ['Evidence stays attached', 'Every derived observation should point back to its source EEG file or signal segment.'],
   ['Quality before AI', 'Missing, malformed or low-quality inputs are flagged before a model is asked to summarise them.'],
   ['Human review is visible', 'Keep extracted values, model-generated text and reviewer-confirmed information clearly separate.'],
   ['Uncertainty is allowed', 'When evidence is incomplete or conflicting, the platform should say so instead of inventing an answer.'],
@@ -131,8 +131,7 @@ export default function WorkspacesPage() {
           <p className={styles.kicker}>IMPLEMENTATION STATUS · HONEST ROADMAP</p>
           <h2>What is real today—and what comes next?</h2>
           <p>
-            The repository already contains authenticated accounts, owner-scoped Vault APIs,
-            EEG processing, MRI inspection and blood-PDF extraction. The account model distinguishes Patient and Researcher users, and backend checks protect researcher-only lab operations.
+            The repository contains authenticated accounts, owner-scoped Vault APIs and an EEG processing pipeline. The account model distinguishes Patient and Researcher users, and backend checks protect researcher-only lab operations.
             Hosted private uploads are disabled in the free public deployment.
           </p>
           <div className={styles.statusLinks}>
