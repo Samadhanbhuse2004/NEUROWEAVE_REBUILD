@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import styles from './public-home.module.css';
 import { HomeAuthPanel } from '@/components/home-auth-panel';
@@ -73,6 +74,110 @@ function NeuralVisual() {
   );
 }
 
+function AnimatedSignalPreview() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [frequency, setFrequency] = useState(10);
+  const [noise, setNoise] = useState(18);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let phase = 0;
+    let animationFrame = 0;
+
+    const draw = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = rect.width;
+      const height = rect.height;
+      const targetWidth = Math.round(width * dpr);
+      const targetHeight = Math.round(height * dpr);
+
+      if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+      }
+
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.lineWidth = 1;
+
+      context.strokeStyle = 'rgba(110,190,200,.11)';
+      for (let x = 0; x < width; x += width / 24) {
+        context.beginPath();
+        context.moveTo(x, 0);
+        context.lineTo(x, height);
+        context.stroke();
+      }
+      for (let y = 0; y < height; y += height / 6) {
+        context.beginPath();
+        context.moveTo(0, y);
+        context.lineTo(width, y);
+        context.stroke();
+      }
+
+      const labels = ['Fp1-F7', 'F7-T3', 'T3-T5', 'Fp2-F8'];
+      labels.forEach((label, channel) => {
+        const y = (channel + 0.5) * height / 4;
+        context.fillStyle = 'rgba(173,205,210,.65)';
+        context.font = '9px ui-monospace, monospace';
+        context.fillText(label, 8, y - 12);
+        context.beginPath();
+
+        for (let x = 0; x < width; x += 2) {
+          const t = x / width * 10;
+          const signal =
+            Math.sin(t * frequency * .058 + phase + channel * .6) * .39 +
+            Math.sin(t * (frequency * .023 + 1.3) + channel) * .15 +
+            Math.sin(t * 10.2 + channel * 2) * .06 +
+            Math.sin(t * 35 + phase * 2 + channel) * (noise / 100) * .10;
+          const pointY = y + signal * height * .36;
+          if (x === 0) context.moveTo(x, pointY);
+          else context.lineTo(x, pointY);
+        }
+
+        context.strokeStyle = channel % 2 ? '#78bff0' : '#65e5cf';
+        context.lineWidth = 1.65;
+        context.stroke();
+      });
+
+      if (!paused && !reduceMotion) {
+        phase += .038;
+        animationFrame = window.requestAnimationFrame(draw);
+      }
+    };
+
+    draw();
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [paused, frequency, noise]);
+
+  return (
+    <div className={styles.signalPanel}>
+      <div className={styles.signalPanelTop}>
+        <span><i /> LIVE SYNTHETIC TRACE</span>
+        <button type="button" onClick={() => setPaused(value => !value)}>{paused ? 'Resume animation' : 'Pause animation'}</button>
+      </div>
+      <canvas ref={canvasRef} className={styles.signalCanvas} aria-label="Animated synthetic EEG teaching waveform" />
+      <div className={styles.signalControls}>
+        <label>
+          Frequency <span>{frequency} Hz</span>
+          <input type="range" min="4" max="24" value={frequency} onChange={event => setFrequency(Number(event.target.value))} />
+        </label>
+        <label>
+          Noise <span>{noise}%</span>
+          <input type="range" min="0" max="60" value={noise} onChange={event => setNoise(Number(event.target.value))} />
+        </label>
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <div className={styles.page}>
@@ -106,6 +211,15 @@ export default function Home() {
         <article><strong>5</strong><span>EEG frequency bands</span><small>Delta · Theta · Alpha · Beta · Gamma</small></article>
         <article><strong>32</strong><span>Channel capacity</span><small>Maximum channels supported by analyzer</small></article>
         <article><strong>01</strong><span>Research workflow</span><small><Link href="/research">Source-linked EEG review ↗</Link></small></article>
+      </section>
+
+      <section className={styles.signalSection} aria-labelledby="synthetic-signal-title">
+        <div className={styles.signalCopy}>
+          <span className={styles.sectionKicker}>04 / SYNTHETIC SIGNAL PREVIEW</span>
+          <h2 id="synthetic-signal-title">Watch the signal come alive.</h2>
+          <p>A browser-only teaching waveform with adjustable frequency and noise. It is not a patient recording or diagnostic result.</p>
+        </div>
+        <AnimatedSignalPreview />
       </section>
 
       <section id="workspaces" className={styles.section}>

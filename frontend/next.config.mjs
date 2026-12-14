@@ -14,6 +14,8 @@ const nextConfig = {
   // Retire legacy AI routes so saved links cannot expose stale assistant pages.
   async redirects() {
     return [
+      { source: "/public-demo", destination: "/", permanent: false },
+      { source: "/public-demo/:path*", destination: "/", permanent: false },
       { source: "/assistant", destination: "/guide", permanent: false },
       { source: "/assistant/:path*", destination: "/guide", permanent: false },
       { source: "/models", destination: "/guide", permanent: false },
