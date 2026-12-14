@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { API_BASE_URL } from '@/lib/api';
 import {
   Activity, BrainCircuit, Scan, Droplets, FolderLock,
-  FlaskConical, BookOpen, Users, LayoutDashboard, UserRound, LayoutGrid, Building2, HeartPulse, Bot
+  BookOpen, Users, LayoutDashboard, UserRound, LayoutGrid, Building2, HeartPulse
 } from 'lucide-react';
 
 const links = [
@@ -19,8 +19,7 @@ const links = [
   { href: '/blood', label: 'Blood Analytics', icon: Droplets },
   { href: '/vault', label: 'Medical Vault', icon: FolderLock },
   { href: '/research', label: 'Research Library', icon: BookOpen },
-  { href: '/assistant', label: 'AI Assistant', icon: Bot },
-  { href: '/models', label: 'Research Copilot', icon: FlaskConical },
+  { href: '/guide', label: 'User Guide', icon: BookOpen },
   { href: '/team', label: 'Team & Mission', icon: Users },
   { href: '/account', label: 'Account', icon: UserRound },
 ];
@@ -39,7 +38,7 @@ export function Sidebar() {
   }, [pathname]);
 
   const visibleLinks = links.filter(item => {
-    if (accountType === 'patient' && (item.href === '/lab' || item.href === '/models')) return false;
+    if (accountType === 'patient' && (item.href === '/lab')) return false;
     if (accountType === 'researcher' && item.href === '/patient') return false;
     return true;
   });
