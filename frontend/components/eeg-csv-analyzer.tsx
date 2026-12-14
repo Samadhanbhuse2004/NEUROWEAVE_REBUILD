@@ -340,6 +340,14 @@ export default function EegCsvAnalyzer() {
         </button>
       </form>
 
+      {busy && (
+        <section className={styles.processingStage} role="status" aria-live="polite">
+          <div className={styles.processingHeader}><span className={styles.eyebrow}>EEG PROCESSING IN PROGRESS</span><b>Analyzing uploaded recording</b></div>
+          <div className={styles.liveTrace} aria-label="Animated processing visual, not a live diagnostic trace"><svg viewBox="0 0 900 90" preserveAspectRatio="none"><path d="M0 46 L55 46 68 40 78 52 91 46 145 46 158 12 171 78 185 46 235 46 249 39 261 54 274 46 328 46 342 18 355 74 368 46 423 46 437 34 450 58 463 46 518 46 532 10 545 80 558 46 613 46 627 37 640 55 653 46 708 46 722 16 735 76 748 46 803 46 817 38 830 54 843 46 900 46"/></svg><span /></div>
+          <div className={styles.processingSteps}><span>01 · Validate file</span><span>02 · Read channels</span><span>03 · Filter &amp; compute PSD</span><span>04 · Build waveform preview</span></div>
+          <p>Animation shows processing activity only. The measured waveform and metrics appear after the backend returns results.</p>
+        </section>
+      )}
       <div className={styles.processingGrid}>
         <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} /><small>0 = off</small></label>
         <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} /><small>0 = off</small></label>
