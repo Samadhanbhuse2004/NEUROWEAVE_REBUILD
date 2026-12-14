@@ -106,8 +106,8 @@ export default function Home() {
       <section className={styles.statusStrip} aria-label="Prototype capabilities">
         <article><strong>7</strong><span>EEG file formats</span><small>CSV · EDF · BDF · FIF · BV · SET · MAT</small></article>
         <article><strong>5</strong><span>EEG frequency bands</span><small>Delta · Theta · Alpha · Beta · Gamma</small></article>
-        <article><strong>7</strong><span>Supported EEG formats</span><small>CSV · EDF · BDF · FIF · SET · MAT · BV ZIP</small></article>
-        <article><strong>01</strong><span>Multimodal case study</span><small><Link href="/research">Aarav teaching example ↗</Link></small></article>
+        <article><strong>32</strong><span>Channel capacity</span><small>Maximum channels supported by analyzer</small></article>
+        <article><strong>01</strong><span>Research workflow</span><small><Link href="/research">Source-linked EEG review ↗</Link></small></article>
       </section>
 
       <section id="workspaces" className={styles.section}>
