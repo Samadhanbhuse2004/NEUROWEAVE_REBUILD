@@ -118,6 +118,7 @@ export default function ResearchCopilot() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [question, setQuestion] = useState('');
   const [sampleRate, setSampleRate] = useState('256');
+  const [allowAIProcessing, setAllowAIProcessing] = useState(false);
   const [result, setResult] = useState<CopilotResult | null>(null);
   const [loadingFiles, setLoadingFiles] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -219,6 +220,7 @@ export default function ResearchCopilot() {
           question: question.trim(),
           file_ids: selectedIds,
           ...(hasCsv ? { sample_rate_hz: parsedRate } : {}),
+          allow_ai_processing: allowAIProcessing,
         }),
       });
       const payload = (await response.json().catch(() => ({}))) as CopilotResult & ApiError;
@@ -226,7 +228,9 @@ export default function ResearchCopilot() {
         throw new Error(payload.detail || ('Research request failed (HTTP ' + response.status + ').'));
       }
       setResult(payload);
-      if (payload.model_status === 'not_configured') {
+      if (payload.model_status === 'consent_required') {
+        setNotice('Evidence retrieval succeeded. No AI request was made because optional AI consent was not selected.');
+      } else if (payload.model_status === 'not_configured') {
         setNotice('Evidence retrieval succeeded. Configure AI_API_BASE_URL and AI_API_KEY, or a private Ollama service, to enable structured AI claims.');
       } else if (payload.model_status === 'unavailable') {
         setNotice('Evidence retrieval succeeded, but the configured AI service is currently unavailable.');
@@ -319,6 +323,22 @@ export default function ResearchCopilot() {
             placeholder="Example: Summarize the extracted hemoglobin value and show the report page that contains it."
           />
           <small>{question.length}/1200</small>
+        </label>
+
+        <label className={styles.consent}>
+          <input
+            type="checkbox"
+            checked={allowAIProcessing}
+            onChange={event => setAllowAIProcessing(event.target.checked)}
+          />
+          <span>
+            <b>Allow AI processing for this request (optional)</b>
+            <small>
+              I consent to sending my question and de-identified extracted evidence to the configured AI endpoint.
+              Raw EEG, MRI and PDF files are not sent. The endpoint may be a third-party service; review its privacy
+              and retention terms. Leave unchecked to retrieve evidence without calling AI.
+            </small>
+          </span>
         </label>
 
         <button className={styles.submit} type="submit" disabled={busy || loadingFiles || files.length === 0}>
