@@ -114,7 +114,7 @@ def create_organization(
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
 ):
-    if user.account_type != "researcher":
+    if user.account_type != "researcher" or not user.onboarding_completed:
         raise HTTPException(
             status_code=403,
             detail="Only researcher accounts can create a lab workspace",
@@ -207,7 +207,7 @@ def add_organization_member(
             status_code=404,
             detail="Account not found. The person must register before being added.",
         )
-    if target.account_type != "researcher":
+    if target.account_type != "researcher" or not target.onboarding_completed:
         raise HTTPException(
             status_code=400,
             detail="Only researcher accounts can join a lab workspace",
