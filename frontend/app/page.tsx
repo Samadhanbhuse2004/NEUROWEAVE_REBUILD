@@ -49,35 +49,83 @@ const publicTools = [
 
 function NeuralVisual() {
   return (
-    <div className={styles.visual} aria-label="Animated abstract neural network and EEG waveform" role="img">
-      <div className={styles.visualGlow} />
-      <svg className={styles.neuralSvg} viewBox="0 0 620 480" fill="none" aria-hidden="true">
-        <defs>
-          <radialGradient id="nwCore"><stop stopColor="#72f4db" stopOpacity=".34"/><stop offset="1" stopColor="#72f4db" stopOpacity="0"/></radialGradient>
-          <linearGradient id="nwWave" x1="40" y1="0" x2="580" y2="0" gradientUnits="userSpaceOnUse"><stop stopColor="#6ee7d0" stopOpacity="0"/><stop offset=".4" stopColor="#6ee7d0"/><stop offset="1" stopColor="#83b9ff" stopOpacity=".1"/></linearGradient>
-          <filter id="nwBlur"><feGaussianBlur stdDeviation="8"/></filter>
-        </defs>
-        <circle cx="315" cy="208" r="184" className={styles.orbitOne}/>
-        <circle cx="315" cy="208" r="145" className={styles.orbitTwo}/>
-        <circle cx="315" cy="208" r="102" fill="url(#nwCore)"/>
-        <g className={styles.brainLines}>
-          <path d="M315 95c-24-31-70-30-91-5-32-4-54 20-51 49-29 20-29 59-3 79-13 31 7 65 39 68 12 32 51 39 75 18 11-9 22-21 31-35 9 14 20 26 31 35 24 21 63 14 75-18 32-3 52-37 39-68 26-20 26-59-3-79 3-29-19-53-51-49-21-25-67-26-91 5Z"/>
-          <path d="M315 95v170M315 130c-32-23-67-9-71 18-26 1-38 30-20 48-16 22-3 49 24 50M315 130c32-23 67-9 71 18 26 1 38 30 20 48 16 22 3 49-24 50M244 148c19 17 21 37 8 55M386 148c-19 17-21 37-8 55M245 205c20-8 35 1 43 18M385 205c-20-8-35 1-43 18M278 267c4-20 17-35 37-42M352 267c-4-20-17-35-37-42"/>
-        </g>
-        <g className={styles.network}>
-          <path d="M112 160 192 124 244 148 315 130 386 148 438 124 518 160M112 160 170 238 232 253 315 265 398 253 460 238 518 160M170 238 192 124M460 238 438 124M232 253 244 148M398 253 386 148M315 130 315 265M170 238 244 148M460 238 386 148"/>
-          <path d="M112 160 170 238 232 253 278 267M518 160 460 238 398 253 352 267" className={styles.networkDash}/>
-        </g>
-        <g className={styles.nodes}>
-          <circle cx="112" cy="160" r="5"/><circle cx="192" cy="124" r="5"/><circle cx="244" cy="148" r="5"/><circle cx="315" cy="130" r="6"/><circle cx="386" cy="148" r="5"/><circle cx="438" cy="124" r="5"/><circle cx="518" cy="160" r="5"/>
-          <circle cx="170" cy="238" r="5"/><circle cx="232" cy="253" r="5"/><circle cx="315" cy="265" r="6"/><circle cx="398" cy="253" r="5"/><circle cx="460" cy="238" r="5"/>
-        </g>
-        <circle cx="315" cy="207" r="82" className={styles.corePulse}/>
-        <path d="M40 372h64l12-17 15 36 19-68 20 91 20-53 14 11h70l16-19 16 27 18-55 20 83 17-45 15 9h72l14-14 17 25 17-52 17 41 12-20h64" className={styles.waveform}/>
-        <path d="M40 372h540" className={styles.waveGuide}/>
-      </svg>
-      <div className={styles.visualTag}><span className={styles.pulseDot}/><span>NEURAL SIGNAL / SYNTHETIC VISUAL</span></div>
-      <div className={styles.visualMeta}><span>EEG</span><span>·</span><span>MRI</span><span>·</span><span>LAB DATA</span></div>
+    <div
+      className={styles.demoVisual}
+      role="img"
+      aria-label="Animated neural brain illustration with orbiting rings, evidence cards and an EEG signal"
+    >
+      <div className={styles.demoOrb} aria-hidden="true" />
+      <div className={styles.demoBrainWrap} aria-hidden="true">
+        <div className={styles.demoOrbit} />
+        <svg viewBox="0 0 420 420" aria-hidden="true" focusable="false">
+          <defs>
+            <radialGradient id="nwDemoBrainGradient">
+              <stop stopColor="#73f2de" stopOpacity=".33" />
+              <stop offset=".78" stopColor="#3274a8" stopOpacity=".12" />
+              <stop offset="1" stopColor="#173e56" stopOpacity=".03" />
+            </radialGradient>
+            <linearGradient id="nwDemoStrokeGradient" x1="0" x2="1" y1="0" y2="1">
+              <stop stopColor="#79f2db" />
+              <stop offset="1" stopColor="#8098ff" />
+            </linearGradient>
+            <filter id="nwDemoGlow">
+              <feGaussianBlur stdDeviation="4" result="blurred" />
+              <feMerge>
+                <feMergeNode in="blurred" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <path
+            d="M207 83c-28-38-91-35-118-2-36 3-58 36-54 71-25 25-24 70-1 94-12 39 10 79 49 90 13 35 51 52 84 40 22 22 60 21 77-5 34 11 73-9 80-45 35-18 49-60 28-94 19-34 7-78-28-95-7-38-44-60-80-48-10-9-23-12-37-6Z"
+            fill="url(#nwDemoBrainGradient)"
+            stroke="url(#nwDemoStrokeGradient)"
+            strokeWidth="2.1"
+            filter="url(#nwDemoGlow)"
+          />
+          <path
+            d="M207 84c-15 29-12 51 2 69-14 19-10 45 2 57-14 22-7 49 5 63-15 20-10 44 8 61"
+            fill="none"
+            stroke="#91fff0"
+            strokeOpacity=".75"
+            strokeWidth="2"
+          />
+          <g fill="none" stroke="#76d9e0" strokeOpacity=".55" strokeWidth="1.4">
+            <path d="M86 151c43-5 53 29 68 48s34 16 52 11M75 236c48-26 75-12 92 14s27 34 51 39M111 89c27 17 28 44 25 62M285 91c-17 23-16 48-7 66s22 27 42 28M326 221c-35-9-58 10-70 32s-17 40-42 47M302 326c-8-30-29-43-53-45M130 337c18-26 40-37 67-32" />
+          </g>
+          <g fill="#83f6e2" filter="url(#nwDemoGlow)">
+            <circle cx="86" cy="151" r="3" />
+            <circle cx="151" cy="199" r="3" />
+            <circle cx="75" cy="236" r="3" />
+            <circle cx="167" cy="250" r="3" />
+            <circle cx="285" cy="91" r="3" />
+            <circle cx="320" cy="185" r="3" />
+            <circle cx="326" cy="221" r="3" />
+            <circle cx="210" cy="286" r="3" />
+            <circle cx="130" cy="337" r="3" />
+          </g>
+          <g fill="none" stroke="#ad9cff" strokeOpacity=".4">
+            <circle cx="210" cy="210" r="154" strokeDasharray="2 9" />
+            <circle cx="210" cy="210" r="177" strokeDasharray="1 12" />
+          </g>
+        </svg>
+      </div>
+      <div className={`${styles.demoFloatCard} ${styles.demoCardOne}`} aria-hidden="true">
+        <b>EEG / SIGNAL</b>
+        <span className={styles.demoSignalLine}>
+          <svg viewBox="0 0 150 30" aria-hidden="true">
+            <path d="M0 15h17l5-3 4 7 6-17 7 24 6-11h18l4-2 4 4 7-13 7 18 6-7h18l7-4 4 7 6-12 5 15 5-5h14" />
+          </svg>
+        </span>
+      </div>
+      <div className={`${styles.demoFloatCard} ${styles.demoCardTwo}`} aria-hidden="true">
+        <b>EVIDENCE GRAPH</b>
+        <span>Source → finding → review</span>
+      </div>
+      <div className={`${styles.demoFloatCard} ${styles.demoCardThree}`} aria-hidden="true">
+        <b>RESEARCH MODE</b>
+        <span>Human review stays in control</span>
+      </div>
     </div>
   );
 }
