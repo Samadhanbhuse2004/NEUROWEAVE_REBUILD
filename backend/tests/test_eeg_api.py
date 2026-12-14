@@ -237,7 +237,7 @@ class EegAnalysisApiTests(unittest.TestCase):
 
 
     def test_patient_account_is_forbidden_from_research_eeg_processing(self):
-        with self.Session() as db:
+        with self.session_factory() as db:
             user = db.get(User, 1)
             user.account_type = "patient"
             db.commit()
