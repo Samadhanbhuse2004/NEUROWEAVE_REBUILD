@@ -175,9 +175,15 @@ class AuthenticationTests(unittest.TestCase):
     def test_registration_rejects_short_password_and_untrusted_origin(self):
         short_password = self.client.post(
             "/api/v1/auth/register",
-            json={"email": "researcher@example.com", "password": "short-pass"},
+            json={"email": "researcher@example.com", "password": "1234567"},
         )
         self.assertEqual(short_password.status_code, 422)
+
+        eight_character_password = self.client.post(
+            "/api/v1/auth/register",
+            json={"email": "eight-character@example.com", "password": "12345678"},
+        )
+        self.assertEqual(eight_character_password.status_code, 201)
 
         untrusted_origin = self.client.post(
             "/api/v1/auth/register",
