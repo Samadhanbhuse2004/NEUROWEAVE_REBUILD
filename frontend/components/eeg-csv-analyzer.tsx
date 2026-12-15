@@ -131,7 +131,7 @@ function humanizeFlag(flag: string) {
 
 export default function EegCsvAnalyzer() {
   const [file, setFile] = useState<File | null>(null);
-  const [sampleRate, setSampleRate] = useState('256');
+  const [sampleRate, setSampleRate] = useState('');
   const [highpassHz, setHighpassHz] = useState('0');
   const [lowpassHz, setLowpassHz] = useState('0');
   const [notchHz, setNotchHz] = useState('0');
@@ -330,7 +330,7 @@ export default function EegCsvAnalyzer() {
               const nextFile = event.target.files?.[0] ?? null;
               setFile(nextFile);
               if (nextFile?.name.toLowerCase().endsWith('.mat')) setSampleRate('');
-              else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
+              else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('');
               setAnalysis(null);
               setPlaybackPlaying(false);
               setPlaybackPosition(0);
@@ -344,7 +344,7 @@ export default function EegCsvAnalyzer() {
 
         {(!file || file.name.toLowerCase().endsWith('.csv') || file.name.toLowerCase().endsWith('.mat')) ? (
           <label className={styles.rateField}>
-            <span>{file?.name.toLowerCase().endsWith('.mat') ? 'MAT sampling rate (Hz; optional if stored in file)' : 'CSV sampling rate (Hz)'}</span>
+            <span>{file?.name.toLowerCase().endsWith('.mat') ? 'MAT sampling rate (Hz; optional if stored in file)' : 'CSV sampling rate (Hz; required)'}</span>
             <input
               type="number"
               min="2"
@@ -354,6 +354,7 @@ export default function EegCsvAnalyzer() {
               onChange={event => setSampleRate(event.target.value)}
               required={!file || file.name.toLowerCase().endsWith('.csv')}
             />
+            <small>Enter the exact sampling rate from the recording metadata. The built-in synthetic sample uses 256 Hz.</small>
           </label>
         ) : (
           <div className={styles.rateHint}>
@@ -383,7 +384,7 @@ export default function EegCsvAnalyzer() {
       <p className={styles.filterHelp}>Optional zero-phase filtering is applied before summaries and waveform previews. Cutoffs must be below the recording’s Nyquist frequency. Start with filters disabled unless your research protocol specifies them.</p>
 
       <div className={styles.guidance}>
-        <b>CSV:</b> wide table with numeric channel columns and a sampling rate. <b>EDF/EDF+:</b> read from headers. <b>BrainVision ZIP:</b> one flat .vhdr/.eeg/.vmrk triplet. <b>BDF/FIF:</b> MNE readers. <b>SET:</b> embedded-data EEGLAB only. <b>MAT:</b> numeric 2-D matrix with samples × channels (or transposed); sampling rate comes from srate/fs or the form. MAT v7.3 and linked external .fdt files are not supported. Maximum 32 EEG channels and 100,000 samples for tabular inputs.
+        <b>CSV:</b> one row per consecutive time sample, one numeric column per EEG channel, and the exact sampling rate. CHB-MIT timestamp tables and the BEED_Data.csv X1-X16 + y classification table are not continuous waveform inputs. <b>EDF/EDF+:</b> read from headers. <b>BrainVision ZIP:</b> one flat .vhdr/.eeg/.vmrk triplet. <b>BDF/FIF:</b> MNE readers. <b>SET:</b> embedded-data EEGLAB only. <b>MAT:</b> numeric 2-D matrix with samples × channels (or transposed); sampling rate comes from srate/fs or the form. MAT v7.3 and linked external .fdt files are not supported. Maximum 32 EEG channels and 100,000 samples for tabular inputs.
       </div>
 
       <div className={styles.sampleActions}>
