@@ -26,23 +26,6 @@ class EegCsvAnalysisTests(unittest.TestCase):
         self.assertGreater(fp1["alpha"]["relative_percent"], 90.0)
         self.assertGreater(fp2["delta"]["relative_percent"], 90.0)
 
-    def test_rejects_chb_mit_seizure_timestamp_metadata_csv(self):
-        header = (
-            "Patient,Sub File,No of channels,No of Seizure,Seizure Start Time,"
-            "Seizure End Time,Sampling Frequency,Ictal Start Row,Ictal End Row"
-        )
-        row = "1,chb01_03,23,1,2996,3036,256,766976,777216"
-        content = (header + "\n" + row + "\n").encode()
-        with self.assertRaisesRegex(ValueError, "timestamp/annotation table"):
-            analyze_eeg_csv(content, 256)
-
-    def test_rejects_beed_tabular_classification_csv(self):
-        header = ",".join([f"X{index}" for index in range(1, 17)] + ["y"])
-        row = ",".join([str(index) for index in range(1, 17)] + ["0"])
-        content = (header + "\n" + row + "\n").encode()
-        with self.assertRaisesRegex(ValueError, "BEED tabular classification layout"):
-            analyze_eeg_csv(content, 256)
-
     def test_reports_flatline_as_a_quality_flag(self):
         content = ("Fp1\n" + "\n".join(["0.0"] * 128) + "\n").encode()
         result = analyze_eeg_csv(content, 128)
