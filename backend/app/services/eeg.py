@@ -227,6 +227,9 @@ def analyze_eeg_csv(
     if len({header.lower() for header in headers}) != len(headers):
         raise ValueError("CSV column names must be unique")
 
+    # DictReader otherwise keeps the untrimmed header cells as dictionary keys.
+    reader.fieldnames = headers
+
     rows: list[dict[str, str | None]] = []
     for row in reader:
         if None in row and row[None]:
