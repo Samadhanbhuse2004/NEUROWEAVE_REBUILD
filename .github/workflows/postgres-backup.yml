@@ -205,7 +205,7 @@ jobs:
               raise RuntimeError("Downloaded backup checksum does not match the uploaded backup")
 
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              env_file.write(f"BACKUP_KEY={os.environ['BACKUP_KEY']}\\n")
+              env_file.write(f"BACKUP_KEY={os.environ['BACKUP_KEY']}\n")
           print("Encrypted database backup uploaded, downloaded, and checksum-verified.")
           PY
 
