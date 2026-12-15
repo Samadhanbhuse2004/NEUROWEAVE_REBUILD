@@ -130,7 +130,7 @@ class AuthenticationTests(unittest.TestCase):
         rate_key = hashlib.sha256(email.encode("utf-8")).hexdigest()
         login_attempt_limiter.clear(rate_key)
         with self.Session() as db:
-            db.add(User(email=email, hashed_password="unused-hash"))
+            db.add(User(email=email, hashed_password=hash_password("correct-password")))
             db.commit()
 
         try:
