@@ -17,12 +17,12 @@ The active product scope is **EEG only**. MRI and Blood-report options have been
 API endpoint: `POST /api/v1/eeg/analyze`.
 
 Supported formats:
-- CSV — one row per consecutive time sample, one numeric EEG channel per column, with the exact sampling rate supplied in the request.
+- CSV — wide table, one numeric channel per column, sampling rate supplied in the request.
 - EDF/EDF+ — sampling rate and channel metadata read from the recording.
 - BrainVision ZIP — one flat `.vhdr/.eeg/.vmrk` triplet.
 - BDF, FIF/FIF.GZ, embedded-data SET and MATLAB MAT — parsed through MNE or format-specific readers.
 
-The processor returns channel statistics, waveform previews, signal-quality heuristics and estimates of Delta, Theta, Alpha, Beta and Gamma band power using Welch PSD. Optional filters are applied only when requested. Inputs are processed temporarily and are not saved to the Vault by this endpoint. CSV input must represent a continuous time series; its sampling rate is required and never inferred. CHB-MIT timestamp/annotation tables and the BEED_Data.csv X1-X16 + y classification table are rejected because they are not continuous waveform CSVs. For CHB-MIT waveform analysis, upload the associated EDF recording and keep its timestamp table as event metadata. BEED needs a separate feature-classification workflow rather than Welch PSD over the table rows.
+The processor returns channel statistics, waveform previews, signal-quality heuristics and estimates of Delta, Theta, Alpha, Beta and Gamma band power using Welch PSD. Optional filters are applied only when requested. Inputs are processed temporarily and are not saved to the Vault by this endpoint.
 
 Current default request size is 20 MB. Limits and sampling/channel requirements are enforced by the backend. A file passing the upload limit does not guarantee that a memory-intensive analysis will succeed on a free hosting plan.
 
