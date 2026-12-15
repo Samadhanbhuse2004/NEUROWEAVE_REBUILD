@@ -57,6 +57,6 @@ Email/password sign-in remains available even when no social provider is configu
 
 ## Database and privacy
 
-OAuth identity links store the provider name, provider subject ID and verified email. Provider access tokens and Client Secrets are not stored in the application database. Keep the database private and use a durable PostgreSQL plan with backups before collecting any non-demo account data.
+OAuth identity links store the provider name, provider subject ID and verified email. Provider access tokens and Client Secrets are not stored in the application database. Keep the database private and use a durable PostgreSQL plan with backups before collecting any non-test user data.
 
 NEUROWEAVE remains an educational research prototype. Use synthetic or de-identified records only.

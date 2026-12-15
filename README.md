@@ -74,4 +74,4 @@ Set `DATABASE_URL`, a secure `JWT_SECRET`, frontend origin/CORS values and other
 
 ## Scientific and privacy boundaries
 
-NEUROWEAVE is a research prototype, not a clinical device. Outputs are technical estimates and simple quality heuristics; they are not diagnoses, seizure predictions or treatment recommendations. Use synthetic or appropriately de-identified recordings only. Never upload identifiable patient records to the public demo.
+NEUROWEAVE is a research prototype, not a clinical device. Outputs are technical estimates and simple quality heuristics; they are not diagnoses, seizure predictions or treatment recommendations. Use synthetic or appropriately de-identified recordings only. Never upload identifiable patient records to the public preview deployment.

@@ -12,7 +12,7 @@ NEUROWEAVE is an educational EEG research prototype. Use synthetic or properly d
 
 ## 2. Patient workspace
 
-The Patient page shows file metadata belonging to the signed-in account, such as saved-file count, stored size and upload dates. It does not infer when a medical event occurred or interpret EEG findings. In the hosted free demo, persistent Vault uploads are disabled, so the page may show only an illustrative sample entry.
+The Patient page shows file metadata belonging to the signed-in account, such as saved-file count, stored size and upload dates. It does not infer when a medical event occurred or interpret EEG findings. In the hosted free-tier deployment, persistent Vault uploads are disabled, so the page may show only an illustrative sample entry.
 
 ## 3. EEG Signal Lab
 
@@ -32,7 +32,7 @@ Typical output includes per-channel statistics, a waveform preview, Welch PSD ba
 
 The Vault is designed for owner-scoped EEG research files. The accepted upload extensions are CSV, EDF, BDF, FIF/FIF.GZ, SET, MAT and a BrainVision ZIP bundle. Standalone BrainVision component files, MRI/NIfTI/DICOM files, blood-report PDFs and image files are not accepted.
 
-Persistent uploads are disabled in the hosted demo until durable private object storage, backup/restore, retention controls and an operational security review are configured. When enabled in a controlled deployment, list, download and delete actions are restricted to the signed-in owner.
+Persistent uploads are disabled in the hosted deployment until durable private object storage, backup/restore, retention controls and an operational security review are configured. When enabled in a controlled deployment, list, download and delete actions are restricted to the signed-in owner.
 
 ## 5. EEG Research Library and Copilot
 
@@ -52,8 +52,8 @@ The former MRI and Blood pages redirect to the EEG workspace. Their API endpoint
 
 - **Backend waking or timeout:** a free hosted service may need time to start after inactivity. Retry after the backend status is connected.
 - **EEG analysis disabled:** check that the backend operator enabled `ENABLE_EEG_ANALYSIS=true`.
-- **Vault upload disabled:** this is intentional in the hosted demo; do not try to bypass it.
+- **Vault upload disabled:** this is intentional in the hosted deployment; do not try to bypass it.
 - **No Copilot sources:** the Copilot currently lists only stored CSV and EDF/EDF+ EEG files.
 - **Sign-in fails:** confirm the database is reachable, cookies are allowed and the backend's public origin/CORS settings match the frontend.
 
-Never upload identifiable patient data to the public demonstration. Have a qualified clinician interpret real health information.
+Never upload identifiable patient data to the public prototype. Have a qualified clinician interpret real health information.

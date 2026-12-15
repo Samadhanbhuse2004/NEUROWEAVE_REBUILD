@@ -69,7 +69,7 @@ The repository's `main` branch currently has no required-status-check protection
 ## Known limitations
 
 - Production Vercel/Render health cannot be inferred from GitHub CI alone.
-- The public demo's persistent Vault uploads are intentionally disabled.
+- The public deployment's persistent Vault uploads are intentionally disabled.
 - The Copilot has no source files to analyze until supported EEG files are stored in a configured private Vault.
 - In-process login throttling does not replace a distributed WAF.
 - File and organization audit coverage, retention workflows, malware scanning, backup restoration and operational incident procedures require further production work.
