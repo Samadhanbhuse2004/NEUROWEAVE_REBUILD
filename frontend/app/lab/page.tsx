@@ -371,7 +371,7 @@ export default function LabManagementPage() {
       <section className={styles.nextModules}>
         <div><Activity size={19} /><span><b>Research processing</b><small>Open the EEG analysis workflow using synthetic or de-identified recordings.</small></span></div>
         <div className={styles.moduleLinks}>
-          <Link href="/assistant">Research AI Assistant <ArrowDownToLine size={13} /></Link>
+          <Link href="/research">EEG Research Library <ArrowDownToLine size={13} /></Link>
           <Link href="/eeg">EEG <ArrowDownToLine size={13} /></Link>
           <Link href="/research">Library <ArrowDownToLine size={13} /></Link>
         </div>

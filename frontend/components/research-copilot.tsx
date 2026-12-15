@@ -22,6 +22,18 @@ type Evidence = {
     bands: Record<string, { relative_percent: number | null; resolvable: boolean }>;
     quality_flags: string[];
   }>;
+  markers?: Array<{
+    marker: string;
+    value: number;
+    reported_value: string;
+    unit: string | null;
+    reference_interval: { lower: number; upper: number } | null;
+    reported_flag: string | null;
+    source_page: number;
+  }>;
+  dimensions_voxels?: number[];
+  voxel_spacing_mm?: number[];
+  slice_count?: number;
 };
 type CopilotResult = {
   question: string;
@@ -289,6 +301,15 @@ export default function ResearchCopilot() {
             <article className={styles.evidence} key={item.file_id + '-' + index}>
               <b>{sourceName(item.file_id)}</b>
               <small>{item.source_type.replaceAll('_', ' ')}</small>
+              {item.markers?.map((marker, markerIndex) => (
+                <p key={marker.marker + '-' + markerIndex}>
+                  {marker.marker.replaceAll('_', ' ')}: {marker.reported_value} {marker.unit || '(unit not stated)'}
+                  {marker.reference_interval
+                    ? ' · source range ' + marker.reference_interval.lower + '–' + marker.reference_interval.upper
+                    : ''}
+                  {' · page ' + marker.source_page}
+                </p>
+              ))}
               {item.channels?.map((channel, channelIndex) => (
                 <p key={channel.channel_reference + '-' + channelIndex}>
                   {channel.channel_reference}: {Object.entries(channel.bands).map(([name, value]) =>
@@ -296,6 +317,9 @@ export default function ResearchCopilot() {
                   ).join(' · ')}
                 </p>
               ))}
+              {item.dimensions_voxels && (
+                <p>Volume: {item.dimensions_voxels.join(' × ')} voxels · {item.voxel_spacing_mm?.join(' × ')} mm spacing</p>
+              )}
             </article>
           ))}
           {result.warnings.map((warning, index) => <p className={styles.warning} key={index}>{warning}</p>)}
