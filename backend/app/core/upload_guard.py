@@ -28,8 +28,6 @@ class UploadRequestGuard:
             or scope["path"].rstrip("/") not in {
                 "/api/v1/uploads",
                 "/api/v1/eeg/analyze",
-                "/api/v1/mri/inspect",
-                "/api/v1/blood/extract",
             }
         ):
             await self.app(scope, receive, send)

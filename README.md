@@ -1,227 +1,76 @@
-# NEUROWEAVE — Research Workspace Prototype
+# NEUROWEAVE — EEG Research Workspace
 
-A student-led, educational neuroscience research platform focused on organizing EEG, MRI, blood-report and longitudinal health-record workflows for two distinct user journeys: Patient / Individual and Lab / Researcher.
+NEUROWEAVE is a student-built neuroscience research prototype focused on EEG recording organisation, signal inspection and evidence-linked research summaries. It is educational software, not a medical device.
 
-## Dual-workspace direction
-- Open the [Workspace Hub](https://neuroweave-rebuild.vercel.app/workspaces) to explore the two user journeys.
-- Read the [Step-by-step User Guide](docs/USER_GUIDE.md) for practical examples, accepted formats, outputs and current restrictions.
-- Read the [Dual-Workspace Architecture](docs/DUAL_WORKSPACE_ARCHITECTURE.md) for roles, tenant boundaries, provenance and safety gates.
-- Read the [Platform Reliability Roadmap](docs/PLATFORM_RELIABILITY_ROADMAP.md) for authentication, database and storage constraints.
-- Read [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md) for GitHub and LinkedIn OAuth configuration.
-- The workspace hub is a navigation/product prototype. It does not itself create patient/lab roles or grant access. Backend authorization must enforce all permissions.
-- The Vercel production demo remains restricted to synthetic or properly de-identified data. Do not upload identifiable medical records.
+## Current scope
 
-## Patient personal-record dashboard
+The active product scope is **EEG only**. MRI and Blood-report options have been removed from the public application and their API routes are no longer registered.
 
-The `/patient` route provides a signed-in user's own Vault metadata overview: file count, total stored file size, recent file names, extension-based categories and the date each file was added to the Vault. It does not infer the date of the medical event, parse clinical meaning or create a medical timeline. It uses the existing owner-only `GET /api/v1/uploads` endpoint. In the hosted free deployment, uploads remain disabled and analysis inputs are processed temporarily; the dashboard displays an explicit storage-disabled status.
+- **EEG Signal Lab:** authenticated, temporary analysis of CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET and MATLAB MAT recordings.
+- **EEG Research Library:** MNE-Python and PhysioNet learning resources plus an evidence-first Research Copilot.
+- **Medical Vault:** owner-scoped EEG file metadata and download/delete APIs. Uploads remain disabled in the hosted free deployment until durable private object storage and recovery controls are configured.
+- **Accounts:** email/password registration and login, HTTP-only server-side sessions, CSRF protection, Patient/Researcher workspace selection.
+- **Lab Management:** researcher organisations, membership roles and basic audit events. Lab datasets are not shared between members.
 
-## Workspace accounts and lab management
+## EEG analysis
 
-The backend now supports two self-selected account types:
-- `patient`: Patient / Individual account; it cannot create or join a research lab.
-- `researcher`: can create lab organizations and can be added to other research teams.
+API endpoint: `POST /api/v1/eeg/analyze`.
 
-The Account page allows an existing account to switch type while it has no lab memberships. Once it joins a lab, the account type is locked until it leaves all lab workspaces. Non-owner members can leave a lab from the Lab Management page; owners must transfer ownership first (ownership transfer is not implemented yet).
+Supported formats:
+- CSV — wide table, one numeric channel per column, sampling rate supplied in the request.
+- EDF/EDF+ — sampling rate and channel metadata read from the recording.
+- BrainVision ZIP — one flat `.vhdr/.eeg/.vmrk` triplet.
+- BDF, FIF/FIF.GZ, embedded-data SET and MATLAB MAT — parsed through MNE or format-specific readers.
 
-Lab management API:
-- `GET /api/v1/workspaces/me` — current account type and joined organizations.
-- `POST /api/v1/organizations` — create a lab; researcher accounts only.
-- `GET /api/v1/organizations/{id}/members` — view the member roster; membership required.
-- `POST /api/v1/organizations/{id}/members` — owner/admin adds an already registered Researcher account with a role.
-- `DELETE /api/v1/organizations/{id}/members/{user_id}` — owner/admin removes a member; the owner cannot be removed.
-- `POST /api/v1/organizations/{id}/leave` — a non-owner leaves a lab; the owner must transfer ownership first.
-- `GET /api/v1/organizations/{id}/audit` — owner/admin reads the latest organization-management events.
+The processor returns channel statistics, waveform previews, signal-quality heuristics and estimates of Delta, Theta, Alpha, Beta and Gamma band power using Welch PSD. Optional filters are applied only when requested. Inputs are processed temporarily and are not saved to the Vault by this endpoint.
 
-Roles are `owner`, `admin`, `researcher`, `technician` and `reviewer`. Only the owner can appoint or remove admins. The prototype does not send invitations; people must register first. All organization reads and writes check membership in the backend, and non-members receive a not-found response.
+Current default request size is 20 MB. Limits and sampling/channel requirements are enforced by the backend. A file passing the upload limit does not guarantee that a memory-intensive analysis will succeed on a free hosting plan.
 
-The workspace membership foundation does **not** yet share files or datasets across lab members. Existing Vault assets remain owner-scoped; EEG/MRI/Blood processing remains authenticated and temporary. Organization audit records currently cover lab creation and membership additions/removals, not every patient-file access.
+## Research Copilot
 
-The migration `8c4f2d9a1b70` adds account type, organizations, memberships and audit events. Local deployments must run `alembic upgrade head`; the backend Docker startup command runs migrations before starting the API. Keep using synthetic or properly de-identified data only.
+The Copilot accepts only EEG CSV and EDF/EDF+ sources stored in the signed-in user's private Vault. It checks file ownership, extracts bounded technical evidence and optionally calls an operator-configured Ollama model. Without Ollama, it returns structured evidence without inventing an AI answer. Model citations are checked against selected source IDs.
 
-## Current prototype (UI milestone 0.2)
-- Responsive research dashboard with working route-aware navigation.
-- EEG workspace with an illustrative waveform and authenticated CSV, EDF/EDF+ and BrainVision ZIP band-power analysis API.
-- MRI workspace with authenticated NIfTI/DICOM metadata inspection and temporary axial, coronal and sagittal central-slice previews.
-- Blood analytics workspace with authenticated PDF text extraction, unit/reference interval capture and source-page provenance.
-- Medical Vault with owner-scoped file management APIs. Uploads are intentionally disabled in the hosted free-tier configuration until durable storage is available.
-- Research library links for MNE-Python, OHIF, Orthanc and PhysioNet.
-- Research Library and project Team & Mission pages.
+The frontend uses the same-origin `/api/v1` route and session cookie as the rest of the application. Do not configure a cross-origin browser API URL for the deployed Vercel frontend.
 
-## EEG CSV research analysis
+## Vault and accepted formats
 
-The backend accepts wide-format CSV files containing one numeric column per EEG channel. Common sample/time columns such as sample and time_s are ignored. The processor calculates basic signal statistics plus Delta, Theta, Alpha, Beta and Gamma band-power estimates using Welch PSD (Hann window, 50% overlap).
+The Vault accepts only EEG formats: CSV, EDF, BDF, FIF/FIF.GZ, SET, MAT and a BrainVision ZIP bundle. Standalone BrainVision component files are not accepted. MRI, DICOM, NIfTI, PDF and image files are not valid Vault inputs.
 
-Endpoint: POST /api/v1/eeg/analyze. It requires a signed-in account and multipart fields:
-- file: a .csv file
-- sample_rate_hz: the recording sampling rate in Hz
+Hosted persistent uploads are deliberately disabled (`ENABLE_UPLOADS=false`). To enable them in a controlled environment, configure an S3-compatible private bucket, secure credentials, backups, retention/consent controls and a security review first.
 
-Limits: 20 MB by default, 64–100,000 samples and 1–32 numeric channels. Missing, non-numeric and non-finite channel values are rejected. The CSV is processed for the request and is not written to the NEUROWEAVE file store or database.
+## Authentication and abuse controls
 
-For controlled local testing, set ENABLE_EEG_ANALYSIS=true in backend/.env to enable temporary EEG analysis. This is separate from ENABLE_UPLOADS, which controls private Vault uploads and other file-ingestion endpoints. Set ENABLE_RESEARCH_INSPECTION=true for temporary MRI and blood-PDF inspection; this does not enable the private Vault. Configure the database and run the backend. Build the frontend with NEXT_PUBLIC_API_URL set to the API base URL ending in /api/v1; add the exact frontend origin to backend CORS_ORIGINS. The API CORS policy allows GET, POST and DELETE so the Medical Vault can perform its owner-only delete operation. Sign in from the Account page before analysis. Use only de-identified or synthetic research data.
+Passwords are hashed; sessions are stored server-side and cookies are HTTP-only. Cookie-authenticated writes require CSRF validation. Failed sign-in attempts are throttled per normalized account identifier (five failures per 15-minute window) by an in-process limiter. This is a best-effort single-process safeguard, not a distributed WAF; production deployments should also enforce edge-level rate limits and monitoring.
 
-For GitHub Pages builds, the workflow injects the current public API base URL directly at build time: https://neuroweave-api-vive.onrender.com/api/v1. No Actions variable setup is required for this configured deployment. If the Render API hostname changes, update NEXT_PUBLIC_API_URL in `.github/workflows/deploy-pages.yml` and push the change. The EEG health indicator checks /health and reports whether the API and analysis feature are available. The backend must allow the Pages origin in CORS_ORIGINS. For cross-site cookies, configure SESSION_COOKIE_SAMESITE=none and SESSION_COOKIE_SECURE=true, and serve the API over HTTPS.
+## Deployment
 
-Example CSV headers: sample,time_s,Fp1,Fp2.
+- Frontend: Next.js App Router on Vercel.
+- Backend: FastAPI on Render.
+- Database: PostgreSQL.
+- GitHub Actions validates frontend typechecking/build and backend dependency audit, unit tests, Docker build and health smoke test.
+- The encrypted PostgreSQL backup workflow requires the database and private object-storage secrets in GitHub Actions. It now fails visibly when those secrets are absent; a green job must not be mistaken for a completed backup.
 
-A deterministic synthetic test file is included at [neuroweave_synthetic_eeg.csv](neuroweave_synthetic_eeg.csv). It contains 1,024 simulated samples at 256 Hz across three synthetic channels with values in microvolts. Use it only to test the pipeline; it is not real EEG or clinical data.
+The repository feature branch must pass CI and be reviewed before merging to `main`. A successful CI build does not prove that the connected Production deployment, database, cookies or external services are healthy. Verify the live site and API after release.
 
-Band powers are estimates in the units supplied by the CSV. They depend on montage, reference, units, filtering, artifacts and recording conditions. They are not validated clinical measurements and do not diagnose conditions or predict seizures.
+## Local development
 
-## EEG EDF/EDF+ research analysis
-
-The same authenticated endpoint accepts EDF and EDF+ recordings (.edf) in addition to CSV. For EDF/EDF+, the backend uses MNE-Python to read the recording header, detect EEG channel types, obtain the sampling rate and process EDF+ annotations. It analyzes EEG channels only; annotation count is returned but annotation text is not exposed.
-
-Endpoint: POST /api/v1/eeg/analyze with multipart field file. Do not send sample_rate_hz for EDF; the recording header supplies it. CSV still requires sample_rate_hz.
-
-EDF limits: 20 MB by default, 32 EEG channels, at least 64 samples and a capped total in-memory sample budget. Recordings exceeding the budget are rejected before signal data is loaded. The uploaded EDF is written to a temporary server directory for MNE parsing and removed after analysis; it is not saved to the research vault or database.
-
-MNE returns EEG data in SI volts; EDF channel statistics are therefore in V and band-power estimates in V^2. CSV channel values retain their source units. The API does not infer missing electrode references, correct artifacts or diagnose neurological conditions.
-
-## EEG BrainVision research analysis
-
-The authenticated endpoint POST /api/v1/eeg/analyze also accepts a ZIP bundle containing exactly one flat BrainVision component triplet: one .vhdr header, one .eeg data file and one .vmrk marker file. The header's DataFile and MarkerFile references must match the archive component names. Nested paths, symbolic links, missing components and unsafe header paths are rejected. Upload one acquisition/run per ZIP; do not combine multiple recordings.
-
-MNE-Python reads the BrainVision metadata and signal samples. Sampling rate is taken from the header; no sample_rate_hz field is sent. Only detected EEG channels are analysed, with the same 32-channel, 64-sample, 2–4096 Hz and in-memory sample limits as EDF. Marker/annotation count is returned but marker text is not exposed. ZIP components are written only to a temporary server directory and removed after analysis.
-
-## MRI NIfTI and DICOM research inspection
-
-Endpoint: POST /api/v1/mri/inspect with multipart field file. Accepted inputs are one NIfTI volume (.nii or .nii.gz), one single-image DICOM file (.dcm), or a ZIP containing exactly one MR DICOM series.
-
-The API returns technical metadata, voxel dimensions, voxel spacing and three orthogonal central-slice PNG previews (axial, coronal and sagittal). It does not return patient names, patient IDs or free-text DICOM fields. DICOM ZIP members are read without extracting file paths to disk. Multiple SeriesInstanceUID values are rejected to prevent accidentally mixing scans.
-
-Limits: 20 MB upload size, 512 DICOM files per ZIP, 128 MB total uncompressed ZIP entries, and 20 million voxels. Only 3D structural NIfTI volumes and MR modality DICOM are supported. Compressed DICOM transfer syntaxes may require additional pixel-data codecs; unsupported encodings are rejected with an error rather than silently misread.
-
-Source files are processed temporarily; they are not saved to the NEUROWEAVE vault or database. The three previews are intensity-normalized slices for technical inspection, not a full multi-planar reconstruction workstation, radiology viewer or diagnosis.
-
-## Blood laboratory PDF extraction
-
-Endpoint: POST /api/v1/blood/extract with multipart fields file and optional use_ocr. Accepts PDF reports up to 20 MB and 50 pages. By default, pypdfium2 5.15.2 (PDFium) extracts selectable text using its native text engine; pypdf 7.3.1 is used for PDF structure and password checks. Optional scanned-page OCR is disabled by default and requires ENABLE_OCR=true plus the Tesseract system binary on the backend host; Python packages pypdfium2 and pytesseract are installed through requirements.txt. OCR is restricted to pages with no selectable text, a maximum of 20 pages, a 4-million-pixel render cap per page and a 12-second per-page timeout. Pages that contain any selectable text are not OCRed even if they also contain scanned tables or images.
-
-Supported marker names are mapped through a deterministic allowlist. A result row is returned only when its marker and numeric value can be confidently parsed. The output preserves the source-reported name/value, unit if present, reference interval if present, explicit HIGH/LOW flags when included, and the 1-based source page. Missing units and reference ranges remain null; values are never assigned fabricated intervals or automatically classified as abnormal.
-
-Image-only/scanned PDFs return zero results unless the operator has explicitly enabled OCR and the user opts in. OCR lines are filtered using conservative line/numeric confidence thresholds; confidence is not an accuracy guarantee. OCR-derived and text-derived values both require manual comparison with the original report before reuse. Original PDF bytes are processed temporarily and not persisted. No patient identifiers or raw PDF text are returned.
-
-## Private Medical Vault API
-
-The backend provides authenticated private file management:
-- POST /api/v1/uploads — stream a bounded file to the private server directory and store metadata/hash in the database.
-- GET /api/v1/uploads — list only the signed-in user's files.
-- GET /api/v1/uploads/{asset_id}/download — owner-only attachment download with no-store and nosniff headers.
-- DELETE /api/v1/uploads/{asset_id} — owner-only deletion with CSRF verification for cookie sessions.
-
-Stored files use UUID-based server filenames, are never served from the frontend static directory, and are path-checked against PRIVATE_UPLOAD_DIR on download/delete. The API rejects cross-user asset access as 404. Delete temporarily quarantines the file while the database row is removed. Uploads remain disabled by default; set ENABLE_UPLOADS=true only in a controlled backend environment.
-
-The vault is not production-ready for identifiable medical records: object-store encryption, backups, retention/consent controls, append-only access auditing, malware scanning, rate limiting and a privacy/security review remain required.
-
-## Important boundary
-This is an educational research prototype, not a production medical-record system or a clinically validated device. The module overview now points to each dedicated analyzer, removing the disconnected local-only file queue. The EEG, MRI and Blood analyzers transmit one selected file to authenticated endpoints for temporary processing; they do not save those files. Persistent Vault uploads are a separate owner-scoped workflow. Do not select real patient documents for public demonstrations. Never use this prototype to diagnose, predict seizures, or recommend treatment.
-
-## FREE prototype deployment on Render
-
-The root `render.yaml` is intentionally FREE-only and provisions exactly two resources in Singapore:
-- `neuroweave-api`: FastAPI backend built from `backend/Dockerfile`, using Render's Free web-service compute plan.
-- `neuroweave-db`: Free PostgreSQL database, connected through the Blueprint's `DATABASE_URL` reference.
-
-The frontend remains on the Vercel site: https://neuroweave-rebuild.vercel.app. The legacy GitHub Pages address redirects to the Vercel frontend. No Render frontend service, paid compute, persistent disk, worker, or paid database is defined. The backend allows the GitHub Pages origin and uses secure cross-site cookies (`SameSite=None; Secure`). The Pages workflow embeds the deployed public API URL (`https://neuroweave-api-vive.onrender.com/api/v1`) during the static build, so no repository Actions variable is needed. If the API hostname changes, update `.github/workflows/deploy-pages.yml` and push the change.
-
-The Blueprint enables temporary EEG processing (`ENABLE_EEG_ANALYSIS=true`) and temporary MRI/PDF inspection (`ENABLE_RESEARCH_INSPECTION=true`). Persistent Vault uploads and OCR remain disabled (`ENABLE_UPLOADS=false`, `ENABLE_OCR=false`). Uploaded analysis files are processed temporarily; this free configuration has no persistent file storage.
-
-**Free-tier limitations:** Free web services spin down after 15 minutes without inbound traffic and can take about a minute to wake. Render provides 750 free instance hours per workspace per month, shared across free services. Free PostgreSQL is limited to 1 GB, has no backups, and expires 30 days after creation. The backend has only 512 MB RAM, so larger EEG/MRI files or memory-intensive analysis may fail; the configured upload limit is not a guarantee that every accepted-size file will fit in memory. Cross-site cookie behavior can also depend on browser privacy settings. This setup is for short-lived synthetic/de-identified prototype testing only, not production or identifiable patient records. Review the current Render free-tier limits before applying the Blueprint.
-
-To deploy, connect the repository to Render, create a Blueprint from the root `render.yaml`, inspect the plan to confirm both resources show **Free / $0**, and only then choose Apply. Do not approve any plan that shows a paid resource.
-## Run locally
 ```bash
 cd frontend
 npm ci
 npm run dev
 ```
-Open http://localhost:3000.
 
-## Technology
-- Next.js App Router, React, TypeScript and Tailwind CSS
-- FastAPI backend with registration, Argon2id password hashing and revocable server-side sessions
-- MNE-Python 1.13.2 + SciPy for EDF/EDF+ ingestion and Welch PSD research summaries
-- NiBabel 5.5.0 + pydicom 3.0.2 for NIfTI and DICOM metadata/slice-preview inspection
-- pypdfium2 5.15.2 (PDFium) for native searchable-PDF text extraction; pypdf 7.3.1 for PDF structure/password checks and source-page tracking
-- PostgreSQL-backed accounts, private object storage and DICOMweb/OHIF are separate infrastructure milestones.
+For the backend:
 
-## Authentication prototype
-The backend provides `POST /api/v1/auth/register`, `POST /api/v1/auth/login`,
-`GET /api/v1/auth/me`, `GET /api/v1/auth/csrf` and `POST /api/v1/auth/logout`.
-From `backend/`, run `alembic upgrade head` before starting the API. Login sets an HTTP-only
-session cookie; logout revokes the server-side session. Cookie-authenticated
-state-changing requests require the CSRF token returned at login or by
-`/auth/csrf`. Passwords must be at least 8 characters.
+```bash
+cd backend
+python -m pip install -r requirements-dev.txt
+alembic upgrade head
+uvicorn app.main:app --reload
+```
 
-The static frontend's Account page talks to the API configured by
-`NEXT_PUBLIC_API_URL` (for example `http://localhost:8000/api/v1`). Configure
-the backend's `CORS_ORIGINS` with the exact frontend origin. For a frontend and
-API hosted on different sites, use `SESSION_COOKIE_SAMESITE=none` and
-`SESSION_COOKIE_SECURE=true`; production requires secure cookies and a strong
-`JWT_SECRET`. Keep all secrets server-side.
+Set `DATABASE_URL`, a secure `JWT_SECRET`, frontend origin/CORS values and other environment-specific settings before testing authentication. The backend defaults to development-safe feature flags; set `ENABLE_EEG_ANALYSIS=true` to enable temporary EEG analysis.
 
-This is an authentication foundation, not a production medical-record system:
-the synthetic workspace UI remains publicly viewable, real record APIs must
-enforce user ownership on every request, and the prototype has no rate limiting,
-account recovery, MFA, audit trail or operational security review. Do not use
-real patient data.
+## Scientific and privacy boundaries
 
-## Next engineering milestones
-1. Add record ownership checks and append-only audit logging to all record operations.
-2. Add PostgreSQL data models for patients, records, file metadata and review status.
-3. Harden authentication with rate limiting, account recovery, MFA and a privacy review.
-4. Add authenticated private file storage; never expose uploads through a public static site.
-5. Add validated EEG preprocessing pipelines (reference selection, filtering, artifact review and reproducible experiment records) across CSV, EDF and BrainVision.
-6. Extend MRI preview into a validated multi-planar viewer with image registration and dedicated DICOMweb/OHIF integration.
-7. Expand the optional scanned-report OCR workflow with additional real-world document fixtures and image-quality validation; maintain OCR confidence reporting and mandatory human verification.
-9. Add deployment hardening, backups and accessibility.
-
-The GitHub Pages workflow builds and publishes the static export from frontend/. The FastAPI backend must be deployed separately; configure the NEXT_PUBLIC_API_URL repository variable and backend CORS/session settings to connect the two.
-
-
-## Render deployment profile and cost
-
-The committed `render.yaml` is a FREE-only prototype profile: one Docker-based FastAPI web service on the Free compute plan and one Free PostgreSQL database. The existing frontend remains hosted on GitHub Pages. No paid service, persistent disk, or permanent Vault storage is configured.
-
-Expected Render resource compute/database cost: **US$0** while both resources remain on their Free plans and within included usage. Free Postgres expires after 30 days and has no backups; the backend can sleep after 15 minutes idle and has 512 MB RAM. Workspace usage limits and any optional paid add-ons or upgrades are separate. Do not approve an infrastructure plan that includes a paid resource.
-
-The API processes EEG/MRI/Blood files temporarily and does not retain them. Vault uploads and OCR are disabled in this free profile. Use only synthetic or de-identified test data; this is not a production medical-record system.
-
-
-## Current feature scope
-
-The active product navigation contains Overview, Workspace Hub, Patient Workspace, Lab Management, EEG Signal Lab, MRI Research Lab, Blood Analytics, Medical Vault, Research Library, User Guide, Team & Mission and Account. AI Assistant and Research Copilot have been removed from the active frontend and backend API.
-
-Historical assistant chat tables/migrations are retained in the database schema for backwards-compatible data preservation; there is no active application route or API to read or write those records.
-
-For a practical walkthrough of each module, see [docs/USER_GUIDE.md](docs/USER_GUIDE.md). For social sign-in setup, see [docs/SOCIAL_LOGIN_SETUP.md](docs/SOCIAL_LOGIN_SETUP.md).
-
-## Current hosting layout
-
-- Frontend: Vercel production at [neuroweave-rebuild.vercel.app](https://neuroweave-rebuild.vercel.app).
-- Backend: FastAPI on the existing Render service at `https://neuroweave-api-vive.onrender.com`.
-- The Vercel frontend uses same-origin `/api/v1` requests. Dedicated Route Handlers proxy authentication and ordinary API requests to Render, forward the HTTP-only session cookie, and mark API responses `private, no-store`. Larger multipart endpoints (EEG, MRI, Blood and Vault uploads) use narrowly scoped Next.js rewrites directly to Render so file bodies do not pass through a Vercel Function. The API origin defaults are in source so an empty environment does not produce a false "backend not configured" state.
-- The previous GitHub Pages URL is now a redirect to the Vercel production site; it is not the application hosting target.
-
-The Render Blueprint is deliberately free-tier and prototype-only. It provisions a free PostgreSQL database, disables durable Vault uploads (`ENABLE_UPLOADS=false`) and does not provide production backups or a persistent private file store. Render's free PostgreSQL plan can expire; do not treat it as long-term storage. Confirm that the Render service has completed its latest deployment and that `DATABASE_URL` is healthy before relying on stored accounts or metadata. Do not enable private medical-file uploads without durable encrypted storage, backup/restore testing, access auditing, retention controls and a privacy/security review.
-
-## First-visit onboarding and social sign-in
-
-- The public landing page keeps the animated neural visual and presents a sign-in / create-account welcome dialog to visitors without an authenticated session.
-- Email registration creates the user first; the first successful registration opens `/onboarding` so the user can choose Patient / Individual or Lab / Researcher. Returning users are routed to the workspace already saved on their account.
-- The website exposes GitHub and LinkedIn OAuth through backend authorization-code flows. Google OAuth compatibility may remain in the backend, but its button is intentionally hidden in the website UI. Visible provider buttons are enabled only when the matching client ID and secret are configured on the backend.
-- Add the provider credentials to the Render service environment, not to the repository or browser build. Register these exact callback URLs with the corresponding OAuth applications:
-  - GitHub: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/github/callback`
-  - LinkedIn: `https://neuroweave-rebuild.vercel.app/api/v1/auth/oauth/linkedin/callback`
-- Set `PUBLIC_APP_ORIGIN=https://neuroweave-rebuild.vercel.app` and all relevant `*_CLIENT_ID` / `*_CLIENT_SECRET` values. The OAuth account migration is `4b1a8f0c2d77`; the Docker startup command applies Alembic migrations before the API starts.
-- OAuth provider identity and verified email are stored in the `oauth_accounts` table. Access and refresh tokens are not stored. New OAuth users are sent to the same workspace-choice onboarding as email registrants.
-- The Account page checks GitHub and LinkedIn readiness. Unconfigured buttons open provider-specific instructions showing missing backend variables and the exact callback URL; a provider becomes a sign-in link only after credentials are configured. See [Social Sign-in Setup](docs/SOCIAL_LOGIN_SETUP.md).
-
-
-## Evidence-first Research Copilot
-
-The Research Library includes an optional Research Copilot for Lab / Researcher accounts. It retrieves bounded evidence from up to 10 files selected from the authenticated user's own private Vault, then optionally sends only the structured evidence and question to the operator-configured Ollama service.
-
-Supported evidence paths include laboratory PDF text extraction with page references, EEG CSV/EDF summaries, and MRI technical metadata. Private files are read through the configured local or S3-compatible Vault storage adapter; they are not made public by the Copilot. The endpoint requires a completed Researcher workspace and CSRF protection for cookie-authenticated requests.
-
-Configure `OLLAMA_BASE_URL`, `OLLAMA_MODEL` and `OLLAMA_TIMEOUT_SECONDS` on the backend to enable a model answer. With no Ollama URL configured, the service returns retrieved evidence without fabricating an AI answer. Model citations are checked against the supplied evidence and missing or invalid citations are flagged for human review. This is an educational research aid, not a medical device: it must not be used for diagnosis, prognosis, seizure prediction or treatment decisions. Verify every extracted value against its original source.
+NEUROWEAVE is a research prototype, not a clinical device. Outputs are technical estimates and simple quality heuristics; they are not diagnoses, seizure predictions or treatment recommendations. Use synthetic or appropriately de-identified recordings only. Never upload identifiable patient records to the public demo.

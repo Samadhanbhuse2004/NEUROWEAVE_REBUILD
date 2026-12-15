@@ -8,31 +8,28 @@ from app.services.research_copilot import ask_ollama, validate_citations
 class ResearchCopilotTests(unittest.TestCase):
     def setUp(self):
         self.evidence = [
-            {
-                "file_id": 7,
-                "source_type": "laboratory_report_pdf",
-                "markers": [
-                    {"marker": "hemoglobin", "source_page": 2},
-                    {"marker": "sodium", "source_page": 3},
-                ],
-            },
-            {
-                "file_id": 8,
-                "source_type": "EEG CSV",
-                "channels": [],
-            },
-        ]
+        {
+                'file_id': 8,
+                'source_type': "EEG CSV",
+                'channels': []
+        },
+        {
+                'file_id': 9,
+                'source_type': "EEG EDF/EDF+",
+                'channels': []
+        }
+]
 
-    def test_validates_only_source_ids_and_pdf_pages_in_evidence(self):
+    def test_validates_only_eeg_source_ids(self):
         valid = validate_citations(
-            "Hemoglobin source [file:7,page:2]; signal source [file:8].",
+            "Alpha-band estimate [file:8]; EDF summary [file:9].",
             self.evidence,
         )
         self.assertEqual(valid["status"], "valid")
 
-        invalid = validate_citations("Wrong source [file:999,page:1].", self.evidence)
+        invalid = validate_citations("Wrong source [file:999].", self.evidence)
         self.assertEqual(invalid["status"], "invalid")
-        self.assertEqual(invalid["invalid_references"], [{"file_id": 999, "page": 1}])
+        self.assertEqual(invalid["invalid_references"], [{"file_id": 999, "page": None}])
 
         missing = validate_citations("No source reference supplied.", self.evidence)
         self.assertEqual(missing["status"], "missing")

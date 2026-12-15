@@ -90,10 +90,8 @@ def build_user_evidence(
     sample_rate_hz: float | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Extract bounded, structured, de-identified evidence summaries from owned files."""
-    from app.services.blood import extract_blood_report_pdf
     from app.services.eeg import analyze_eeg_csv
     from app.services.eeg_edf import analyze_eeg_edf
-    from app.services.mri import inspect_mri_file
 
     total_bytes = sum(int(asset.size_bytes) for asset in assets)
     if total_bytes > MAX_COPILOT_TOTAL_BYTES:
@@ -109,33 +107,7 @@ def build_user_evidence(
 
         try:
             content = _read_asset_content(asset)
-            if lower_name.endswith(".pdf"):
-                parsed = extract_blood_report_pdf(content)
-                markers = [
-                    {
-                        "marker": row["marker"],
-                        "value": row["value"],
-                        "reported_value": row["reported_value"],
-                        "unit": row["unit"],
-                        "reference_interval": row["reference_interval"],
-                        "reported_flag": row["reported_flag"],
-                        "source_page": row["source_page"],
-                    }
-                    for row in parsed["markers"]
-                ]
-                if not markers:
-                    warnings.append(
-                        f"File {asset.id}: no supported PDF lab rows were extracted; scanned PDFs need a separate OCR workflow."
-                    )
-                    continue
-                evidence.append({
-                    "file_id": asset.id,
-                    "source_type": "laboratory_report_pdf",
-                    "document_pages": parsed["document_pages"],
-                    "markers": markers,
-                })
-
-            elif lower_name.endswith(".csv"):
+            if lower_name.endswith(".csv"):
                 if sample_rate_hz is None:
                     warnings.append(
                         f"File {asset.id}: EEG CSV was not analysed because a sampling rate was not supplied."
@@ -148,24 +120,10 @@ def build_user_evidence(
                 parsed = analyze_eeg_edf(content)
                 evidence.append(_eeg_evidence(asset.id, "EEG EDF/EDF+", parsed))
 
-            elif lower_name.endswith((".nii", ".nii.gz", ".dcm", ".zip")):
-                parsed = inspect_mri_file(asset.original_name, content)
-                evidence.append({
-                    "file_id": asset.id,
-                    "source_type": parsed["source_format"] + " MRI",
-                    "modality": parsed.get("modality"),
-                    "dimensions_voxels": parsed.get("dimensions_voxels"),
-                    "voxel_spacing_mm": parsed.get("voxel_spacing_mm"),
-                    "voxel_count": parsed.get("voxel_count"),
-                    "slice_count": parsed.get("slice_count"),
-                    "intensity_percentile_range": parsed.get("intensity_percentile_range"),
-                    "notes": [
-                        "Technical metadata and preview statistics only; no radiology interpretation or lesion detection."
-                    ],
-                })
-
             else:
-                warnings.append(f"File {asset.id}: this file format is not included in copilot evidence.")
+                warnings.append(
+                    f"File {asset.id}: unsupported format. Research Copilot accepts EEG CSV and EDF/EDF+ only."
+                )
 
         except (ValueError, RuntimeError, OSError) as exc:
             warnings.append(f"File {asset.id}: source could not be analysed ({str(exc)[:180]}).")

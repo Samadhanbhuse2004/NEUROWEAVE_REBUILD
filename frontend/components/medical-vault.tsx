@@ -225,7 +225,7 @@ export default function MedicalVault() {
             type="file"
             multiple
             disabled={busy || !uploadsEnabled}
-            accept=".csv,.edf,.bdf,.fif,.fif.gz,.set,.mat,.vhdr,.eeg,.vmrk,.zip"
+            accept=".csv,.edf,.bdf,.fif,.fif.gz,.set,.mat,.zip"
             onChange={selectFiles}
           />
           <small>{selected.length ? selected.map(file => file.name).join(', ') : 'EEG recordings only · CSV, EDF, BDF, FIF, SET, MAT and BrainVision ZIP · 20 MB each'}</small>
@@ -285,7 +285,7 @@ export default function MedicalVault() {
       )}
 
       <p className={styles.disclaimer}>
-        Stored Vault files are kept separate from temporary EEG analysis. Access is restricted to the signed-in owner for list, download and delete. Access is restricted to the signed-in owner for list, download and delete. Do not upload identifiable patient records to this student research prototype. Production use still requires operational security review, encrypted backups, access audit logs and retention policies.
+        Stored Vault files are kept separate from temporary EEG analysis. Access is restricted to the signed-in owner for list, download and delete. Do not upload identifiable patient records to this student research prototype. Production use still requires operational security review, encrypted backups, access audit logs and retention policies.
       </p>
     </section>
   );

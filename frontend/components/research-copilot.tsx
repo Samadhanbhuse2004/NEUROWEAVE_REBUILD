@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { API_BASE_URL } from '@/lib/api';
 import { Bot, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import styles from './research-copilot.module.css';
 
@@ -52,7 +53,7 @@ type CopilotResult = {
 type ApiError = { detail?: string };
 type CsrfResponse = { csrf_token: string };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+const apiBase = API_BASE_URL;
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return bytes + ' B';
@@ -197,7 +198,7 @@ export default function ResearchCopilot() {
         <div className={styles.headingCopy}>
           <span className={styles.eyebrow}>EVIDENCE-FIRST · OPTIONAL LOCAL LLM</span>
           <h2 id="research-copilot-title">Research Copilot</h2>
-          <p>Ask questions about supported EEG recordings in your private Vault. Evidence is retrieved before any model is called.</p>
+          <p>Ask questions about supported EEG CSV and EDF recordings in your private Vault. Evidence is retrieved before any model is called.</p>
         </div>
         <button className={styles.refresh} type="button" onClick={() => void loadFiles()} disabled={loadingFiles || busy} aria-label="Refresh private sources">
           <RefreshCw size={14} />

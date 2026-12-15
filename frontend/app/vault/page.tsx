@@ -6,7 +6,7 @@ export default function Page() {
     eyebrow="NEUROWEAVE / RECORDS MANAGEMENT"
     title="Private Medical Vault"
     description="A clearly labelled demo view of record organisation. Private uploads stay disabled until durable storage and security controls are configured."
-    accept=".csv,.edf,.bdf,.fif,.fif.gz,.set,.mat,.vhdr,.eeg,.vmrk,.zip"
+    accept=".csv,.edf,.bdf,.fif,.fif.gz,.set,.mat,.zip"
     formats={['CSV', 'EDF', 'BDF', 'FIF', 'SET', 'MAT', 'BrainVision ZIP']}
     metrics={[
       { label: 'EEG FORMATS', value: '07', note: 'Supported recording formats' },

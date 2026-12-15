@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import secrets
 from datetime import timedelta
 from typing import Any
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_session, get_current_user, require_csrf, require_csrf_session
 from app.core.config import settings
+from app.core.rate_limit import login_attempt_limiter
 from app.core.security import (
     csrf_token_for_session,
     hash_password,
@@ -478,12 +480,28 @@ def login(
 ):
     validate_origin(request)
     email = str(payload.email).strip().lower()
+    rate_key = hashlib.sha256(email.encode("utf-8")).hexdigest()
+    retry_after = login_attempt_limiter.retry_after(
+        rate_key, limit=5, window_seconds=15 * 60
+    )
+    if retry_after:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     user = db.scalar(select(User).where(func.lower(User.email) == email))
     if not user or not verify_password(payload.password, user.hashed_password):
+        login_attempt_limiter.record_failure(
+            rate_key, limit=5, window_seconds=15 * 60
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
+
+    login_attempt_limiter.clear(rate_key)
     csrf_token = _start_session(response, user, db)
     return SessionResponse(user=user, csrf_token=csrf_token)
 
