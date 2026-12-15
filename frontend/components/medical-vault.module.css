@@ -1,0 +1,38 @@
+.panel { margin-top: 16px; padding: 20px; border: 1px solid #294354; border-radius: 13px; background: linear-gradient(145deg, #122436, #0e1b2a); color: #dce8ef; }
+.heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.eyebrow { color: #70dfca; font: 8px 'DM Mono', monospace; letter-spacing: .13em; }
+.heading h2 { margin: 8px 0 6px; font-size: 17px; }
+.heading p { max-width: 700px; margin: 0; color: #91a6b8; font-size: 10px; line-height: 1.7; }
+.refresh, .actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1px solid #344c60; border-radius: 7px; background: #101f2e; color: #c9d9e2; font: 8px 'DM Mono', monospace; cursor: pointer; }
+.refresh:disabled, .actions button:disabled { cursor: not-allowed; opacity: .5; }
+.uploadRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-top: 18px; }
+.fileField { display: grid; gap: 7px; min-width: 0; }
+.fileField > span { color: #b8c8d3; font-size: 9px; font-weight: 700; }
+.fileField input { width: 100%; min-height: 38px; padding: 9px; border: 1px solid #344c60; border-radius: 7px; background: #0b1724; color: #dce8ef; font: 10px Manrope, sans-serif; }
+.fileField small { display: block; overflow-wrap: anywhere; color: #8298aa; font-size: 8px; }
+.submit { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 15px; border: 1px solid #68dcc7; border-radius: 7px; background: #68dcc7; color: #092027; font: 700 9px Manrope, sans-serif; cursor: pointer; }
+.submit:disabled { cursor: not-allowed; opacity: .55; }
+.error, .success { margin: 12px 0 0; padding: 10px 12px; border-radius: 7px; font-size: 9px; line-height: 1.6; }
+.error { border: 1px solid #754343; color: #ffc0c0; background: #321f23; }
+.success { border: 1px solid #315d54; color: #9ce5d7; background: #132e2d; }
+.listHeading { display: flex; justify-content: space-between; margin-top: 18px; padding-bottom: 9px; border-bottom: 1px solid #2a4052; color: #cbd9e1; font-size: 9px; }
+.listHeading span { color: #8298aa; font: 8px 'DM Mono', monospace; }
+.empty { padding: 20px 10px; text-align: center; color: #8298aa; font-size: 9px; }
+.fileList { display: grid; }
+.file { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 2px; border-bottom: 1px solid #263a4c; }
+.fileIcon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #19363d; color: #72dfca; }
+.fileCopy { display: grid; gap: 4px; min-width: 0; }
+.fileCopy b { overflow-wrap: anywhere; color: #e3edf3; font-size: 9px; }
+.fileCopy small { overflow-wrap: anywhere; color: #8298aa; font: 7px 'DM Mono', monospace; }
+.actions { display: flex; gap: 6px; }
+.actions button { width: 32px; padding: 0; }
+.actions button:last-child { color: #e5a5a5; }
+.disclaimer { margin: 15px 0 0; padding-top: 12px; border-top: 1px solid #293e50; color: #b9aa83; font-size: 8px; line-height: 1.7; }
+@media (max-width: 680px) { .panel { padding: 14px; } .heading { display: block; } .refresh { margin-top: 12px; } .uploadRow { grid-template-columns: 1fr; } .submit { width: 100%; justify-content: center; } .file { grid-template-columns: 30px minmax(0, 1fr); } .actions { grid-column: 2; justify-content: flex-start; } }
+
+
+.demoNotice { display: grid; gap: 5px; margin: 14px 0; padding: 12px 13px; border: 1px solid #806b3b; border-radius: 8px; background: #2a2518; color: #e7d4a6; font-size: 9px; line-height: 1.65; }
+.demoNotice b { color: #f1d38f; font: 8px 'DM Mono', monospace; letter-spacing: .09em; }
+.demoFiles { margin-top: 16px; padding-top: 12px; border-top: 1px solid #2a3f51; }
+.demoFile { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px dashed #385167; border-radius: 8px; background: #0d1a28; margin-top: 7px; }
+.demoFile .fileIcon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; background: #19363d; color: #80dfcf; }

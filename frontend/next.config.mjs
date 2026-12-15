@@ -1,0 +1,50 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const projectDir = path.dirname(fileURLToPath(import.meta.url));
+const isGitHubPages = process.env.GITHUB_PAGES === "true";
+const internalApiUrl = (
+  process.env.INTERNAL_API_URL?.trim() ||
+  "https://neuroweave-api-vive.onrender.com/api/v1"
+).replace(/\/+$/, "");
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+  // Retire legacy AI routes so saved links cannot expose stale assistant pages.
+  async redirects() {
+    return [
+      { source: "/public-demo", destination: "/", permanent: false },
+      { source: "/public-demo/:path*", destination: "/", permanent: false },
+      { source: "/assistant", destination: "/guide", permanent: false },
+      { source: "/assistant/:path*", destination: "/guide", permanent: false },
+      { source: "/models", destination: "/guide", permanent: false },
+      { source: "/models/:path*", destination: "/guide", permanent: false },
+    ];
+  },
+  outputFileTracingRoot: path.resolve(projectDir, ".."),
+
+  ...(isGitHubPages
+    ? {
+        output: "export",
+        trailingSlash: true,
+        basePath: "/NEUROWEAVE_REBUILD",
+        images: { unoptimized: true },
+      }
+    : {
+        // Keep larger multipart payloads out of Vercel Functions. These
+        // requests stay same-origin in the browser but stream through the
+        // platform rewrite directly to the FastAPI service.
+        async rewrites() {
+          return {
+            afterFiles: [
+              { source: "/api/v1/eeg/analyze", destination: `${internalApiUrl}/eeg/analyze` },
+              { source: "/api/v1/uploads", destination: `${internalApiUrl}/uploads` },
+              { source: "/api/v1/uploads/:path*", destination: `${internalApiUrl}/uploads/:path*` },
+            ],
+          };
+        }
+      }),
+};
+
+export default nextConfig;

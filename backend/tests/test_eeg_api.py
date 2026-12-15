@@ -1,0 +1,259 @@
+import io
+import math
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+from scipy.io import savemat
+from edfio import Edf, EdfSignal
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.api.deps import get_db
+from app.core.config import settings
+from app.db.base import Base
+from app.db.models import User
+from app.main import app
+
+
+def make_csv(sample_rate=256, samples=512):
+    rows = ["sample,time_s,Fp1,Fp2"]
+    for index in range(samples):
+        time_s = index / sample_rate
+        fp1 = math.sin(2 * math.pi * 10 * time_s)
+        fp2 = math.sin(2 * math.pi * 3 * time_s)
+        rows.append(f"{index},{time_s:.8f},{fp1:.8f},{fp2:.8f}")
+    return ("\n".join(rows) + "\n").encode()
+
+
+def make_edf(samples=1024, sample_rate=256):
+    times = np.arange(samples, dtype=float) / sample_rate
+    edf = Edf([
+        EdfSignal(
+            np.sin(2 * np.pi * 10 * times),
+            sampling_frequency=sample_rate,
+            label="EEG Fp1",
+            physical_dimension="uV",
+        ),
+        EdfSignal(
+            0.8 * np.sin(2 * np.pi * 3 * times),
+            sampling_frequency=sample_rate,
+            label="EEG Fp2",
+            physical_dimension="uV",
+        ),
+    ])
+    stream = io.BytesIO()
+    edf.write(stream)
+    return stream.getvalue()
+
+
+class EegAnalysisApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(self.engine)
+        self.session_factory = sessionmaker(bind=self.engine, autoflush=False)
+
+        with self.session_factory() as db:
+            db.add(User(email="eeg-api@example.com", hashed_password="test-hash", account_type="researcher", onboarding_completed=True))
+            db.commit()
+
+        def override_get_db():
+            db = self.session_factory()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        self.enable_eeg_analysis_patch = patch.object(settings, "enable_eeg_analysis", True)
+        self.guard_token_patch = patch(
+            "app.core.upload_guard.decode_access_token", return_value="1"
+        )
+        self.deps_token_patch = patch(
+            "app.api.deps.decode_access_token", return_value="1"
+        )
+        self.enable_eeg_analysis_patch.start()
+        self.guard_token_patch.start()
+        self.deps_token_patch.start()
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        self.client.close()
+        app.dependency_overrides.clear()
+        self.deps_token_patch.stop()
+        self.guard_token_patch.stop()
+        self.enable_eeg_analysis_patch.stop()
+        Base.metadata.drop_all(self.engine)
+        self.engine.dispose()
+
+    def request_analysis(self, filename="recording.csv", content=None, sample_rate="256"):
+        data = {"sample_rate_hz": sample_rate} if sample_rate is not None else {}
+        return self.client.post(
+            "/api/v1/eeg/analyze",
+            headers={"Authorization": "Bearer test-token"},
+            files={
+                "file": (
+                    filename,
+                    content if content is not None else make_csv(),
+                    "application/octet-stream",
+                )
+            },
+            data=data,
+        )
+
+    def test_authenticated_csv_analysis_returns_band_powers_without_storage(self):
+        response = self.request_analysis()
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["storage"], "not_persisted")
+        self.assertEqual(payload["analysis"]["channel_count"], 2)
+        self.assertLessEqual(len(payload["analysis"]["channels"][0]["preview_values"]), 600)
+        self.assertIn("quality_metrics", payload["analysis"]["channels"][0])
+        self.assertIn("filter_settings", payload["analysis"])
+        self.assertGreater(
+            payload["analysis"]["channels"][0]["bands"]["alpha"]["relative_percent"],
+            90,
+        )
+
+    def test_authenticated_mat_analysis_reads_embedded_sampling_rate(self):
+        times = np.arange(1024, dtype=float) / 256
+        stream = io.BytesIO()
+        savemat(stream, {
+            "data": np.column_stack([
+                np.sin(2 * np.pi * 10 * times),
+                np.sin(2 * np.pi * 3 * times),
+            ]),
+            "srate": 256,
+        })
+        response = self.request_analysis(
+            filename="recording.mat",
+            content=stream.getvalue(),
+            sample_rate=None,
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["analysis"]["source_format"], "MATLAB MAT")
+        self.assertEqual(payload["analysis"]["sample_rate_hz"], 256)
+        self.assertEqual(payload["analysis"]["channel_count"], 2)
+        self.assertEqual(payload["storage"], "not_persisted")
+
+    def test_api_returns_applied_filter_settings(self):
+        response = self.client.post(
+            "/api/v1/eeg/analyze",
+            headers={"Authorization": "Bearer test-token"},
+            files={"file": ("recording.csv", make_csv(), "text/csv")},
+            data={
+                "sample_rate_hz": "256",
+                "highpass_hz": "0.5",
+                "lowpass_hz": "40",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        settings = response.json()["analysis"]["filter_settings"]
+        self.assertEqual(settings["highpass_hz"], 0.5)
+        self.assertEqual(settings["lowpass_hz"], 40.0)
+        self.assertIsNone(settings["notch_hz"])
+
+    def test_endpoint_rejects_brainvision_zip_if_bundle_is_invalid(self):
+        response = self.request_analysis(
+            filename="recording.zip", content=b"not a ZIP", sample_rate=None
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_endpoint_accepts_edf_without_user_supplied_sampling_rate(self):
+        response = self.request_analysis(
+            filename="recording.edf", content=make_edf(), sample_rate=None
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["analysis"]["source_format"], "EDF/EDF+")
+        self.assertEqual(payload["analysis"]["channel_count"], 2)
+        self.assertEqual(payload["storage"], "not_persisted")
+
+    def test_endpoint_rejects_malformed_edf(self):
+        response = self.request_analysis(
+            filename="recording.edf", content=b"invalid EDF", sample_rate=None
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_endpoint_rejects_unauthenticated_request(self):
+        response = self.client.post(
+            "/api/v1/eeg/analyze",
+            files={"file": ("recording.csv", make_csv(), "text/csv")},
+            data={"sample_rate_hz": "256"},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_endpoint_rejects_unsupported_extension(self):
+        response = self.request_analysis(filename="recording.xyz")
+        self.assertEqual(response.status_code, 415)
+
+    def test_endpoint_rejects_invalid_csv_and_sampling_rate(self):
+        invalid_csv = self.request_analysis(content=b"label,note\nartifact,none\n")
+        self.assertEqual(invalid_csv.status_code, 422)
+
+        invalid_rate = self.request_analysis(sample_rate="0")
+        self.assertEqual(invalid_rate.status_code, 422)
+
+    def test_csv_still_requires_a_sampling_rate(self):
+        response = self.request_analysis(sample_rate=None)
+        self.assertEqual(response.status_code, 422)
+
+    def test_endpoint_respects_disabled_eeg_analysis_setting(self):
+        with patch.object(settings, "enable_eeg_analysis", False):
+            response = self.request_analysis()
+        self.assertEqual(response.status_code, 503)
+
+    def test_eeg_analysis_does_not_require_private_vault_uploads(self):
+        with patch.object(settings, "enable_uploads", False):
+            response = self.request_analysis()
+        self.assertEqual(response.status_code, 200)
+
+    def test_health_reports_eeg_analysis_availability(self):
+        response = self.client.get("/api/v1/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["eeg_analysis_enabled"])
+        self.assertIn("research_inspection_enabled", response.json())
+        self.assertIn("uploads_enabled", response.json())
+        self.assertIn("ocr_enabled", response.json())
+        self.assertEqual(response.json()["database"], "ok")
+
+    def test_cors_allows_cross_origin_vault_delete_preflight(self):
+        response = self.client.options(
+            "/api/v1/uploads/1",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": "DELETE",
+                "Access-Control-Request-Headers": "x-csrf-token",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("DELETE", response.headers["access-control-allow-methods"])
+
+
+    def test_researcher_account_without_completed_onboarding_is_forbidden(self):
+        with self.session_factory() as db:
+            user = db.get(User, 1)
+            user.account_type = "researcher"
+            user.onboarding_completed = False
+            db.commit()
+        response = self.request_analysis()
+        self.assertEqual(response.status_code, 403)
+
+    def test_patient_account_is_forbidden_from_research_eeg_processing(self):
+        with self.session_factory() as db:
+            user = db.get(User, 1)
+            user.account_type = "patient"
+            db.commit()
+        response = self.request_analysis()
+        self.assertEqual(response.status_code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

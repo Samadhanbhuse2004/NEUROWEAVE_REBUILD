@@ -1,0 +1,4 @@
+.warning,.info,.success{border-radius:10px;padding:12px 14px;font-size:.9rem;line-height:1.5;margin:14px 0 0}
+.warning{background:rgba(190,92,48,.09);border:1px solid rgba(190,92,48,.28);color:var(--text-primary)}
+.info{background:rgba(90,130,180,.08);border:1px solid rgba(90,130,180,.22);color:var(--text-secondary)}
+.success{background:rgba(48,150,105,.09);border:1px solid rgba(48,150,105,.24);color:var(--text-primary)}
