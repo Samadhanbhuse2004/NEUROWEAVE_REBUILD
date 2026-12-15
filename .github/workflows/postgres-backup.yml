@@ -1,6 +1,10 @@
 name: NEUROWEAVE Encrypted Postgres Backup
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/postgres-backup.yml"
   schedule:
     # Daily at 00:00 Asia/Kolkata (18:30 UTC).
     - cron: "30 18 * * *"
@@ -94,7 +98,7 @@ jobs:
           set -euo pipefail
           workdir="$RUNNER_TEMP/neuroweave-postgres-backup"
           mkdir -p "$workdir"
-          trap 'rm -rf "$workdir"' EXIT
+          # Keep the temporary dump until the following isolated restore test.
 
           docker run --rm \
             --env NEUROWEAVE_DATABASE_URL \
@@ -189,5 +193,114 @@ jobs:
               raise RuntimeError("Uploaded backup size verification failed")
           if result.get("Metadata", {}).get("sha256") != checksum:
               raise RuntimeError("Uploaded backup checksum metadata verification failed")
-          print("Encrypted database backup uploaded and verified.")
+
+          downloaded = backup.parent / "downloaded.dump.enc"
+          client.download_file(
+              os.environ["BACKUP_S3_BUCKET"],
+              os.environ["BACKUP_KEY"],
+              str(downloaded),
+          )
+          downloaded_checksum = hashlib.sha256(downloaded.read_bytes()).hexdigest()
+          if downloaded_checksum != checksum:
+              raise RuntimeError("Downloaded backup checksum does not match the uploaded backup")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"BACKUP_KEY={os.environ['BACKUP_KEY']}\\n")
+          print("Encrypted database backup uploaded, downloaded, and checksum-verified.")
           PY
+
+      - name: Decrypt the downloaded object-store backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          from cryptography.hazmat.primitives.hashes import SHA256
+          from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+          workdir = Path(os.environ["RUNNER_TEMP"]) / "neuroweave-postgres-backup"
+          encrypted = (workdir / "downloaded.dump.enc").read_bytes()
+          if not encrypted.startswith(b"NWPG1") or len(encrypted) < 45:
+              raise RuntimeError("Downloaded backup has an invalid encrypted-file header")
+
+          salt = encrypted[5:21]
+          nonce = encrypted[21:33]
+          ciphertext = encrypted[33:]
+          kdf = PBKDF2HMAC(algorithm=SHA256(), length=32, salt=salt, iterations=600_000)
+          key = kdf.derive(os.environ["BACKUP_ENCRYPTION_PASSPHRASE"].encode("utf-8"))
+          plaintext = AESGCM(key).decrypt(nonce, ciphertext, b"NEUROWEAVE_POSTGRES_BACKUP_V1")
+
+          original = (workdir / "restore-check.dump").read_bytes()
+          if hashlib.sha256(plaintext).digest() != hashlib.sha256(original).digest():
+              raise RuntimeError("Downloaded backup does not decrypt to the original verified dump")
+
+          (workdir / "restore-test.dump").write_bytes(plaintext)
+          print("Downloaded backup decrypted and byte-for-byte verified.")
+          PY
+
+      - name: Restore the latest uploaded backup into disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/neuroweave-postgres-backup"
+          cleanup() {
+            docker rm --force neuroweave-restore-test-db >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          test -s "$workdir/restore-test.dump"
+          docker run --detach \
+            --name neuroweave-restore-test-db \
+            --env POSTGRES_USER=postgres \
+            --env POSTGRES_PASSWORD=ci-only-restore-password \
+            --env POSTGRES_DB=restore_test \
+            postgres:18-alpine >/dev/null
+
+          ready=false
+          for attempt in $(seq 1 60); do
+            if docker exec neuroweave-restore-test-db pg_isready -U postgres -d restore_test >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            docker logs neuroweave-restore-test-db
+            echo "Disposable PostgreSQL did not become ready." >&2
+            exit 1
+          fi
+
+          docker cp "$workdir/restore-test.dump" neuroweave-restore-test-db:/tmp/neuroweave-restore.dump
+          docker exec -e PGPASSWORD=ci-only-restore-password neuroweave-restore-test-db \
+            pg_restore --exit-on-error --no-owner --no-privileges \
+            --username=postgres --dbname=restore_test /tmp/neuroweave-restore.dump
+
+          restore_result="$(
+            docker exec -e PGPASSWORD=ci-only-restore-password neuroweave-restore-test-db \
+              psql --username=postgres --dbname=restore_test --set=ON_ERROR_STOP=1 \
+              --tuples-only --no-align \
+              --command="SELECT current_database() || ':' || current_setting('server_version_num')"
+          )"
+          case "$restore_result" in
+            restore_test:*) echo "Disposable PostgreSQL restore passed: $restore_result" ;;
+            *) echo "Restore verification returned an unexpected result: $restore_result" >&2; exit 1 ;;
+          esac
+
+          {
+            echo "## Encrypted backup restore test"
+            echo ""
+            echo "- Object key: `$BACKUP_KEY`"
+            echo "- Download checksum: verified"
+            echo "- Authenticated decryption: verified"
+            echo "- Isolated PostgreSQL `pg_restore`: passed"
+            echo "- Production database: not modified"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove temporary backup files
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/neuroweave-postgres-backup"
