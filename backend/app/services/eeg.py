@@ -29,7 +29,7 @@ TIME_COLUMNS = {
 CHB_MIT_METADATA_MARKERS = {
     "patient", "subfile", "noofchannels", "noofseizure",
     "seizurestarttime", "seizureendtime", "ictalstartrow", "ictalendrow",
-    "postictialstarttime", "postictialendtime",
+    "postictalstarttime", "postictalendtime",
 }
 BEED_FEATURE_COLUMNS = {f"x{index}" for index in range(1, 17)}
 
