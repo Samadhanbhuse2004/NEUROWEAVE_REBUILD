@@ -1,3 +1,0 @@
--r requirements.txt
-edfio==0.4.18
-pybv==0.8.1

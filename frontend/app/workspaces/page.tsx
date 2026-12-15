@@ -53,7 +53,7 @@ export default function WorkspacesPage() {
         <ShieldCheck size={19} />
         <div>
           <strong>Public prototype safety notice</strong>
-          <p>Use synthetic or properly de-identified test data only. Patient and Researcher account types are stored by the backend. Use synthetic or properly de-identified test data; production-grade private storage is not enabled in this public demo. Do not upload identifiable medical records.</p>
+          <p>Use synthetic or properly de-identified test data only. Patient and Researcher account types are stored by the backend. Use synthetic or properly de-identified test data; production-grade private storage is not enabled in this public prototype. Do not upload identifiable medical records.</p>
         </div>
       </div>
 
@@ -78,7 +78,7 @@ export default function WorkspacesPage() {
             ))}
           </div>
           <div className={styles.cardFooter}>
-            <span>Prototype entry: Vault and modality demos</span>
+            <span>Prototype entry: Vault and modality previews</span>
             <Link href="/patient">Open patient workspace <ArrowRight size={16} /></Link>
           </div>
         </article>

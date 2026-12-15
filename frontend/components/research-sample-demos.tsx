@@ -56,8 +56,8 @@ function EegDemo() {
       <div className={styles.top}>
         <div>
           <span className={styles.kicker}>LOCAL SYNTHETIC DATA · NO LOGIN REQUIRED</span>
-          <h2 id="eeg-sample-title">Quick EEG demo</h2>
-          <p>Load a generated three-channel waveform, inspect a transparent quality heuristic, and export a CSV report. This is a demo calculation, not the backend EEG analysis pipeline.</p>
+          <h2 id="eeg-sample-title">EEG Sample Preview</h2>
+          <p>Load a generated three-channel waveform, inspect a transparent quality heuristic, and export a CSV report. This illustrative calculation is separate from the backend EEG analysis pipeline.</p>
         </div>
         <span className={styles.tag}>EEG</span>
       </div>
@@ -74,9 +74,9 @@ function EegDemo() {
           <button type="button" className={styles.secondary} onClick={() => downloadCsv('neuroweave_sample_eeg_report.csv', [
             ['metric', 'value', 'unit', 'method'],
             ['sample_count', sample.count, 'samples', 'generated synthetic waveform'],
-            ['sampling_rate', sample.sampleRate, 'Hz', 'fixed demo setting'],
+            ['sampling_rate', sample.sampleRate, 'Hz', 'fixed sample setting'],
             ['channel_count', sample.names.length, 'channels', 'Fp1, Fp2, Cz'],
-            ['outlier_samples', sample.outliers, 'samples', 'Fp1 absolute amplitude > 75 demo units'],
+            ['outlier_samples', sample.outliers, 'samples', 'Fp1 absolute amplitude > 75 arbitrary sample units'],
             ['quality_score', sample.qualityScore, 'out of 100', '100 - 260 × outlier fraction; illustrative heuristic only'],
           ])}>Download Report CSV</button>
         </>}
@@ -87,7 +87,7 @@ function EegDemo() {
             <div><small>SAMPLES</small><b>{sample.count.toLocaleString()}</b></div>
             <div><small>SAMPLING RATE</small><b>{sample.sampleRate} Hz</b></div>
             <div><small>CHANNELS</small><b>{sample.names.length}</b></div>
-            <div><small>DEMO QUALITY SCORE</small><b>{sample.qualityScore}/100</b></div>
+            <div><small>SAMPLE QUALITY SCORE</small><b>{sample.qualityScore}/100</b></div>
           </div>
           <div className={styles.chart}>
             <svg viewBox="0 0 760 150" role="img" aria-label="Synthetic EEG waveform preview">
@@ -96,7 +96,7 @@ function EegDemo() {
             </svg>
             <div className={styles.chartCaption}>Fp1 · first 2 seconds · synthetic waveform</div>
           </div>
-          <p className={styles.note}>The score is an intentionally simple outlier-only heuristic. It does not measure clinical EEG quality or replace the full analysis pipeline. The generated artefact is included to make the demo's limitation visible.</p>
+          <p className={styles.note}>The score is an intentionally simple outlier-only heuristic. It does not measure clinical EEG quality or replace the full analysis pipeline. The generated artefact is included to make the sample's limitations visible.</p>
         </div>
       ) : <p className={styles.empty}>Select “Load Sample EEG” to generate the sample and enable CSV exports.</p>}
     </section>

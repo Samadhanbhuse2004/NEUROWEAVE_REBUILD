@@ -75,7 +75,7 @@ export default function UserGuidePage() {
         <div className={styles.sectionHead}><span className={styles.eyebrow}>03 / SIGNAL PROCESSING</span><h2>EEG Signal Lab</h2></div>
         <p className={styles.sectionIntro}>Accepts CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET and MATLAB MAT recordings. The analyzer processes one selected input temporarily; it does not save the source to the Vault.</p>
         <ol className={styles.steps}>
-          <li>Open <b>EEG Signal Lab</b>. Select <b>Load Sample EEG</b> in Quick EEG Demo for a local generated waveform, a transparent heuristic score and CSV exports. The existing full analyzer remains a separate backend workflow and requires a signed-in Researcher.</li>
+          <li>Open <b>EEG Signal Lab</b>. Select <b>Load Sample EEG</b> in EEG Sample Preview for a local generated waveform, a transparent heuristic score and CSV exports. The existing full analyzer remains a separate backend workflow and requires a signed-in Researcher.</li>
           <li>Select one supported file. The hosted UI currently applies a 20 MB upload limit. A BrainVision ZIP should contain one recording bundle.</li>
           <li>For CSV, enter its sampling rate in Hz (2–4096). A 256 Hz recording means 256 samples per second. Other supported formats normally carry their sampling information in their headers.</li>
           <li>Optional high-pass, low-pass and notch filters can be configured. Use 0 to disable each one; high-pass must be lower than low-pass when both are active.</li>
@@ -122,12 +122,12 @@ export default function UserGuidePage() {
       </section>
 
       <section className={styles.demoPlan}>
-        <span className={styles.eyebrow}>COLLEGE PRESENTATION / DEMO RUN</span>
+        <span className={styles.eyebrow}>COLLEGE PRESENTATION / PROJECT WALKTHROUGH</span>
         <h2>Recommended 10-minute walkthrough</h2>
         <ol>
           <li>Open the Overview and sign in with a Patient / Individual or Lab / Researcher account.</li>
           <li>Show role permissions by signing in as Patient then Researcher.</li>
-          <li>Load Sample EEG and show the demo waveform, heuristic score and CSV exports; then explain the separate backend analyzer.</li>
+          <li>Load Sample EEG and show the generated sample waveform, heuristic score and CSV exports; then explain the separate backend analyzer.</li>
           <li>Show Vault's storage-disabled notice honestly, then create a lab, add an existing Researcher and review audit events.</li>
           <li>Finish at the EEG Research Library and Team &amp; Mission.</li>
         </ol>

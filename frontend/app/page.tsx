@@ -251,10 +251,10 @@ export default function Home() {
       </section>
 
       <section id="principles" className={styles.safety}>
-        <div className={styles.safetyMark}>⌑</div><div><span className={styles.sectionKicker}>PRIVACY + SCIENTIFIC BOUNDARIES</span><h2>Evidence first. No unsupported diagnosis.</h2><p>This public site is an educational research demo. Do not upload identifiable medical records or recordings without appropriate consent and safeguards. EEG outputs are technical research summaries, not diagnoses or seizure predictions. A qualified clinician must interpret health information.</p></div>
+        <div className={styles.safetyMark}>⌑</div><div><span className={styles.sectionKicker}>PRIVACY + SCIENTIFIC BOUNDARIES</span><h2>Evidence first. No unsupported diagnosis.</h2><p>This public site is an educational research prototype. Do not upload identifiable medical records or recordings without appropriate consent and safeguards. EEG outputs are technical research summaries, not diagnoses or seizure predictions. A qualified clinician must interpret health information.</p></div>
       </section>
 
-      <footer className={styles.footer}><div><b>NEURO<span>WEAVE</span></b><small>STUDENT-LED NEUROSCIENCE RESEARCH PROTOTYPE</small></div><div className={styles.footerNames}>Project team · Samadhan Bhuse (Lead) · Swayam Lavange (Collaborator)</div><div className={styles.footerNote}>© 2026 · PUBLIC DEMONSTRATION</div></footer>
+      <footer className={styles.footer}><div><b>NEURO<span>WEAVE</span></b><small>STUDENT-LED NEUROSCIENCE RESEARCH PROTOTYPE</small></div><div className={styles.footerNames}>Project team · Samadhan Bhuse (Lead) · Swayam Lavange (Collaborator)</div><div className={styles.footerNote}>© 2026 · PUBLIC RESEARCH PROTOTYPE</div></footer>
     </div>
   );
 }

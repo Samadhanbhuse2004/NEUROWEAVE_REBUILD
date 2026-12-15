@@ -56,9 +56,9 @@ export default function ModuleWorkspace(props: Props) {
         {isEeg ? (
           <span><b>Research mode:</b> the overview waveform is synthetic. The analyzer processes supported EEG files temporarily; source recordings are not saved to the Vault.</span>
         ) : isVault ? (
-          <span><b>Vault demo mode:</b> hosted uploads are disabled until durable private storage is configured. The sample file labels are placeholders, not stored records.</span>
+          <span><b>Vault status:</b> hosted uploads are disabled until durable private storage is configured. The sample file labels are placeholders, not stored records.</span>
         ) : (
-          <span><b>Demo mode:</b> sample values are synthetic. This screen does not upload or store medical records.</span>
+          <span><b>Sample mode:</b> sample values are synthetic. This screen does not upload or store medical records.</span>
         )}
       </div>
 
@@ -79,18 +79,18 @@ export default function ModuleWorkspace(props: Props) {
               <div className="card-icon"><UploadCloud size={18} /></div>
               <div>
                 <h2>{isVault ? 'Vault storage status' : 'EEG recording input'}</h2>
-                <p>{isVault ? 'Hosted uploads are disabled; review the demo-only file labels below.' : 'Choose a supported recording in the EEG analyzer below.'}</p>
+                <p>{isVault ? 'Hosted uploads are disabled; review the illustrative file labels below.' : 'Choose a supported recording in the EEG analyzer below.'}</p>
               </div>
             </div>
             <div className="drop-zone" aria-label="File handling guidance">
               <UploadCloud size={27} />
-              <b>{isVault ? 'Demo Mode · Upload Disabled' : 'Run EEG analysis'}</b>
-              <span>{isVault ? 'No files are stored by the public demo; sample labels are illustrative only.' : 'The EEG analyzer below handles the actual upload.'}</span>
+              <b>{isVault ? 'Uploads unavailable' : 'Run EEG analysis'}</b>
+              <span>{isVault ? 'No files are stored by this public prototype; sample labels are illustrative only.' : 'The EEG analyzer below handles the actual upload.'}</span>
               <small>{props.formats.join(' · ')}</small>
             </div>
             <div className="privacy-note">
               <ShieldCheck size={15} />
-              <span>{isVault ? 'Durable private storage is not configured for this hosted demo.' : 'EEG processing is temporary; the original recording is not added to the Vault.'}</span>
+              <span>{isVault ? 'Durable private storage is not configured for this hosted deployment.' : 'EEG processing is temporary; the original recording is not added to the Vault.'}</span>
             </div>
           </section>
 

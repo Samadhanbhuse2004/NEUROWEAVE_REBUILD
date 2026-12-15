@@ -136,7 +136,7 @@ export default function PatientWorkspacePage() {
           <div className={styles.identity}>
             <div><span>PERSONAL ACCOUNT</span><b>{account.email}</b></div>
             <div className={styles.storageState} data-enabled={uploadsEnabled}>
-              <span /> {uploadsEnabled ? 'Private Vault storage enabled' : 'Private Vault storage disabled on this demo'}
+              <span /> {uploadsEnabled ? 'Private Vault storage enabled' : 'Private Vault storage unavailable in this deployment'}
             </div>
           </div>
 
@@ -153,7 +153,7 @@ export default function PatientWorkspacePage() {
                 <div className={styles.empty}>
                   <FolderLock size={25} />
                   <h3>No saved files yet</h3>
-                  <p>{uploadsEnabled ? 'Files you save in your private Vault will appear here.' : 'This hosted demo currently processes EEG files temporarily. Persistent Vault storage is disabled.'}</p>
+                  <p>{uploadsEnabled ? 'Files you save in your private Vault will appear here.' : 'This hosted prototype processes EEG files temporarily. Persistent Vault storage is disabled.'}</p>
                   <Link href="/vault">View Medical Vault <ArrowRight size={14} /></Link>
                 </div>
               ) : (
@@ -189,8 +189,8 @@ export default function PatientWorkspacePage() {
           {!uploadsEnabled && (
             <section className={styles.panel} aria-labelledby="patient-demo-files-title" style={{ marginTop: 14 }}>
               <div className={styles.panelHeader}>
-                <div><span className={styles.kicker}>ILLUSTRATIVE PLACEHOLDERS</span><h2 id="patient-demo-files-title">Demo files · not saved</h2></div>
-                <span style={{ color: '#d9bd8e', fontSize: 9, fontWeight: 800 }}>DEMO MODE</span>
+                <div><span className={styles.kicker}>ILLUSTRATIVE PLACEHOLDERS</span><h2 id="patient-demo-files-title">Illustrative files · not saved</h2></div>
+                <span style={{ color: '#d9bd8e', fontSize: 9, fontWeight: 800 }}>SAMPLE DATA</span>
               </div>
               <div className={styles.fileList}>
                 {[

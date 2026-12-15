@@ -213,7 +213,7 @@ export default function MedicalVault() {
       <BackendStatus />
       {!uploadsEnabled && (
         <div className={styles.demoNotice} role="status">
-          <b>DEMO MODE — UPLOAD DISABLED</b>
+          <b>PRIVATE UPLOADS UNAVAILABLE</b>
           <span>Durable private storage is not enabled in this hosted environment. The sample entries below are illustrative labels only; they are not stored files and cannot be downloaded.</span>
         </div>
       )}
@@ -231,7 +231,7 @@ export default function MedicalVault() {
           <small>{selected.length ? selected.map(file => file.name).join(', ') : 'EEG recordings only · CSV, EDF, BDF, FIF, SET, MAT and BrainVision ZIP · 20 MB each'}</small>
         </label>
         <button type="button" className={styles.submit} onClick={() => void uploadSelected()} disabled={busy || selected.length === 0 || !uploadsEnabled}>
-          <UploadCloud size={14} /> {busy ? 'Working…' : uploadsEnabled ? 'Upload privately' : 'Demo Mode · Upload Disabled'}
+          <UploadCloud size={14} /> {busy ? 'Working…' : uploadsEnabled ? 'Upload privately' : 'Uploads unavailable'}
         </button>
       </div>
 
@@ -271,14 +271,14 @@ export default function MedicalVault() {
       )}
 
       {!uploadsEnabled && (
-        <section className={styles.demoFiles} aria-label="Illustrative demo files">
-          <div className={styles.listHeading}><b>Demo file · not stored</b><span>1 example</span></div>
+        <section className={styles.demoFiles} aria-label="Illustrative sample files">
+          <div className={styles.listHeading}><b>Example file · not stored</b><span>1 example</span></div>
           {[
             ['sample-eeg.csv', 'EEG / signal sample · synthetic CSV'],
           ].map(([name, detail]) => (
             <div className={styles.demoFile} key={name}>
               <span className={styles.fileIcon}><FileText size={17} /></span>
-              <div className={styles.fileCopy}><b>{name}</b><small>{detail}</small><small>Demo only · no server object</small></div>
+              <div className={styles.fileCopy}><b>{name}</b><small>{detail}</small><small>Illustrative only · no server object</small></div>
             </div>
           ))}
         </section>
