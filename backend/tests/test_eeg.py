@@ -31,6 +31,11 @@ class EegCsvAnalysisTests(unittest.TestCase):
         result = analyze_eeg_csv(content, 128)
         self.assertIn("constant_or_flatline_channel", result["channels"][0]["quality_flags"])
 
+    def test_trims_whitespace_from_csv_channel_headers(self):
+        content = (" Fp1 , Fp2 \n" + "\n".join(["0.1,0.2"] * 128) + "\n").encode()
+        result = analyze_eeg_csv(content, 128)
+        self.assertEqual([channel["name"] for channel in result["channels"]], ["Fp1", "Fp2"])
+
     def test_rejects_too_few_samples(self):
         content = ("Fp1\n" + "\n".join(["0.1"] * 20) + "\n").encode()
         with self.assertRaisesRegex(ValueError, "at least 64"):
