@@ -139,11 +139,7 @@ def validate_citations(answer: str, evidence: list[dict[str, Any]]) -> dict[str,
     allowed: set[tuple[int, int | None]] = set()
     for item in evidence:
         file_id = int(item["file_id"])
-        if item["source_type"] == "laboratory_report_pdf":
-            for marker in item.get("markers", []):
-                allowed.add((file_id, int(marker["source_page"])))
-        else:
-            allowed.add((file_id, None))
+        allowed.add((file_id, None))
 
     found = [
         (int(file_id), int(page) if page else None)
