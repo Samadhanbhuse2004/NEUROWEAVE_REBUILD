@@ -193,18 +193,27 @@
 }
 
 
-/* Uploaded-recording playback: the moving cursor is a visual time marker,
-   while the waveform and band-power values remain the actual analysis output. */
+/* Playback, timeline navigation and time-window zoom for uploaded EEG data. */
 .playbackControls {
+  display: grid;
+  gap: 9px;
+  margin: 10px 0 8px;
+}
+.playbackStatus {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 8px 0;
   color: #8298aa;
   font: 8px 'DM Mono', monospace;
 }
+.playbackStatus b { color: #b9e9df; font-weight: 600; }
+.playbackActions { display: flex; flex-wrap: wrap; gap: 7px; }
 .playbackButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 32px;
   padding: 0 10px;
   border: 1px solid #426b70;
@@ -214,23 +223,36 @@
   font: 700 8px Manrope, sans-serif;
   cursor: pointer;
 }
-.playbackButton:hover { border-color: #78e2d0; background: #173a43; }
+.playbackButton:hover:not(:disabled) { border-color: #78e2d0; background: #173a43; }
+.playbackButton:disabled { cursor: not-allowed; opacity: .45; }
 .playbackButton:focus-visible { outline: 2px solid #78e2d0; outline-offset: 2px; }
-.playbackSweep {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  bottom: 24px;
-  left: 0;
-  width: 2px;
-  pointer-events: none;
-  background: #effffb;
-  box-shadow: 0 0 8px 2px rgba(109, 224, 203, .8);
-  animation: eeg-recording-sweep 12s linear infinite;
+.timelineControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 10px;
 }
-@keyframes eeg-recording-sweep {
-  from { left: 0; }
-  to { left: 100%; }
+.timelineLabel {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 58px;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  color: #8298aa;
+  font: 8px 'DM Mono', monospace;
+}
+.timelineLabel input { width: 100%; accent-color: #6de0cb; cursor: pointer; }
+.timelineLabel b { color: #b9e9df; font-weight: 600; text-align: right; }
+.zoomLabel {
+  flex: 0 0 auto;
+  color: #a8c7c3;
+  font: 8px 'DM Mono', monospace;
+}
+.playbackCursor {
+  stroke: #effffb;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px rgba(109, 224, 203, .9));
+  vector-effect: non-scaling-stroke;
 }
 .bandFill {
   transform-origin: left center;
@@ -244,7 +266,6 @@
   .playbackControls { align-items: flex-start; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .playbackSweep { animation: none; left: 50%; opacity: .5; }
   .bandFill { animation: none; }
   .playbackButton { transition: none; }
 }
