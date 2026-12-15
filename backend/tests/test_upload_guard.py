@@ -199,7 +199,7 @@ class UploadPersistenceTests(unittest.IsolatedAsyncioTestCase):
         )
 
         assets = self.db.scalars(select(FileAsset)).all()
-        saved_files = list(Path(self.upload_dir).glob("*.nii"))
+        saved_files = list(Path(self.upload_dir).glob("*.edf"))
 
         self.assertEqual(len(assets), 1)
         self.assertEqual(len(saved_files), 1)
