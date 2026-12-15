@@ -97,6 +97,19 @@ class EegAdditionalFormatsTests(unittest.TestCase):
         self.assertEqual(result["sample_count"], 1024)
         self.assertEqual(len(result["channels"][0]["preview_values"]), 600)
 
+    def test_mat_frequency_resolution_matches_welch_segment_length(self):
+        sample_rate = 256
+        times = np.arange(1000) / sample_rate
+        data = np.column_stack([
+            np.sin(2 * np.pi * 10 * times),
+            np.sin(2 * np.pi * 3 * times),
+        ])
+        stream = io.BytesIO()
+        savemat(stream, {"data": data, "srate": sample_rate})
+        result = analyze_eeg_mat(stream.getvalue())
+        # The Welch segment length is the largest power of two not exceeding 1,000: 512.
+        self.assertEqual(result["frequency_resolution_hz"], 0.5)
+
     def test_mat_requires_numeric_matrix_and_sampling_rate(self):
         stream = io.BytesIO()
         savemat(stream, {"metadata": "not an EEG matrix"})

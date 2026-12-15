@@ -116,6 +116,7 @@ def analyze_eeg_mat(
     ]
     if nyquist < 45:
         notes.append(f"Nyquist frequency is {nyquist:g} Hz; upper frequency bands may not be resolvable.")
+    segment_length = 1 << (min(sample_count, 2048).bit_length() - 1)
     return {
         "processor_version": "0.4.0",
         "source_format": "MATLAB MAT",
@@ -124,7 +125,7 @@ def analyze_eeg_mat(
         "sample_count": sample_count,
         "duration_seconds": round(sample_count / rate, 6),
         "channel_count": channel_count,
-        "frequency_resolution_hz": round(rate / min(2048, sample_count), 6),
+        "frequency_resolution_hz": round(rate / segment_length, 6),
         "annotation_count": 0,
         "filter_settings": {
             "highpass_hz": highpass_hz or None,
