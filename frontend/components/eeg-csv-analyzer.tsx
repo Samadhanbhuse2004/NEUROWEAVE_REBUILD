@@ -3,6 +3,7 @@
 import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { Pause, Play, Rewind, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import styles from './eeg-csv-analyzer.module.css';
 
 type BandResult = {
@@ -136,6 +137,8 @@ export default function EegCsvAnalyzer() {
   const [notchHz, setNotchHz] = useState('0');
   const [selectedChannel, setSelectedChannel] = useState('');
   const [playbackPlaying, setPlaybackPlaying] = useState(true);
+  const [playbackPosition, setPlaybackPosition] = useState(0);
+  const [zoomLevel, setZoomLevel] = useState(1);
   const [analysis, setAnalysis] = useState<EegAnalysis | null>(null);
   const [filename, setFilename] = useState('');
   const [busy, setBusy] = useState(false);
@@ -144,6 +147,24 @@ export default function EegCsvAnalyzer() {
   const [status, setStatus] = useState('');
   const [backendState, setBackendState] = useState<'checking' | 'connected' | 'unavailable' | 'not-configured'>('checking');
   const [eegEnabled, setEegEnabled] = useState(false);
+
+  // Advance a real playback position over the analyzed recording. The visible
+  // marker and timeline slider are driven by this state, not a CSS animation.
+  useEffect(() => {
+    if (!playbackPlaying || !analysis || analysis.duration_seconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setPlaybackPosition(current =>
+        Math.min(analysis.duration_seconds, current + 0.1)
+      );
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [playbackPlaying, analysis]);
+
+  useEffect(() => {
+    if (analysis && playbackPosition >= analysis.duration_seconds) {
+      setPlaybackPlaying(false);
+    }
+  }, [analysis, playbackPosition]);
 
   useEffect(() => {
     if (!apiBase) {
@@ -183,6 +204,8 @@ export default function EegCsvAnalyzer() {
       setFilename('');
       setSelectedChannel('');
       setPlaybackPlaying(false);
+      setPlaybackPosition(0);
+      setZoomLevel(1);
       setStatus('Synthetic EEG sample loaded (1,024 samples · 256 Hz · 3 channels). Sign in, then run EEG analysis.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to load the synthetic EEG sample.');
@@ -273,6 +296,8 @@ export default function EegCsvAnalyzer() {
 
       setAnalysis(payload.analysis);
       setPlaybackPlaying(true);
+      setPlaybackPosition(0);
+      setZoomLevel(1);
       setFilename(payload.filename);
       setSelectedChannel(payload.analysis.channels[0]?.name ?? '');
       const formatName = isCsv ? 'CSV' : isEdf ? 'EDF/EDF+' : isBrainVision ? 'BrainVision ZIP' : isBdf ? 'BDF' : isSet ? 'EEGLAB SET' : isFif ? 'FIF' : 'MATLAB MAT';
@@ -308,6 +333,8 @@ export default function EegCsvAnalyzer() {
               else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
               setAnalysis(null);
               setPlaybackPlaying(false);
+              setPlaybackPosition(0);
+              setZoomLevel(1);
               setError('');
               setStatus('');
             }}
@@ -435,6 +462,28 @@ export default function EegCsvAnalyzer() {
               resolvable: Boolean(activeChannel.bands[band]?.resolvable),
             }));
             const quality = activeChannel.quality_metrics;
+            const previewValues = activeChannel.preview_values ?? [];
+            const duration = Math.max(analysis.duration_seconds, 0.001);
+            const visibleDuration = Math.min(
+              duration,
+              Math.max(Math.min(1, duration), duration / zoomLevel),
+            );
+            const windowStart = Math.max(
+              0,
+              Math.min(duration - visibleDuration, playbackPosition - visibleDuration / 2),
+            );
+            const windowEnd = Math.min(duration, windowStart + visibleDuration);
+            const lastSampleIndex = Math.max(previewValues.length - 1, 1);
+            const sampleStart = Math.floor((windowStart / duration) * lastSampleIndex);
+            const sampleEnd = Math.min(
+              previewValues.length,
+              Math.max(sampleStart + 2, Math.ceil((windowEnd / duration) * lastSampleIndex) + 1),
+            );
+            const visibleValues = previewValues.slice(sampleStart, sampleEnd);
+            const cursorX = Math.max(
+              0,
+              Math.min(900, ((playbackPosition - windowStart) / visibleDuration) * 900),
+            );
             return (
               <div className={styles.visuals}>
                 <section className={styles.visualCard}>
@@ -452,18 +501,85 @@ export default function EegCsvAnalyzer() {
                   {activeChannel.preview_values?.length ? (
                     <>
                     <div className={styles.playbackControls}>
-                      <span>Playback marker · actual uploaded samples</span>
-                      <button type="button" className={styles.playbackButton} onClick={() => setPlaybackPlaying(value => !value)} aria-pressed={playbackPlaying}>
-                        {playbackPlaying ? 'Pause animation' : 'Play animation'}
-                      </button>
+                      <div className={styles.playbackStatus}>
+                        <span>RECORDED SIGNAL PLAYBACK</span>
+                        <b>{playbackPosition.toFixed(1)} s / {analysis.duration_seconds.toFixed(2)} s</b>
+                      </div>
+                      <div className={styles.playbackActions}>
+                        <button
+                          type="button"
+                          className={styles.playbackButton}
+                          onClick={() => setPlaybackPlaying(value => !value)}
+                          aria-pressed={playbackPlaying}
+                          aria-label={playbackPlaying ? 'Pause waveform playback' : 'Play waveform playback'}
+                        >
+                          {playbackPlaying ? <Pause size={13} /> : <Play size={13} />}
+                          {playbackPlaying ? 'Pause' : 'Play'}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.playbackButton}
+                          onClick={() => setPlaybackPosition(current => Math.max(0, current - 5))}
+                          aria-label="Rewind waveform by five seconds"
+                        >
+                          <Rewind size={13} /> Rewind 5s
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.playbackButton}
+                          onClick={() => setZoomLevel(current => Math.min(8, current * 2))}
+                          disabled={zoomLevel >= 8}
+                          aria-label="Zoom in on waveform"
+                        >
+                          <ZoomIn size={13} /> Zoom in
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.playbackButton}
+                          onClick={() => setZoomLevel(current => Math.max(1, current / 2))}
+                          disabled={zoomLevel <= 1}
+                          aria-label="Zoom out on waveform"
+                        >
+                          <ZoomOut size={13} /> Zoom out
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.playbackButton}
+                          onClick={() => setZoomLevel(1)}
+                          disabled={zoomLevel <= 1}
+                          aria-label="Reset waveform zoom"
+                        >
+                          <RotateCcw size={13} /> Reset zoom
+                        </button>
+                      </div>
+                    </div>
+                    <div className={styles.timelineControls}>
+                      <label className={styles.timelineLabel}>
+                        <span>Timeline</span>
+                        <input
+                          type="range"
+                          min="0"
+                          max={analysis.duration_seconds}
+                          step={Math.max(analysis.duration_seconds / 1000, 0.01)}
+                          value={Math.min(playbackPosition, analysis.duration_seconds)}
+                          onChange={event => setPlaybackPosition(Number(event.target.value))}
+                          aria-label="Seek through EEG recording"
+                        />
+                        <b>{playbackPosition.toFixed(2)} s</b>
+                      </label>
+                      <span className={styles.zoomLabel}>Zoom {zoomLevel}×</span>
                     </div>
                     <div className={styles.waveform}>
                       <svg viewBox="0 0 900 180" role="img" aria-label={'Recorded EEG waveform preview for ' + activeChannel.name}>
                         {[30, 70, 110, 150].map(y => <line key={y} x1="0" x2="900" y1={y} y2={y} className={styles.waveGrid} />)}
-                        <path d={signalPath(activeChannel.preview_values)} className={styles.waveLine} />
+                        <path d={signalPath(visibleValues)} className={styles.waveLine} />
+                        <line x1={cursorX} x2={cursorX} y1="0" y2="180" className={styles.playbackCursor} />
                       </svg>
-                      {playbackPlaying && <span className={styles.playbackSweep} style={{ animationDuration: Math.max(6, Math.min(30, analysis.duration_seconds)) + 's' }} aria-hidden="true" />}
-                      <div className={styles.waveLabels}><span>0 s</span><span>{(analysis.duration_seconds / 2).toFixed(2)} s</span><span>{analysis.duration_seconds.toFixed(2)} s</span></div>
+                      <div className={styles.waveLabels}>
+                        <span>{windowStart.toFixed(2)} s</span>
+                        <span>{((windowStart + windowEnd) / 2).toFixed(2)} s</span>
+                        <span>{windowEnd.toFixed(2)} s</span>
+                      </div>
                     </div>
                     </>
                   ) : (
