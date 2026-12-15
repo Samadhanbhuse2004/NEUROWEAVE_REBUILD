@@ -509,7 +509,13 @@ export default function EegCsvAnalyzer() {
                         <button
                           type="button"
                           className={styles.playbackButton}
-                          onClick={() => setPlaybackPlaying(value => !value)}
+                          onClick={() => {
+                            const shouldPlay = !playbackPlaying;
+                            if (shouldPlay && playbackPosition >= analysis.duration_seconds) {
+                              setPlaybackPosition(0);
+                            }
+                            setPlaybackPlaying(shouldPlay);
+                          }}
                           aria-pressed={playbackPlaying}
                           aria-label={playbackPlaying ? 'Pause waveform playback' : 'Play waveform playback'}
                         >
