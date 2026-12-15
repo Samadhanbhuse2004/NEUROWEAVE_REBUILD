@@ -49,6 +49,7 @@ Passwords are hashed; sessions are stored server-side and cookies are HTTP-only.
 - Database: PostgreSQL.
 - GitHub Actions validates frontend typechecking/build and backend dependency audit, unit tests, Docker build and health smoke test.
 - The encrypted PostgreSQL backup workflow requires the database and private object-storage secrets in GitHub Actions. It now fails visibly when those secrets are absent; a green job must not be mistaken for a completed backup.
+- Database expiry, encrypted backup setup, and restore-test instructions: [PostgreSQL recovery runbook](docs/POSTGRES_BACKUP_RECOVERY.md).
 
 The repository feature branch must pass CI and be reviewed before merging to `main`. A successful CI build does not prove that the connected Production deployment, database, cookies or external services are healthy. Verify the live site and API after release.
 
