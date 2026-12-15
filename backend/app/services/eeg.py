@@ -26,6 +26,12 @@ TIME_COLUMNS = {
     "time", "times", "timestamp", "timestamps", "sample", "samples",
     "sampleindex", "index", "seconds", "sec",
 }
+CHB_MIT_METADATA_MARKERS = {
+    "patient", "subfile", "noofchannels", "noofseizure",
+    "seizurestarttime", "seizureendtime", "ictalstartrow", "ictalendrow",
+    "postictialstarttime", "postictialendtime",
+}
+BEED_FEATURE_COLUMNS = {f"x{index}" for index in range(1, 17)}
 
 
 def _is_numeric_token(value: str | None) -> bool:
@@ -226,6 +232,26 @@ def analyze_eeg_csv(
         raise ValueError("CSV contains an empty column name")
     if len({header.lower() for header in headers}) != len(headers):
         raise ValueError("CSV column names must be unique")
+
+    normalized_headers = {
+        re.sub(r"[^a-z0-9]", "", header.lower())
+        for header in headers
+    }
+    if BEED_FEATURE_COLUMNS.issubset(normalized_headers) and "y" in normalized_headers:
+        raise ValueError(
+            "This CSV matches the BEED tabular classification layout (X1-X16 plus "
+            "the y class label). Its rows are labelled records/features, not "
+            "consecutive EEG time samples, so Welch waveform analysis would be "
+            "misleading. Use a dedicated feature-classification workflow or upload "
+            "a raw continuous EEG recording with its true sampling rate."
+        )
+    chb_metadata_matches = normalized_headers & CHB_MIT_METADATA_MARKERS
+    if len(chb_metadata_matches) >= 3:
+        raise ValueError(
+            "This looks like a CHB-MIT seizure timestamp/annotation table, not "
+            "continuous EEG waveform samples. Upload the associated EDF recording; "
+            "keep this CSV as event metadata."
+        )
 
     # DictReader otherwise keeps the untrimmed header cells as dictionary keys.
     reader.fieldnames = headers
