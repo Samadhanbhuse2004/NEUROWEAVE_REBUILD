@@ -1,0 +1,108 @@
+name: NEUROWEAVE Production Smoke Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - ".github/workflows/production-smoke.yml"
+      - ".github/workflows/postgres-backup.yml"
+  schedule:
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neuroweave-production-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FRONTEND_URL: https://neuroweave-rebuild.vercel.app
+      API_URL: https://neuroweave-api-vive.onrender.com
+
+    steps:
+      - name: Check production frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            --retry 45 --retry-all-errors --retry-delay 10 \
+            --connect-timeout 10 --max-time 60 \
+            "$FRONTEND_URL/" \
+            --output "$RUNNER_TEMP/neuroweave-frontend.html"
+          test -s "$RUNNER_TEMP/neuroweave-frontend.html"
+          python - <<'PY'
+          from pathlib import Path
+
+          html = (Path(__import__("os").environ["RUNNER_TEMP"]) / "neuroweave-frontend.html").read_text(
+              encoding="utf-8", errors="replace"
+          )
+          if "<html" not in html.lower():
+              raise SystemExit("Production frontend did not return an HTML document.")
+          print("Production frontend returned a non-empty HTML document.")
+          PY
+
+      - name: Check live API and database health
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            --retry 45 --retry-all-errors --retry-delay 10 \
+            --connect-timeout 10 --max-time 60 \
+            "$API_URL/api/v1/health" \
+            --output "$RUNNER_TEMP/neuroweave-api-health.json"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          payload = json.loads(
+              (Path(os.environ["RUNNER_TEMP"]) / "neuroweave-api-health.json").read_text()
+          )
+          expected = {
+              "status": "ok",
+              "service": "neuroweave-api",
+              "database": "ok",
+              "eeg_analysis_enabled": True,
+          }
+          failures = {
+              key: {"expected": value, "actual": payload.get(key)}
+              for key, value in expected.items()
+              if payload.get(key) != value
+          }
+          if failures:
+              raise SystemExit(f"Production API health check failed: {failures}")
+          print("Production API and PostgreSQL health checks passed.")
+          PY
+
+      - name: Check production API OpenAPI contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            --retry 10 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 10 --max-time 60 \
+            "$API_URL/openapi.json" \
+            --output "$RUNNER_TEMP/neuroweave-openapi.json"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          spec = json.loads(
+              (Path(os.environ["RUNNER_TEMP"]) / "neuroweave-openapi.json").read_text()
+          )
+          paths = spec.get("paths", {})
+          required = ["/api/v1/health", "/api/v1/eeg/analyze"]
+          missing = [path for path in required if path not in paths]
+          if missing:
+              raise SystemExit(f"Production API contract is missing expected paths: {missing}")
+          print("Production API OpenAPI document and EEG endpoint are present.")
+          PY
