@@ -31,8 +31,7 @@ function formatBytes(bytes: number) {
 function fileCategory(name: string) {
   const lower = name.toLowerCase();
   if (lower.endsWith('.edf') || lower.endsWith('.csv') || lower.endsWith('.bdf') || lower.endsWith('.fif') || lower.endsWith('.mat')) return 'EEG / Data';
-  if (lower.endsWith('.nii') || lower.endsWith('.nii.gz') || lower.endsWith('.dcm') || lower.endsWith('.zip')) return 'Imaging / Archive';
-  if (lower.endsWith('.pdf')) return 'Report / Document';
+  if (lower.endsWith('.pdf')) return 'Document';
   if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'Image';
   return 'Other file';
 }

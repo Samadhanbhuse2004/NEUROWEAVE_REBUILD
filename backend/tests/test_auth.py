@@ -1,3 +1,4 @@
+import hashlib
 import unittest
 from urllib.parse import parse_qs, urlparse
 from unittest.mock import patch
@@ -8,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import settings
+from app.core.rate_limit import login_attempt_limiter
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -122,6 +124,31 @@ class AuthenticationTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["detail"], "Invalid email or password")
+
+    def test_repeated_failed_logins_are_rate_limited(self):
+        email = "throttled@example.com"
+        rate_key = hashlib.sha256(email.encode("utf-8")).hexdigest()
+        login_attempt_limiter.clear(rate_key)
+        with self.Session() as db:
+            db.add(User(email=email, hashed_password=hash_password("correct-password")))
+            db.commit()
+
+        try:
+            for _ in range(5):
+                response = self.client.post(
+                    "/api/v1/auth/login",
+                    json={"email": email, "password": "wrong-password"},
+                )
+                self.assertEqual(response.status_code, 401)
+
+            limited = self.client.post(
+                "/api/v1/auth/login",
+                json={"email": email, "password": "wrong-password"},
+            )
+            self.assertEqual(limited.status_code, 429)
+            self.assertGreater(int(limited.headers["Retry-After"]), 0)
+        finally:
+            login_attempt_limiter.clear(rate_key)
 
     def test_registration_accepts_configured_public_app_origin(self):
         response = self.client.post(

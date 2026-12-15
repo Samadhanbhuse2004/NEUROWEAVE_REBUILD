@@ -39,8 +39,6 @@ const nextConfig = {
           return {
             afterFiles: [
               { source: "/api/v1/eeg/analyze", destination: `${internalApiUrl}/eeg/analyze` },
-              { source: "/api/v1/mri/inspect", destination: `${internalApiUrl}/mri/inspect` },
-              { source: "/api/v1/blood/extract", destination: `${internalApiUrl}/blood/extract` },
               { source: "/api/v1/uploads", destination: `${internalApiUrl}/uploads` },
               { source: "/api/v1/uploads/:path*", destination: `${internalApiUrl}/uploads/:path*` },
             ],

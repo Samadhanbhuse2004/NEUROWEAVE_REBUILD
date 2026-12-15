@@ -25,7 +25,7 @@ async function proxyApi(request: Request, context: RouteContext): Promise<Respon
   }
 
   // Auth has a dedicated, stricter route handler. This catch-all is for the
-  // remaining versioned API endpoints (EEG/MRI/Blood, Vault and workspaces).
+  // remaining versioned API endpoints (EEG, Vault and workspaces).
   if (path[0] === "auth") {
     return Response.json({ detail: "Authentication requests must use the auth proxy." }, { status: 404 });
   }

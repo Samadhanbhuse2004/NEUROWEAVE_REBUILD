@@ -1,226 +1,72 @@
 # NEUROWEAVE Dual-Workspace Architecture
 
-**Product direction:** one platform, two user journeys, shared evidence-first processing.
+## Product boundary
 
-This document is the implementation blueprint for the Patient / Individual and Lab / Researcher workspaces. It describes the target architecture; it does not claim that planned permissions, storage or clinical validation already exist.
+NEUROWEAVE is a student-built research prototype with two account journeys and an **EEG-only active product scope**. MRI and Blood-report screens redirect to the EEG workspace; the MRI and Blood API routes have been removed from the active FastAPI router and the Research Copilot no longer parses those modalities.
 
-## 1. Product boundary
+The two user journeys share authentication and technical foundations but do not share private files by default.
 
-NEUROWEAVE is an educational and research software prototype for organising neurological and related health evidence. It is not a medical device and does not diagnose, predict seizures, recommend treatment or replace a qualified clinician.
-
-The platform has two distinct workspace experiences:
-
-- **Patient / Individual:** organise a person's own records over time, understand what source documents state, and prepare a source-linked review pack for a clinician.
-- **Lab / Researcher:** manage de-identified datasets, batch processing, cohorts, annotations, reproducible signal/image analyses and documented research outputs.
-
-Both journeys use the same modality adapters and evidence model, but they must not share data by default.
-
-## 2. Existing foundation observed in the repository
-
-The current codebase already includes:
-
-- Next.js App Router frontend and FastAPI backend.
-- Account registration/login with HTTP-only sessions and CSRF checks.
-- Owner-scoped private Vault endpoints for list, download and delete.
-- EEG analysis routes for supported research formats.
-- MRI NIfTI/DICOM inspection with technical metadata and orthogonal slice previews.
-- Blood-report PDF extraction with source-page references and manual-verification caveats.
-
-Important current limitations:
-
-- User accounts now have a self-selected `patient` or `researcher` type. Lab organizations and owner/admin/researcher/technician/reviewer memberships are implemented, including backend membership checks.
-- The hosted free deployment sets `ENABLE_UPLOADS=false`; persistent Vault uploads are therefore disabled there.
-- The free deployment uses temporary analysis processing and does not provide production-grade durable medical-file storage.
-- Patient longitudinal timeline and lab-shared file/dataset storage are not yet implemented. Organization management has an application-level audit log for lab creation and membership changes; clinical validation is not present.
-- The public UI is not itself a private patient portal. Use synthetic or properly de-identified test data only.
-
-## 3. Workspace journeys
+## User journeys
 
 ### Patient / Individual
 
-1. Create and verify an account; complete consent and profile setup.
-2. Upload or import records only after private storage, access controls and retention policies are production-reviewed.
-3. Classify each asset as EEG, MRI, blood/lab report, clinical document or other.
-4. Preserve source date, source organisation, modality, original file reference and extraction status.
-5. Show a health timeline with original source and extracted fields side by side.
-6. Let the user review/correct extracted values before they become part of a consolidated summary.
-7. Generate a clinician-facing review pack that links every statement to its source page, imaging study or signal segment.
-8. Allow controlled sharing, expiry/revocation, export and deletion.
-
-Patient outputs must use plain language and distinguish: source-reported facts, software-derived technical measures, AI-generated explanations and clinician-confirmed interpretations.
+The Patient workspace presents owner-scoped Vault metadata and a place to organise saved EEG research files. The current public deployment has persistent uploads disabled. The page does not interpret source reports, infer clinical events or make diagnostic claims.
 
 ### Lab / Researcher
 
-1. Create a lab organisation and define its owner/admin/researcher/technician/reviewer membership.
-2. Import de-identified datasets from controlled file upload or approved institutional sources.
-3. Run schema, format, completeness, unit, signal-quality and imaging-series checks.
-4. Create versioned cohorts with explicit inclusion/exclusion criteria.
-5. Run modality-specific pipelines with pinned software/model versions and parameters.
-6. Store experiment manifests, metrics, outputs and reviewer annotations.
-7. Compare runs and export reproducible, permission-checked research artifacts.
+Researcher accounts can:
+- Run temporary EEG analysis on CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data SET and MATLAB MAT files.
+- Use the EEG Research Library and evidence-first Copilot.
+- Create research organizations, add registered Researcher accounts, manage supported roles and review basic membership audit events.
 
-Lab users must not be able to browse or infer patient workspaces or other lab tenants.
+Lab membership does not grant access to another member's private Vault files or analysis sources. Dataset sharing and cohort-level permissions are not implemented.
 
-## 4. Shared processing architecture
+## Service architecture
 
-```text
-Patient workspace ─┐
-                   ├─ Identity + consent + authorization
-Lab workspace ─────┘
-                           |
-                    Upload / import gateway
-                           |
-               Validation + malware/file checks
-                           |
-             Private object storage + asset metadata
-                           |
-          Modality adapters (separate, versioned workers)
-             /              |              \
-          EEG              MRI          Blood/PDF
-       MNE-Python       DICOM/NIfTI     PDF/OCR review
-             \              |              /
-                 Structured evidence records
-                           |
-                Provenance and quality checks
-                           |
-              Evidence-linked multimodal layer
-                           |
-          Human review + export + audit + monitoring
-```
+- **Frontend:** Next.js App Router, React and TypeScript on the Vercel deployment target.
+- **API:** FastAPI on the Render deployment target, versioned under `/api/v1`.
+- **Database:** PostgreSQL for accounts, sessions, Vault metadata and workspace records.
+- **Private file storage:** an S3-compatible private object-store adapter exists, but hosted uploads remain disabled until it is fully provisioned and recovery controls are verified.
+- **EEG processing:** format-specific readers and signal-processing services run server-side. Analysis uploads are temporary and are not persisted by the EEG analyze endpoint.
 
-### Modality adapters
+## Active API surface
 
-- **EEG:** format detection, channel/type checks, sampling-rate validation, signal preview, reference/filter metadata, artifact/quality review and reproducible spectral features. A band-power estimate is not a diagnosis.
-- **MRI:** DICOM/NIfTI validation, study/series integrity, orientation/spacing metadata and a proper DICOMweb viewer integration as a separate milestone. Technical slice previews are not radiology interpretation.
-- **Blood/PDF:** selectable-text extraction first, optional constrained OCR, source page, original label/value/unit/reference interval and mandatory human confirmation. Never invent missing units or reference ranges.
-- **Other records:** keep original file and parse status; do not force unsupported formats through an unrelated parser.
+- `GET /api/v1/health` — API/database and feature-flag health.
+- `POST /api/v1/eeg/analyze` — authenticated temporary EEG analysis.
+- `POST /api/v1/uploads`, `GET /api/v1/uploads`, download and delete routes — owner-scoped Vault operations; hosted uploads are disabled by configuration.
+- `POST /api/v1/research/ask` — evidence retrieval from supported EEG CSV/EDF sources owned by the signed-in Researcher.
+- `/api/v1/auth/*` — registration, login, session, CSRF and configured OAuth operations.
+- `/api/v1/workspaces/*` and `/api/v1/organizations/*` — Researcher organization membership and audit operations.
 
-### Evidence record minimum
+MRI, DICOM, NIfTI, blood PDF and OCR processing are not part of the current API surface.
 
-Every extracted or derived item should carry:
+## Authorization and data boundaries
 
-- asset ID and owner / tenant boundary;
-- modality and source format;
-- source date and ingestion timestamp;
-- exact source locator (PDF page, DICOM study/series/image, or EEG time interval/channel);
-- parser / pipeline name and version;
-- raw extracted value, normalized value and units where applicable;
-- quality flags and extraction confidence, with a note that confidence is not an accuracy guarantee;
-- reviewer status and reviewer timestamp.
+1. Account type is selected during onboarding and checked again by backend dependencies.
+2. Researcher-only processing routes require a completed Researcher account.
+3. Session cookies are HTTP-only. Cookie-authenticated writes require a valid CSRF token.
+4. The Vault queries assets by the authenticated user's ID. Non-owners cannot list, download or delete another user's file.
+5. Organization endpoints check membership and role at the backend. An organization role does not override Vault ownership.
+6. Copilot evidence is loaded only from the authenticated user's selected Vault asset IDs. CSV analysis requires an explicit sampling rate; EDF obtains its sampling information from the header.
+7. The optional LLM receives bounded, extracted evidence only. If no model is configured or evidence is absent, the service returns status information without fabricating a model answer.
 
-The platform keeps source content, deterministic extraction and human-confirmed interpretation as separate record types.
+## EEG analysis flow
 
-## 5. Authorization and data model target
+1. The Researcher selects a supported EEG recording.
+2. The API validates account role, CSRF/session state, filename extension, configured request limit and format-specific constraints.
+3. A format-specific reader validates the recording and extracts EEG channels.
+4. The pipeline calculates technical summaries, waveform preview and quality heuristics.
+5. The response is returned to the frontend. The source recording is not saved by this endpoint.
+6. A user may separately store a de-identified EEG source in the private Vault only when durable uploads are explicitly enabled.
 
-Do not implement workspace separation only in the frontend. Every API operation must authorize the authenticated principal against the target record and tenant.
+## Security and reliability limits
 
-Recommended data model additions:
+- Failed password sign-in attempts are throttled per normalized account identifier: five failures per 15-minute window. The current limiter is process-local and must be paired with edge/WAF rate limiting for multi-instance production.
+- Hosted Vault uploads remain disabled. Do not enable them until private object storage, backup/restore, retention and consent controls, malware scanning and security review are complete.
+- The encrypted PostgreSQL backup workflow requires the configured database and S3 backup secrets. It now fails visibly rather than reporting a successful no-op when required secrets are absent.
+- Organization audit events cover selected membership changes, not every file read or analysis operation.
+- This prototype is not approved for identifiable patient records or clinical decisions.
 
-- `organizations`: lab identity, status and policy settings.
-- `organization_memberships`: user, organization, role, status and invitation metadata.
-- `workspace_profiles`: selected workspace preference; not a security boundary.
-- `patient_profiles`: minimal profile metadata with explicit owner/consent relationship.
-- `file_assets`: owner, optional organization, storage key, checksum, modality, source date, retention state.
-- `analyses`: asset, owner/tenant, pipeline version, structured result and status.
-- `evidence_items`: normalized source-linked observations and exact locators.
-- `review_events`: reviewer, decision, timestamp and reason.
-- `audit_events`: append-only actor/action/resource/time/result metadata.
+## Current non-goals
 
-Suggested lab roles: organisation owner, admin, researcher, technician and reviewer. Keep permissions capability-based (e.g. upload, view, annotate, run analysis, export, manage members) rather than relying on UI labels alone.
-
-Patient ownership and lab tenancy are separate authorization models. A researcher should only see records explicitly assigned to their lab, under a documented lawful basis and approval process.
-
-## 6. Multimodal intelligence safety
-
-The multimodal layer must consume bounded, structured evidence rather than arbitrary raw files whenever possible.
-
-For each generated observation:
-
-1. Require one or more evidence references.
-2. Verify that the references exist and belong to the current user/tenant.
-3. Preserve the distinction between source fact, deterministic algorithmic feature and human-reviewed note.
-4. Mark conflicts, missing modalities and unsupported questions explicitly.
-5. Abstain when evidence is insufficient; never fill gaps with plausible medical claims.
-6. Keep model name/version, prompt/pipeline version and timestamp for reproducibility.
-7. Do not generate diagnosis, seizure prediction, treatment or prognosis claims.
-
-The current product does not expose a generative-AI assistant or copilot. Extracted values and technical previews are deterministic outputs that still require human review.
-
-## 7. Security and privacy gates before real patient data
-
-- Strong authentication, verified account recovery and MFA.
-- Tenant- and owner-scoped authorization checks on every read/write/export route.
-- Encryption in transit and at rest, private object storage, backups and tested recovery.
-- Short-lived signed download links; no public static hosting of uploads.
-- Malware scanning, file-signature validation, archive-bomb limits and rate limiting.
-- Consent, purpose limitation, retention/deletion policy and user export.
-- Append-only audit events for record access, changes, sharing and exports.
-- Secrets only in server-side environment configuration.
-- De-identification review for research datasets and re-identification risk controls.
-- Privacy, security, accessibility and legal review before production deployment.
-
-The current free public deployment is for synthetic/de-identified demonstrations only. Its temporary database and disabled Vault upload setting are not suitable for long-term medical record storage.
-
-## 8. Delivery roadmap
-
-### Milestone A — Dual-workspace portal
-- Publish the workspace hub and make Patient vs Lab journeys clear.
-- Keep status labels honest: available, limited prototype, planned.
-- Document target roles and data boundaries.
-
-### Milestone B — Identity and authorization
-- Add profile/workspace selection without treating it as authorization.
-- Add lab organizations and memberships.
-- Add API-level capability checks and tests for cross-user/cross-tenant denial.
-
-### Milestone C — Patient record foundation
-- Design consent and patient-owned record models.
-- Add durable encrypted object storage, upload scanning, retention, audit and export/delete flows.
-- Add a patient timeline using source-linked evidence.
-
-### Milestone D — Research operations
-- Add bulk import, dataset QC, de-identification metadata, cohort definitions, annotations and experiment manifests.
-- Add reproducible batch jobs and exports.
-
-### Milestone E — Evidence-linked multimodal layer
-- Normalize outputs from EEG, MRI and laboratory adapters.
-- Add provenance checks, contradiction/missing-data handling and abstention.
-- Evaluate outputs on synthetic and appropriately governed datasets.
-
-### Milestone F — Production readiness assessment
-- Security and privacy testing, backups/recovery, monitoring, accessibility and operational runbooks.
-- Independent clinical and regulatory review before any clinical intended-use claim.
-
-## 9. Definition of done
-
-The two-workspace milestone is complete only when:
-
-- A user can clearly enter the Patient or Lab experience.
-- Backend authorization—not just navigation—enforces the corresponding access model.
-- Cross-user and cross-lab access tests fail safely.
-- Every derived result can be traced to its exact source.
-- Synthetic/demo status is visible wherever real patient data is not supported.
-- No feature description implies validated diagnosis or treatment advice.
-
-
-### Patient dashboard implementation status
-
-The `/patient` page now reads the signed-in user's own Vault metadata and presents a recent-file list, extension-based category counts and Vault-added dates. This is an upload-history view only, not a medical timeline or clinical interpretation. It respects the existing owner-only Vault API; it does not expose files to lab members.
-
-## 10. Implementation status — 13 December 2026
-
-The following first backend milestone has been added to the repository:
-
-- Account registration stores `patient` or `researcher`; existing accounts can switch type only while they have no lab memberships.
-- Researcher accounts can create organizations and become their `owner`.
-- Organizations support `owner`, `admin`, `researcher`, `technician` and `reviewer` memberships.
-- Organization owners/admins can add an already registered Researcher account; only owners can appoint or remove admins. Non-owner members can leave their lab; an owner cannot leave until ownership transfer is implemented.
-- Members can view their own organization's roster. Non-members receive a not-found response rather than organization details.
-- Owners/admins can review the latest organization creation and membership events in the application audit log.
-- Alembic migration `8c4f2d9a1b70` adds account types, organizations, memberships and audit events.
-- The `/lab` frontend route provides organization creation, roster management, member removal/leave and audit review.
-
-Important boundary: this does not yet implement shared file access or cross-member dataset ownership. Existing Vault files remain private to the uploading user. No invitation email is sent; a Researcher must create an account before being added. The audit log is application-level and does not yet record every file read/download or provide database-level tamper-proof storage.
-
-The next work should add lab-scoped dataset records and per-action audit events, then a consent-aware Patient record timeline. Do not enable real patient records until durable encrypted storage, backups, retention/deletion controls, security review and required governance are in place.
-
+The active product does not provide MRI inspection, blood-report extraction, OCR, clinical interpretation, seizure prediction, treatment recommendations, shared lab datasets or production medical-record compliance.

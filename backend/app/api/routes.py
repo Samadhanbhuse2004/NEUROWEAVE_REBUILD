@@ -19,8 +19,8 @@ from app.services.eeg_edf import analyze_eeg_edf
 from app.services.eeg_brainvision import analyze_eeg_brainvision_zip
 from app.services.eeg_mne import analyze_eeg_mne_file
 from app.services.eeg_mat import analyze_eeg_mat
-from app.services.mri import inspect_mri_file
-from app.services.blood import extract_blood_report_pdf
+from app.schemas.research import ResearchQuestion
+from app.services.research_copilot import answer_research_question
 from app.services.vault_storage import (
     StorageError,
     StorageNotFound,
@@ -36,7 +36,7 @@ from app.services.vault_storage import (
 
 router = APIRouter()
 
-ALLOWED = {".pdf", ".png", ".jpg", ".jpeg", ".csv", ".edf", ".nii", ".gz", ".dcm", ".zip"}
+ALLOWED = {".csv", ".edf", ".bdf", ".fif", ".fif.gz", ".set", ".mat", ".zip"}
 
 
 @router.get("/health")
@@ -80,7 +80,8 @@ async def upload_private_file(
     if not original_name or len(original_name) > 255:
         raise HTTPException(status_code=400, detail="Invalid filename")
 
-    suffix = Path(original_name).suffix.lower()
+    lower_name = original_name.lower()
+    suffix = ".fif.gz" if lower_name.endswith(".fif.gz") else Path(original_name).suffix.lower()
     if suffix not in ALLOWED:
         raise HTTPException(status_code=415, detail="File type is not allowed")
 
@@ -465,103 +466,21 @@ async def analyze_eeg_csv_file(
         await file.close()
 
 
-@router.post("/mri/inspect", tags=["mri"])
-async def inspect_mri_upload(
-    file: UploadFile = File(...),
+@router.post("/research/ask", tags=["research"])
+async def research_copilot(
+    payload: ResearchQuestion,
+    db: Session = Depends(get_db),
     user: User = Depends(require_researcher),
     _: None = Depends(require_csrf),
 ):
-    """Inspect one NIfTI/DICOM MRI input and return metadata plus a central slice preview."""
-    if not settings.enable_research_inspection:
-        raise HTTPException(
-            status_code=503,
-            detail="MRI inspection is disabled by the backend operator. Set ENABLE_RESEARCH_INSPECTION=true for temporary research processing.",
-        )
-
-    original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
-    if not original_name or len(original_name) > 255:
-        raise HTTPException(status_code=400, detail="Invalid filename")
-
-    lower_name = original_name.lower()
-    supported = (
-        lower_name.endswith(".nii")
-        or lower_name.endswith(".nii.gz")
-        or lower_name.endswith(".dcm")
-        or lower_name.endswith(".zip")
-    )
-    if not supported:
-        raise HTTPException(
-            status_code=415,
-            detail="MRI inspection accepts NIfTI (.nii/.nii.gz), DICOM (.dcm) or DICOM ZIP (.zip)",
-        )
-
-    max_bytes = settings.max_upload_mb * 1024 * 1024
+    """Answer only from evidence in the authenticated researcher's private Vault."""
     try:
-        content = await file.read(max_bytes + 1)
-        if not content:
-            raise HTTPException(status_code=400, detail="Empty MRI file")
-        if len(content) > max_bytes:
-            raise HTTPException(
-                status_code=413,
-                detail=f"File exceeds {settings.max_upload_mb} MB limit",
-            )
-        try:
-            result = await run_in_threadpool(inspect_mri_file, original_name, content)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-        return {
-            "filename": original_name,
-            "inspection": result,
-            "storage": "not_persisted",
-        }
-    finally:
-        await file.close()
-
-
-@router.post("/blood/extract", tags=["blood"])
-async def extract_blood_report(
-    file: UploadFile = File(...),
-    use_ocr: bool = Form(default=False),
-    user: User = Depends(require_researcher),
-    _: None = Depends(require_csrf),
-):
-    """Extract reported lab rows from a PDF; OCR is optional and never persisted."""
-    if not settings.enable_research_inspection:
-        raise HTTPException(
-            status_code=503,
-            detail="Blood report extraction is disabled by the backend operator. Set ENABLE_RESEARCH_INSPECTION=true for temporary research processing.",
+        return await answer_research_question(
+            db=db,
+            user=user,
+            question=payload.question,
+            file_ids=payload.file_ids,
+            sample_rate_hz=payload.sample_rate_hz,
         )
-
-    original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
-    if not original_name or len(original_name) > 255:
-        raise HTTPException(status_code=400, detail="Invalid filename")
-    if Path(original_name).suffix.lower() != ".pdf":
-        raise HTTPException(status_code=415, detail="Blood report extraction currently accepts PDF files only")
-    if use_ocr and not settings.enable_ocr:
-        raise HTTPException(status_code=403, detail="OCR is disabled by the backend operator. Set ENABLE_OCR=true only after installing the Tesseract system binary.")
-
-    max_bytes = settings.max_upload_mb * 1024 * 1024
-    try:
-        content = await file.read(max_bytes + 1)
-        if not content:
-            raise HTTPException(status_code=400, detail="Empty PDF file")
-        if len(content) > max_bytes:
-            raise HTTPException(
-                status_code=413,
-                detail=f"File exceeds {settings.max_upload_mb} MB limit",
-            )
-        try:
-            result = await run_in_threadpool(extract_blood_report_pdf, content, use_ocr)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        except RuntimeError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
-
-        return {
-            "filename": original_name,
-            "extraction": result,
-            "storage": "not_persisted",
-        }
-    finally:
-        await file.close()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

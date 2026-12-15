@@ -190,7 +190,7 @@ class UploadPersistenceTests(unittest.IsolatedAsyncioTestCase):
 
         upload = UploadFile(
             file=BytesIO(content),
-            filename="scan.nii",
+            filename="scan.edf",
             headers={"content-type": "application/octet-stream"},
         )
 
@@ -199,7 +199,7 @@ class UploadPersistenceTests(unittest.IsolatedAsyncioTestCase):
         )
 
         assets = self.db.scalars(select(FileAsset)).all()
-        saved_files = list(Path(self.upload_dir).glob("*.nii"))
+        saved_files = list(Path(self.upload_dir).glob("*.edf"))
 
         self.assertEqual(len(assets), 1)
         self.assertEqual(len(saved_files), 1)
@@ -208,7 +208,7 @@ class UploadPersistenceTests(unittest.IsolatedAsyncioTestCase):
         asset = assets[0]
 
         self.assertEqual(asset.user_id, self.user.id)
-        self.assertEqual(asset.original_name, "scan.nii")
+        self.assertEqual(asset.original_name, "scan.edf")
         self.assertEqual(asset.size_bytes, len(content))
         self.assertEqual(asset.sha256, hashlib.sha256(content).hexdigest())
         self.assertEqual(result["asset_id"], asset.id)
@@ -216,7 +216,7 @@ class UploadPersistenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_oversized_upload_is_rejected_without_database_record(self):
         upload = UploadFile(
             file=BytesIO(b"x" * (1024 * 1024 + 1)),
-            filename="large.nii",
+            filename="large.edf",
         )
 
         with self.assertRaises(HTTPException) as error:
@@ -231,7 +231,7 @@ class UploadPersistenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_empty_upload_is_rejected(self):
         upload = UploadFile(
             file=BytesIO(b""),
-            filename="empty.nii",
+            filename="empty.edf",
         )
 
         with self.assertRaises(HTTPException) as error:
@@ -245,7 +245,7 @@ class UploadPersistenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_database_failure_removes_stored_file(self):
         upload = UploadFile(
             file=BytesIO(b"valid upload"),
-            filename="scan.nii",
+            filename="scan.edf",
         )
 
         with patch.object(self.db, "commit", side_effect=RuntimeError("DB failure")):

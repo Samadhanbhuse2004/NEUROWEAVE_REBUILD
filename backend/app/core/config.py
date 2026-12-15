@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     linkedin_client_id: str | None = None
     linkedin_client_secret: str | None = None
 
+    # Optional operator-configured Ollama endpoint for evidence-grounded research answers.
+    ollama_base_url: str | None = None
+    ollama_model: str = "qwen2.5:7b"
+    ollama_timeout_seconds: int = Field(default=90, ge=5, le=300)
+
     @field_validator("database_url")
     @classmethod
     def _psycopg_driver(cls, v: str) -> str:

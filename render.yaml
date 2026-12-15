@@ -29,8 +29,9 @@ services:
         value: "20"
       - key: ENABLE_EEG_ANALYSIS
         value: "true"
+      # MRI and Blood API routes were removed; keep this legacy compatibility flag disabled.
       - key: ENABLE_RESEARCH_INSPECTION
-        value: "true"
+        value: "false"
       # Keep Vault disabled until a private S3-compatible bucket and persistent DB backups are configured.
       # Configure these in the Render dashboard, never commit secret values:
       # VAULT_STORAGE_BACKEND=s3

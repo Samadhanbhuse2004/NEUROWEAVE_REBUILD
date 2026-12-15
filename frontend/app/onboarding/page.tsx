@@ -79,7 +79,7 @@ export default function OnboardingPage() {
             <button type="button" className={`workspace-choice ${selected === 'researcher' ? 'active' : ''}`} onClick={() => setSelected('researcher')} disabled={busy}>
               <span className="choice-icon"><BrainCircuit size={20} /></span>
               <b>Lab / Researcher</b>
-              <span>Explore de-identified datasets, research workflows, EEG/MRI tools, analysis and lab collaboration.</span>
+              <span>Explore de-identified EEG datasets, signal-processing research workflows, analysis and lab collaboration.</span>
               <small>Research workspace</small>
             </button>
           </div>
