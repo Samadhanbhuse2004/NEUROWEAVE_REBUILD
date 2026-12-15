@@ -61,6 +61,26 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Require TLS for the external Postgres connection
+        if: steps.configuration.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          from urllib.parse import parse_qs, urlsplit
+
+          parsed = urlsplit(os.environ["NEUROWEAVE_DATABASE_URL"])
+          if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
+              raise SystemExit("NEUROWEAVE_DATABASE_URL must be a valid PostgreSQL connection URL.")
+          sslmodes = parse_qs(parsed.query).get("sslmode", [])
+          if not sslmodes or sslmodes[0].lower() != "require":
+              raise SystemExit(
+                  "Use the Render EXTERNAL database URL with sslmode=require for this GitHub-hosted backup runner."
+              )
+          print("PostgreSQL connection URL is valid and requires TLS.")
+          PY
+
       - name: Install PostgreSQL client and Python S3 SDK
         if: steps.configuration.outputs.ready == 'true'
         run: |
