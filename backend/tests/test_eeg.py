@@ -26,6 +26,21 @@ class EegCsvAnalysisTests(unittest.TestCase):
         self.assertGreater(fp1["alpha"]["relative_percent"], 90.0)
         self.assertGreater(fp2["delta"]["relative_percent"], 90.0)
 
+    def test_excludes_numeric_target_column_y_from_eeg_channels(self):
+        lines = ["X1,X2,y"]
+        for index in range(256):
+            time_s = index / 256
+            lines.append(
+                f"{math.sin(2 * math.pi * 10 * time_s):.8f},"
+                f"{math.sin(2 * math.pi * 6 * time_s):.8f},"
+                f"{index % 2}"
+            )
+        result = analyze_eeg_csv(("\\n".join(lines) + "\\n").encode(), 256)
+        self.assertEqual(result["channel_count"], 2)
+        self.assertEqual([channel["name"] for channel in result["channels"]], ["X1", "X2"])
+        self.assertEqual(result["ignored_columns"], ["y"])
+        self.assertTrue(any("excluded from EEG calculations: y" in note for note in result["notes"]))
+
     def test_reports_flatline_as_a_quality_flag(self):
         content = ("Fp1\n" + "\n".join(["0.0"] * 128) + "\n").encode()
         result = analyze_eeg_csv(content, 128)
