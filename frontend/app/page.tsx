@@ -83,67 +83,128 @@ function AnimatedSignalPreview() {
     if (!context) return;
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let phase = 0;
+    const channelLabels = [
+      'Fp1–F7', 'F7–T7', 'T7–P7', 'P7–O1',
+      'Fp2–F8', 'F8–T8', 'T8–P8', 'P8–O2',
+    ];
+    const frontalChannels = new Set([0, 1, 4, 5]);
+    let elapsedSeconds = 0;
     let animationFrame = 0;
 
     const draw = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = rect.width;
       const height = rect.height;
+      if (!width || !height) {
+        animationFrame = window.requestAnimationFrame(draw);
+        return;
+      }
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const targetWidth = Math.round(width * dpr);
       const targetHeight = Math.round(height * dpr);
-
       if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
         canvas.width = targetWidth;
         canvas.height = targetHeight;
       }
 
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      context.clearRect(0, 0, width, height);
-      context.lineWidth = 1;
+      context.fillStyle = '#061722';
+      context.fillRect(0, 0, width, height);
 
-      context.strokeStyle = 'rgba(110,190,200,.11)';
-      for (let x = 0; x < width; x += width / 24) {
+      const labelWidth = 72;
+      const plotLeft = labelWidth + 12;
+      const plotRight = width - 10;
+      const plotWidth = Math.max(1, plotRight - plotLeft);
+      const rowHeight = height / channelLabels.length;
+
+      // Fine and major paper-grid lines, with a darker channel separator.
+      for (let x = plotLeft, step = 0; x <= plotRight; x += 6, step += 1) {
         context.beginPath();
         context.moveTo(x, 0);
         context.lineTo(x, height);
-        context.stroke();
-      }
-      for (let y = 0; y < height; y += height / 6) {
-        context.beginPath();
-        context.moveTo(0, y);
-        context.lineTo(width, y);
+        context.strokeStyle = step % 5 === 0
+          ? 'rgba(179, 111, 118, .25)'
+          : 'rgba(179, 111, 118, .09)';
+        context.lineWidth = step % 5 === 0 ? 1 : 0.6;
         context.stroke();
       }
 
-      const labels = ['Fp1-F7', 'F7-T3', 'T3-T5', 'Fp2-F8'];
-      labels.forEach((label, channel) => {
-        const y = (channel + 0.5) * height / 4;
-        context.fillStyle = 'rgba(173,205,210,.65)';
-        context.font = '9px ui-monospace, monospace';
-        context.fillText(label, 8, y - 12);
+      for (let y = 0, step = 0; y <= height; y += 6, step += 1) {
         context.beginPath();
+        context.moveTo(plotLeft, y);
+        context.lineTo(plotRight, y);
+        context.strokeStyle = step % 5 === 0
+          ? 'rgba(179, 111, 118, .23)'
+          : 'rgba(179, 111, 118, .08)';
+        context.lineWidth = step % 5 === 0 ? 1 : 0.6;
+        context.stroke();
+      }
 
-        for (let x = 0; x < width; x += 2) {
-          const t = x / width * 10;
+      channelLabels.forEach((label, channel) => {
+        const top = channel * rowHeight;
+        const baseline = top + rowHeight * 0.52;
+
+        context.fillStyle = channel < 4 ? '#a5c9d2' : '#a9c4e7';
+        context.font = '10px ui-monospace, SFMono-Regular, monospace';
+        context.textBaseline = 'middle';
+        context.fillText(label, 9, baseline);
+
+        context.beginPath();
+        context.moveTo(plotLeft, baseline);
+        context.lineTo(plotRight, baseline);
+        context.strokeStyle = 'rgba(125, 166, 177, .22)';
+        context.lineWidth = 0.7;
+        context.stroke();
+
+        context.beginPath();
+        for (let x = 0; x <= plotWidth; x += 1.5) {
+          const time = (x / plotWidth) * 10 + elapsedSeconds;
+          const channelOffset = channel * 0.61;
+          const dominant = Math.sin(2 * Math.PI * (frequency + (channel % 3) * 0.17) * time + channelOffset);
+          const theta = Math.sin(2 * Math.PI * (5.2 + channel * 0.08) * time + channelOffset * 1.4);
+          const slow = Math.sin(2 * Math.PI * (1.05 + (channel % 2) * 0.12) * time + channelOffset * 0.7);
+          const beta = Math.sin(2 * Math.PI * (18 + channel * 0.4) * time + channelOffset * 2);
+          const muscle = Math.sin(2 * Math.PI * (34 + channel) * time + channelOffset * 2.3);
+          const blinkPhase = ((time + 1.1) % 4.6);
+          const blink = frontalChannels.has(channel)
+            ? Math.exp(-Math.pow((blinkPhase - 0.75) / 0.16, 2))
+            : 0;
+          const artifact = (noise / 100) * (
+            0.22 * muscle +
+            0.11 * Math.sin(2 * Math.PI * 47 * time + channelOffset)
+          );
+
           const signal =
-            Math.sin(t * frequency * .058 + phase + channel * .6) * .39 +
-            Math.sin(t * (frequency * .023 + 1.3) + channel) * .15 +
-            Math.sin(t * 10.2 + channel * 2) * .06 +
-            Math.sin(t * 35 + phase * 2 + channel) * (noise / 100) * .10;
-          const pointY = y + signal * height * .36;
-          if (x === 0) context.moveTo(x, pointY);
-          else context.lineTo(x, pointY);
+            0.30 * dominant +
+            0.15 * theta +
+            0.20 * slow +
+            0.075 * beta +
+            0.58 * blink +
+            artifact;
+          const pointY = baseline - signal * rowHeight * 0.43;
+
+          if (x === 0) context.moveTo(plotLeft + x, pointY);
+          else context.lineTo(plotLeft + x, pointY);
         }
 
-        context.strokeStyle = channel % 2 ? '#78bff0' : '#65e5cf';
-        context.lineWidth = 1.65;
+        context.strokeStyle = channel < 4 ? '#74e5d0' : '#91bbf1';
+        context.lineWidth = 1.25;
+        context.lineJoin = 'round';
         context.stroke();
       });
 
+      // A subtle sweep marker makes the scrolling display easier to read.
+      const sweepX = plotLeft + ((elapsedSeconds * 30) % plotWidth);
+      context.beginPath();
+      context.moveTo(sweepX, 0);
+      context.lineTo(sweepX, height);
+      context.strokeStyle = 'rgba(151, 218, 207, .18)';
+      context.lineWidth = 1;
+      context.stroke();
+
       if (!paused && !reduceMotion) {
-        phase += .038;
+        elapsedSeconds += 0.018;
         animationFrame = window.requestAnimationFrame(draw);
       }
     };
@@ -155,20 +216,29 @@ function AnimatedSignalPreview() {
   return (
     <div className={styles.signalPanel}>
       <div className={styles.signalPanelTop}>
-        <span><i /> LIVE SYNTHETIC TRACE</span>
-        <button type="button" onClick={() => setPaused(value => !value)}>{paused ? 'Resume animation' : 'Pause animation'}</button>
+        <span><i /> SYNTHETIC TRACE · 8 CHANNEL</span>
+        <span className={styles.signalPanelReadout}>10 s WINDOW · BIPOLAR MONTAGE</span>
+        <button type="button" onClick={() => setPaused(value => !value)}>
+          {paused ? 'Resume trace' : 'Pause trace'}
+        </button>
       </div>
-      <canvas ref={canvasRef} className={styles.signalCanvas} aria-label="Animated synthetic EEG teaching waveform" />
+      <canvas
+        ref={canvasRef}
+        className={styles.signalCanvas}
+        role="img"
+        aria-label="Eight-channel simulated EEG waveform in a longitudinal bipolar montage. The traces are synthetic teaching data, not a patient recording."
+      />
       <div className={styles.signalControls}>
         <label>
-          Frequency <span>{frequency} Hz</span>
+          Dominant rhythm <span>{frequency} Hz</span>
           <input type="range" min="4" max="24" value={frequency} onChange={event => setFrequency(Number(event.target.value))} />
         </label>
         <label>
-          Noise <span>{noise}%</span>
+          Artifact / noise <span>{noise}%</span>
           <input type="range" min="0" max="60" value={noise} onChange={event => setNoise(Number(event.target.value))} />
         </label>
       </div>
+      <p className={styles.signalDisclaimer}>Simulated teaching trace · normalized amplitude · not a patient recording or diagnostic result.</p>
     </div>
   );
 }
@@ -180,8 +250,6 @@ export default function Home() {
         <div><span className={styles.kicker}>EEG · SIGNALS · RESEARCH</span><span className={styles.buildTag}><i/> PUBLIC PROTOTYPE</span></div>
         <nav aria-label="Public site navigation">
           <a href="#workspaces">Workspaces</a><a href="#public-tools">Explore</a><a href="#principles">Principles</a>
-          <a href="#account-access" className={styles.navAction}>Sign in</a>
-          <a href="#account-access" className={styles.navAction} onClick={() => window.dispatchEvent(new CustomEvent('nw-auth-mode', { detail: 'register' }))}>Create account</a>
         </nav>
       </header>
 
@@ -190,22 +258,9 @@ export default function Home() {
           <span className={styles.eyebrow}><i/> PATIENT-CENTRED · EVIDENCE-LINKED · EXPLAINABLE</span>
           <h1>Explore the language of <em>brain signals.</em></h1>
           <p className={styles.lead}>NEUROWEAVE is a student-built neuroscience research prototype exploring how EEG recordings and research documents can be organised into a clearer, source-aware workspace.</p>
-          <div className={styles.actions}>
-            <a className={styles.primaryButton} href="#account-access">Sign in <span>↗</span></a>
-            <a className={styles.secondaryButton} href="#account-access" onClick={() => window.dispatchEvent(new CustomEvent('nw-auth-mode', { detail: 'register' }))}>Create account <span>↗</span></a>
-          </div>
           <div className={styles.heroFoot}><span>BUILT AS A RESEARCH PROTOTYPE</span><span>NOT A MEDICAL DEVICE</span></div>
         </div>
         <NeuralVisual />
-      </section>
-
-      <HomeAuthPanel />
-
-      <section className={styles.statusStrip} aria-label="Prototype capabilities">
-        <article><strong>7</strong><span>EEG file formats</span><small>CSV · EDF · BDF · FIF · BV · SET · MAT</small></article>
-        <article><strong>5</strong><span>EEG frequency bands</span><small>Delta · Theta · Alpha · Beta · Gamma</small></article>
-        <article><strong>32</strong><span>Channel capacity</span><small>Maximum channels supported by analyzer</small></article>
-        <article><strong>01</strong><span>Research workflow</span><small><Link href="/research">Source-linked EEG review ↗</Link></small></article>
       </section>
 
       <section className={styles.signalSection} aria-labelledby="synthetic-signal-title">
@@ -215,6 +270,15 @@ export default function Home() {
           <p>A browser-only teaching waveform with adjustable frequency and noise. It is not a patient recording or diagnostic result.</p>
         </div>
         <AnimatedSignalPreview />
+      </section>
+
+      <HomeAuthPanel />
+
+      <section className={styles.statusStrip} aria-label="Prototype capabilities">
+        <article><strong>7</strong><span>EEG file formats</span><small>CSV · EDF · BDF · FIF · BV · SET · MAT</small></article>
+        <article><strong>5</strong><span>EEG frequency bands</span><small>Delta · Theta · Alpha · Beta · Gamma</small></article>
+        <article><strong>32</strong><span>Channel capacity</span><small>Maximum channels supported by analyzer</small></article>
+        <article><strong>01</strong><span>Research workflow</span><small><Link href="/research">Source-linked EEG review ↗</Link></small></article>
       </section>
 
       <section id="workspaces" className={styles.section}>
