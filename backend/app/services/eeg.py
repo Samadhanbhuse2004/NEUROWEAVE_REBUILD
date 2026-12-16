@@ -256,6 +256,28 @@ def analyze_eeg_csv(
         header: re.sub(r"[^a-z0-9]", "", header.lower())
         for header in headers
     }
+
+    # Feature-summary datasets are not continuous voltage waveforms. Treating
+    # their powers/entropy/mobility columns as channels would produce false PSDs.
+    precomputed_feature_names = {
+        "deltapower",
+        "thetapower",
+        "alphapower",
+        "betapower",
+        "gammapower",
+        "spectralentropy",
+        "hjorthmobility",
+        "hjorthcomplexity",
+    }
+    precomputed_feature_columns = [
+        header for header in headers
+        if normalized_headers[header] in precomputed_feature_names
+    ]
+    if len(precomputed_feature_columns) >= 3:
+        raise ValueError(
+            "CSV appears to contain precomputed EEG features rather than continuous waveform samples. "
+            "Upload raw time-series data with one numeric column per channel."
+        )
     ignored_columns = [
         header for header in headers
         if normalized_headers[header] in NON_SIGNAL_COLUMNS

@@ -1,6 +1,7 @@
 import io
 import math
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -180,6 +181,40 @@ class EegAnalysisApiTests(unittest.TestCase):
         self.assertGreater(analysis["channels"][2]["bands"]["alpha"]["relative_percent"], 90.0)
         self.assertTrue(all(channel["quality_metrics"] for channel in analysis["channels"]))
         self.assertTrue(all(len(channel["preview_values"]) <= 600 for channel in analysis["channels"]))
+
+    def test_api_analyzes_published_synthetic_waveform_sample(self):
+        sample_path = (
+            Path(__file__).resolve().parents[2]
+            / "frontend" / "public" / "neuroweave_synthetic_eeg.csv"
+        )
+        response = self.request_analysis(
+            filename="neuroweave_synthetic_eeg.csv",
+            content=sample_path.read_bytes(),
+            sample_rate="256",
+        )
+        self.assertEqual(response.status_code, 200)
+        analysis = response.json()["analysis"]
+        self.assertEqual(analysis["sample_rate_hz"], 256)
+        self.assertEqual(analysis["sample_count"], 1024)
+        self.assertEqual(analysis["duration_seconds"], 4.0)
+        self.assertEqual(analysis["channel_count"], 3)
+        self.assertEqual(
+            [channel["name"] for channel in analysis["channels"]],
+            ["Fp1_uV", "Fp2_uV", "C3_uV"],
+        )
+
+    def test_api_rejects_published_precomputed_feature_sample(self):
+        sample_path = (
+            Path(__file__).resolve().parents[2]
+            / "frontend" / "public" / "research-lab" / "sample_eeg_features.csv"
+        )
+        response = self.request_analysis(
+            filename="sample_eeg_features.csv",
+            content=sample_path.read_bytes(),
+            sample_rate="256",
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("precomputed EEG features", response.text)
 
     def test_api_returns_applied_filter_settings(self):
         response = self.client.post(
