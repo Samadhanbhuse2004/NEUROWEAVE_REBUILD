@@ -37,6 +37,7 @@ type EegAnalysis = {
   frequency_resolution_hz: number;
   channels: ChannelResult[];
   notes: string[];
+  ignored_columns?: string[];
   source_format?: string;
   annotation_count?: number;
   filter_settings?: { highpass_hz: number | null; lowpass_hz: number | null; notch_hz: number | null };
@@ -109,18 +110,21 @@ function toAnalysisCsv(filename: string, analysis: EegAnalysis) {
 
 
 
-function signalPath(values: number[]) {
+function signalPath(
+  values: number[],
+  top: number,
+  height: number,
+  left: number,
+  width: number,
+  fullMin: number,
+  fullMax: number,
+) {
   if (!values.length) return '';
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = Math.max(max - min, Number.EPSILON);
-  const left = 8;
-  const width = 884;
-  const top = 10;
-  const height = 160;
+  const span = Math.max(fullMax - fullMin, Number.EPSILON);
   return values.map((value, index) => {
     const x = left + (index / Math.max(values.length - 1, 1)) * width;
-    const y = top + (1 - (value - min) / span) * height;
+    const normalized = (value - fullMin) / span;
+    const y = top + height * 0.14 + (1 - normalized) * height * 0.72;
     return (index === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
   }).join(' ');
 }
@@ -136,6 +140,8 @@ export default function EegCsvAnalyzer() {
   const [lowpassHz, setLowpassHz] = useState('0');
   const [notchHz, setNotchHz] = useState('0');
   const [selectedChannel, setSelectedChannel] = useState('');
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [autoFocus, setAutoFocus] = useState(false);
   const [playbackPlaying, setPlaybackPlaying] = useState(true);
   const [playbackPosition, setPlaybackPosition] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -154,17 +160,30 @@ export default function EegCsvAnalyzer() {
     if (!playbackPlaying || !analysis || analysis.duration_seconds <= 0) return;
     const timer = window.setInterval(() => {
       setPlaybackPosition(current =>
-        Math.min(analysis.duration_seconds, current + 0.1)
+        Math.min(analysis.duration_seconds, current + 0.1 * playbackSpeed)
       );
     }, 100);
     return () => window.clearInterval(timer);
-  }, [playbackPlaying, analysis]);
+  }, [playbackPlaying, analysis, playbackSpeed]);
 
   useEffect(() => {
     if (analysis && playbackPosition >= analysis.duration_seconds) {
       setPlaybackPlaying(false);
     }
   }, [analysis, playbackPosition]);
+
+  // Optional focus scanning: all channels remain visible and synchronized;
+  // only the highlighted channel and its detail panels advance automatically.
+  useEffect(() => {
+    if (!autoFocus || !playbackPlaying || !analysis || analysis.channels.length < 2) return;
+    const timer = window.setInterval(() => {
+      setSelectedChannel(current => {
+        const currentIndex = Math.max(0, analysis.channels.findIndex(channel => channel.name === current));
+        return analysis.channels[(currentIndex + 1) % analysis.channels.length].name;
+      });
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [autoFocus, playbackPlaying, analysis]);
 
   useEffect(() => {
     if (!apiBase) {
@@ -452,6 +471,9 @@ export default function EegCsvAnalyzer() {
           {typeof analysis.annotation_count === 'number' && (
             <p className={styles.methodNote}>EDF+ annotations detected: {analysis.annotation_count}. Annotation text is not exposed.</p>
           )}
+          {analysis.ignored_columns?.length ? (
+            <p className={styles.methodNote}>Non-signal CSV columns excluded from EEG calculations: {analysis.ignored_columns.join(', ')}. Rename a column first if it is actually an EEG electrode.</p>
+          ) : null}
 
           {(() => {
             const activeChannel = analysis.channels.find(channel => channel.name === selectedChannel) ?? analysis.channels[0];
@@ -462,7 +484,7 @@ export default function EegCsvAnalyzer() {
               resolvable: Boolean(activeChannel.bands[band]?.resolvable),
             }));
             const quality = activeChannel.quality_metrics;
-            const previewValues = activeChannel.preview_values ?? [];
+            const channelsWithPreview = analysis.channels.filter(channel => (channel.preview_values?.length ?? 0) > 0);
             const duration = Math.max(analysis.duration_seconds, 0.001);
             const visibleDuration = Math.min(
               duration,
@@ -473,17 +495,19 @@ export default function EegCsvAnalyzer() {
               Math.min(duration - visibleDuration, playbackPosition - visibleDuration / 2),
             );
             const windowEnd = Math.min(duration, windowStart + visibleDuration);
-            const lastSampleIndex = Math.max(previewValues.length - 1, 1);
+            const previewCount = channelsWithPreview[0]?.preview_values?.length ?? 0;
+            const lastSampleIndex = Math.max(previewCount - 1, 1);
             const sampleStart = Math.floor((windowStart / duration) * lastSampleIndex);
             const sampleEnd = Math.min(
-              previewValues.length,
+              previewCount,
               Math.max(sampleStart + 2, Math.ceil((windowEnd / duration) * lastSampleIndex) + 1),
             );
-            const visibleValues = previewValues.slice(sampleStart, sampleEnd);
-            const cursorX = Math.max(
+            const cursorX = 70 + Math.max(
               0,
-              Math.min(900, ((playbackPosition - windowStart) / visibleDuration) * 900),
-            );
+              Math.min(1, (playbackPosition - windowStart) / visibleDuration),
+            ) * 820;
+            const laneHeight = 78;
+            const chartHeight = Math.max(laneHeight, channelsWithPreview.length * laneHeight);
             return (
               <div className={styles.visuals}>
                 <section className={styles.visualCard}>
@@ -491,14 +515,14 @@ export default function EegCsvAnalyzer() {
                     <div><span className={styles.eyebrow}>RECORDED SIGNAL</span><h3>EEG waveform preview</h3></div>
                     <span>{analysis.duration_seconds.toFixed(2)} s · {activeChannel.signal_units || 'source units'}</span>
                   </div>
-                  <div className={styles.channelPicker} aria-label="Select EEG channel">
+                  <div className={styles.channelPicker} aria-label="Select focused EEG channel">
                     {analysis.channels.map(channel => (
                       <button key={channel.name} type="button" className={channel.name === activeChannel.name ? styles.channelActive : styles.channelButton} onClick={() => setSelectedChannel(channel.name)} aria-pressed={channel.name === activeChannel.name}>
                         {channel.name}
                       </button>
                     ))}
                   </div>
-                  {activeChannel.preview_values?.length ? (
+                  {channelsWithPreview.length ? (
                     <>
                     <div className={styles.playbackControls}>
                       <div className={styles.playbackStatus}>
@@ -529,6 +553,25 @@ export default function EegCsvAnalyzer() {
                           aria-label="Rewind waveform by five seconds"
                         >
                           <Rewind size={13} /> Rewind 5s
+                        </button>
+                        <label className={styles.speedControl}>
+                          <span>Speed</span>
+                          <select value={playbackSpeed} onChange={event => setPlaybackSpeed(Number(event.target.value))} aria-label="Playback speed">
+                            <option value={0.25}>0.25×</option>
+                            <option value={0.5}>0.5×</option>
+                            <option value={1}>1×</option>
+                            <option value={2}>2×</option>
+                            <option value={4}>4×</option>
+                          </select>
+                        </label>
+                        <button
+                          type="button"
+                          className={`${styles.playbackButton} ${autoFocus ? styles.playbackButtonSelected : ''}`}
+                          onClick={() => setAutoFocus(current => !current)}
+                          aria-pressed={autoFocus}
+                          aria-label="Toggle automatic channel focus"
+                        >
+                          Auto-focus {autoFocus ? 'On' : 'Off'}
                         </button>
                         <button
                           type="button"
@@ -575,18 +618,42 @@ export default function EegCsvAnalyzer() {
                       </label>
                       <span className={styles.zoomLabel}>Zoom {zoomLevel}×</span>
                     </div>
-                    <div className={styles.waveform}>
-                      <svg viewBox="0 0 900 180" role="img" aria-label={'Recorded EEG waveform preview for ' + activeChannel.name}>
-                        {[30, 70, 110, 150].map(y => <line key={y} x1="0" x2="900" y1={y} y2={y} className={styles.waveGrid} />)}
-                        <path d={signalPath(visibleValues)} className={styles.waveLine} />
-                        <line x1={cursorX} x2={cursorX} y1="0" y2="180" className={styles.playbackCursor} />
+                    <div className={styles.multiWaveform}>
+                      <svg
+                        viewBox={`0 0 900 ${chartHeight}`}
+                        style={{ height: `${chartHeight}px` }}
+                        preserveAspectRatio="none"
+                        role="img"
+                        aria-label={`Synchronized EEG waveform preview for ${channelsWithPreview.length} channels`}
+                      >
+                        {channelsWithPreview.map((channel, index) => {
+                          const values = channel.preview_values ?? [];
+                          const visibleValues = values.slice(sampleStart, sampleEnd);
+                          const channelMin = Math.min(...values);
+                          const channelMax = Math.max(...values);
+                          const laneTop = index * laneHeight;
+                          const focused = channel.name === activeChannel.name;
+                          return (
+                            <g key={channel.name}>
+                              <rect x="0" y={laneTop} width="900" height={laneHeight} className={focused ? styles.channelLaneFocused : styles.channelLane} />
+                              <line x1="70" x2="890" y1={laneTop + laneHeight - 1} y2={laneTop + laneHeight - 1} className={styles.waveGrid} />
+                              <text x="10" y={laneTop + 42} className={focused ? styles.channelLaneLabelFocused : styles.channelLaneLabel}>{channel.name}</text>
+                              <path
+                                d={signalPath(visibleValues, laneTop + 5, laneHeight - 10, 70, 820, channelMin, channelMax)}
+                                className={focused ? styles.channelTraceFocused : styles.channelTrace}
+                              />
+                            </g>
+                          );
+                        })}
+                        <line x1={cursorX} x2={cursorX} y1="0" y2={chartHeight} className={styles.playbackCursor} />
                       </svg>
-                      <div className={styles.waveLabels}>
-                        <span>{windowStart.toFixed(2)} s</span>
-                        <span>{((windowStart + windowEnd) / 2).toFixed(2)} s</span>
-                        <span>{windowEnd.toFixed(2)} s</span>
-                      </div>
                     </div>
+                    <div className={styles.waveLabels}>
+                      <span>{windowStart.toFixed(2)} s</span>
+                      <span>{((windowStart + windowEnd) / 2).toFixed(2)} s</span>
+                      <span>{windowEnd.toFixed(2)} s</span>
+                    </div>
+                    <p className={styles.channelLegend}>All {channelsWithPreview.length} channel traces share one timeline and playback cursor. Select a channel above to inspect its metrics; each trace uses its own relative vertical scale.</p>
                     </>
                   ) : (
                     <p className={styles.methodNote}>Waveform preview is not available for this result.</p>
@@ -595,7 +662,7 @@ export default function EegCsvAnalyzer() {
 
                 <div className={styles.visualRow}>
                   <section className={styles.visualCard}>
-                    <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SPECTRAL SUMMARY</span><h3>Relative band power</h3></div><span>relative %</span></div>
+                    <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SPECTRAL SUMMARY</span><h3>Relative band power · {activeChannel.name}</h3></div><span>relative %</span></div>
                     <div className={styles.bandBars}>
                       {bands.map(band => (
                         <div className={styles.bandRow} key={band.name}>
@@ -609,7 +676,7 @@ export default function EegCsvAnalyzer() {
                   </section>
 
                   <section className={styles.visualCard}>
-                    <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SIGNAL QUALITY</span><h3>Artifact screening heuristics</h3></div><span>{activeChannel.quality_flags.length ? activeChannel.quality_flags.length + ' flag(s)' : 'No simple flags'}</span></div>
+                    <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SIGNAL QUALITY</span><h3>Artifact screening · {activeChannel.name}</h3></div><span>{activeChannel.quality_flags.length ? activeChannel.quality_flags.length + ' flag(s)' : 'No simple flags'}</span></div>
                     <div className={styles.qualityMetrics}>
                       <div><small>ROBUST OUTLIER SAMPLES</small><b>{quality?.outlier_sample_percent?.toFixed(2) ?? '0.00'}%</b></div>
                       <div><small>FLATLINE WINDOWS</small><b>{quality?.flatline_window_percent?.toFixed(2) ?? '0.00'}%</b></div>
