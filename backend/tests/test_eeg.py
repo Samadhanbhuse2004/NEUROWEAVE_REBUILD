@@ -35,7 +35,7 @@ class EegCsvAnalysisTests(unittest.TestCase):
                 f"{math.sin(2 * math.pi * 6 * time_s):.8f},"
                 f"{index % 2}"
             )
-        result = analyze_eeg_csv(("\\n".join(lines) + "\\n").encode(), 256)
+        result = analyze_eeg_csv(("\n".join(lines) + "\n").encode(), 256)
         self.assertEqual(result["channel_count"], 2)
         self.assertEqual([channel["name"] for channel in result["channels"]], ["X1", "X2"])
         self.assertEqual(result["ignored_columns"], ["y"])
