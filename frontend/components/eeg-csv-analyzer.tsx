@@ -1,6 +1,7 @@
 'use client';
 
 import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
+import Link from 'next/link';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Pause, Play, Rewind, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
@@ -374,6 +375,7 @@ function humanizeFlag(flag: string) {
 export default function EegCsvAnalyzer() {
   const [file, setFile] = useState<File | null>(null);
   const [isBuiltInSample, setIsBuiltInSample] = useState(false);
+  const [uploadConsent, setUploadConsent] = useState(false);
   const demoStartedRef = useRef(false);
   const [sampleRate, setSampleRate] = useState('256');
   const [highpassHz, setHighpassHz] = useState('0');
@@ -512,6 +514,10 @@ export default function EegCsvAnalyzer() {
       setError('Choose an EEG recording file first.');
       return;
     }
+    if (!isBuiltInSample && !uploadConsent) {
+      setError('Confirm that this is synthetic or de-identified EEG research data that you are authorised to process.');
+      return;
+    }
     const lowerName = file.name.toLowerCase();
     const extension = lowerName.split('.').pop();
     const isCsv = extension === 'csv';
@@ -562,6 +568,7 @@ export default function EegCsvAnalyzer() {
       const csrf = (await csrfResponse.json()) as CsrfResponse;
       const body = new FormData();
       body.append('file', file);
+      body.append('data_consent', 'true');
       if (isCsv || (isMat && sampleRate.trim())) body.append('sample_rate_hz', String(parsedRate));
       if (highpass > 0) body.append('highpass_hz', String(highpass));
       if (lowpass > 0) body.append('lowpass_hz', String(lowpass));
@@ -622,6 +629,7 @@ export default function EegCsvAnalyzer() {
               const nextFile = event.target.files?.[0] ?? null;
               setFile(nextFile);
               setIsBuiltInSample(false);
+              setUploadConsent(false);
               if (nextFile?.name.toLowerCase().endsWith('.mat')) setSampleRate('');
               else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
               setAnalysis(null);
@@ -634,6 +642,21 @@ export default function EegCsvAnalyzer() {
           />
           <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'CSV, EDF/EDF+, BrainVision ZIP, BDF, SET, FIF/FIF.GZ or MAT · up to 20 MB'}</small>
         </label>
+
+        {file && !isBuiltInSample && (
+          <label className={styles.consentRow}>
+            <input
+              type="checkbox"
+              checked={uploadConsent}
+              onChange={event => setUploadConsent(event.target.checked)}
+              aria-describedby="eeg-data-consent-copy"
+            />
+            <span id="eeg-data-consent-copy">
+              <b>Data-use acknowledgement required</b>
+              I confirm this is synthetic or de-identified EEG research data, I have permission to process it, and I will not upload identifiable patient information. The selected file is sent to the research API for temporary analysis and is not saved to the Vault. Read the <Link href="/privacy">Privacy &amp; Data Use Notice</Link>.
+            </span>
+          </label>
+        )}
 
         {(!file || file.name.toLowerCase().endsWith('.csv') || file.name.toLowerCase().endsWith('.mat')) ? (
           <label className={styles.rateField}>
@@ -1054,7 +1077,7 @@ export default function EegCsvAnalyzer() {
       )}
 
       <p className={styles.disclaimer}>
-        Research signal summaries only. CSV values retain their input units; MNE converts EDF EEG values to volts and band powers to V². Estimates depend on montage, reference, filtering, artifacts and recording conditions. They are not a diagnosis or seizure prediction.
+        Educational prototype · Not a medical device · Not for diagnosis. Research signal summaries only. CSV values retain their input units; MNE converts EDF EEG values to volts and band powers to V². Estimates depend on montage, reference, filtering, artifacts and recording conditions. They are not a diagnosis or seizure prediction.
       </p>
     </section>
   );
