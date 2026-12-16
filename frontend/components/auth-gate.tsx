@@ -19,7 +19,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   // Analyzer and learning pages are public; uploads and Vault actions still require a valid API session.
   const isPublic = normalizedPath === '/' || normalizedPath === '/account' || normalizedPath === '/team'
-    || normalizedPath === '/eeg' || normalizedPath === '/research' || normalizedPath === '/workspaces' || normalizedPath.startsWith('/awareness');
+    || normalizedPath === '/eeg' || normalizedPath === '/research' || normalizedPath === '/workspaces'
+    || normalizedPath === '/privacy' || normalizedPath === '/terms' || normalizedPath === '/contact' || normalizedPath === '/roadmap'
+    || normalizedPath.startsWith('/awareness');
 
   useEffect(() => {
     if (isPublic) return;
