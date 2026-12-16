@@ -1,0 +1,30 @@
+name: NEUROWEAVE Backup Script Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/backup-script-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/backup-script-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  shell-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate backup and restore shell syntax
+        run: |
+          set -euo pipefail
+          bash -n scripts/backup-postgres-encrypted.sh
+          bash -n scripts/restore-postgres-encrypted.sh
+          echo "Encrypted PostgreSQL backup and restore scripts passed bash syntax checks."
