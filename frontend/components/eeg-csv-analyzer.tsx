@@ -1002,12 +1002,10 @@ export default function EegCsvAnalyzer() {
                     </div>
                     {activeChannel.quality_flags.length ? (
                       <div className={styles.flagList}>{activeChannel.quality_flags.map(flag => <span key={flag}>{humanizeFlag(flag)}</span>)}</div>
+                    ) : quality ? (
+                      <p className={styles.filterHelp}>No simple heuristic flags detected. This does not certify the recording as artefact-free.</p>
                     ) : (
-                      {quality ? (
-                        <p className={styles.filterHelp}>No simple heuristic flags detected. This does not certify the recording as artefact-free.</p>
-                      ) : (
-                        <p className={styles.filterHelp}>Quality heuristics were not run for this browser-only synthetic demonstration.</p>
-                      )}
+                      <p className={styles.filterHelp}>Quality heuristics were not run for this browser-only synthetic demonstration.</p>
                     )}
                   </section>
                 </div>
