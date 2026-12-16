@@ -76,13 +76,14 @@ export default function UserGuidePage() {
         <p className={styles.sectionIntro}>Accepts CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET and MATLAB MAT recordings. The analyzer processes one selected input temporarily; it does not save the source to the Vault.</p>
         <ol className={styles.steps}>
           <li>Open <b>EEG Signal Lab</b>. Select <b>Load Sample EEG</b> in EEG Sample Preview for a local generated waveform, a transparent heuristic score and CSV exports. The existing full analyzer remains a separate backend workflow and requires a signed-in Researcher.</li>
-          <li>Select one supported file. The hosted UI currently applies a 20 MB upload limit. A BrainVision ZIP should contain one recording bundle.</li>
+          <li>Manual file selection is enabled only after the API confirms a completed Researcher session. Confirm the data-use acknowledgement: use synthetic or de-identified research data only, and upload only files you are authorised to process. The API checks the acknowledgement too. The hosted UI applies a 20 MB upload limit. A BrainVision ZIP should contain one recording bundle.</li>
           <li>For CSV, enter its sampling rate in Hz (2–4096). A 256 Hz recording means 256 samples per second. Other supported formats normally carry their sampling information in their headers.</li>
           <li>Optional high-pass, low-pass and notch filters can be configured. Use 0 to disable each one; high-pass must be lower than low-pass when both are active.</li>
-          <li>Select <b>Analyze</b>, then review signal preview, channel statistics, spectral-band summaries, quality flags and processing notes.</li>
+          <li>Select <b>Analyze</b>, then review signal preview, channel statistics, channel-wise band-power comparison, English/Hindi/Marathi band notes, methodology/limitations, quality flags and processing notes.</li>
           <li>Use the result export control when you need a CSV copy of the calculated research summary.</li>
         </ol>
         <div className={styles.example}><b>CSV example (synthetic only)</b><pre>{'time_s,Fp1,Fp2\n0.0000,0.12,0.08\n0.0039,0.15,0.11\n0.0078,0.10,0.09'}</pre><p>Set sampling rate to 256 Hz. The results show per-channel mean, standard deviation, peak-to-peak amplitude, signal quality heuristics and Welch PSD summaries for delta (0.5–4 Hz), theta (4–8 Hz), alpha (8–13 Hz), beta (13–30 Hz) and gamma (30–45 Hz), when resolvable.</p></div>
+        <div className={styles.caution}>Never upload identifiable patient data. Email ownership verification and password reset are not available. Read the Privacy &amp; Data Use Notice before account creation or manual EEG processing. <Link href="/privacy" className={styles.inlineLink}>Open Privacy Notice</Link>.</div>
         <div className={styles.caution}>The Overview waveform is synthetic. Analyzer outputs are technical summaries, not epilepsy diagnosis, seizure prediction, a normal/abnormal clinical conclusion or confirmation of electrode quality.</div>
       </section>
 
