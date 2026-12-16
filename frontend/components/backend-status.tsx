@@ -1,6 +1,6 @@
 'use client';
 
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 import { useEffect, useState } from 'react';
 import styles from './backend-status.module.css';
 
@@ -23,11 +23,11 @@ export default function BackendStatus() {
     }
 
     const controller = new AbortController();
-    fetch(apiBase + '/health', {
+    fetchWithTimeout(apiBase + '/health', {
       credentials: 'include',
       signal: controller.signal,
       cache: 'no-store',
-    })
+    }, 12000)
       .then(response => {
         if (!response.ok) throw new Error('Health check failed');
         return response.json() as Promise<Health>;
