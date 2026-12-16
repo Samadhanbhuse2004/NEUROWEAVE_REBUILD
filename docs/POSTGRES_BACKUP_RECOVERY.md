@@ -94,7 +94,7 @@ bash scripts/backup-postgres-encrypted.sh
 
 # Restore into a NEW, EMPTY test database (for example, a new Neon project).
 export TARGET_DATABASE_URL='postgresql://...new-empty-target...?sslmode=require'
-bash scripts/restore-postgres-encrypted.sh ./neuroweave-backups/neuroweave-YYYYMMDDTHHMMSSZ.dump.age
+bash scripts/restore-postgres-encrypted.sh $HOME/neuroweave-backups/neuroweave-YYYYMMDDTHHMMSSZ.dump.age
 ```
 
 The backup script creates a PostgreSQL 18 custom-format dump, encrypts it with an `age` passphrase, decrypts a temporary verification copy, verifies the PostgreSQL archive and writes a SHA-256 checksum. It removes temporary plaintext files on exit. The restore script verifies the checksum, decrypts the backup, refuses to restore if the target public schema already contains tables, restores into that empty target and confirms `public.users` exists. It never points the restore at Render unless you explicitly set that URL as the target, so use a separate empty test database for the first restore drill.
