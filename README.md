@@ -49,7 +49,7 @@ Passwords are hashed; sessions are stored server-side and cookies are HTTP-only.
 - Backend: FastAPI on Render.
 - Database: PostgreSQL.
 - GitHub Actions validates frontend typechecking/build and backend dependency audit, unit tests, Docker build and health smoke test.
-- The encrypted PostgreSQL backup workflow supports a 90-day encrypted GitHub Actions artifact fallback using only the database URL and encryption passphrase secrets, or private S3-compatible object storage such as Cloudflare R2 for longer retention. It verifies the downloaded ciphertext and restores it into disposable PostgreSQL; a green production smoke test is not evidence of a database backup.
+- The encrypted PostgreSQL backup workflow supports a 7-day encrypted GitHub Actions artifact fallback using only the database URL and encryption passphrase secrets, or private S3-compatible object storage such as Cloudflare R2 for longer retention. It verifies the downloaded ciphertext and restores it into disposable PostgreSQL; a green production smoke test is not evidence of a database backup.
 - Database expiry, encrypted backup setup, and restore-test instructions: [PostgreSQL recovery runbook](docs/POSTGRES_BACKUP_RECOVERY.md).
 
 The repository feature branch must pass CI and be reviewed before merging to `main`. A successful CI build does not prove that the connected Production deployment, database, cookies or external services are healthy. Verify the live site and API after release.

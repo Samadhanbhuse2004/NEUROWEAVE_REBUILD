@@ -53,7 +53,7 @@ Only these two GitHub Actions repository secrets are required:
 | `NEUROWEAVE_DATABASE_URL` | Render **External Database URL**, including `sslmode=require`. Use the external URL because the GitHub-hosted runner is outside Render's private network. |
 | `BACKUP_ENCRYPTION_PASSPHRASE` | A unique high-entropy passphrase of at least 32 characters. Keep a recovery copy in a password manager or offline vault. |
 
-The encrypted artifact is retained for **90 days**. This gives a no-extra-account fallback and is adequate for a student-project short-term recovery window, but it is not a permanent archive. Artifact access is governed by repository read permissions; only the encrypted ciphertext is uploaded. Keep the decryption passphrase private and separate.
+The encrypted artifact is retained for **7 days**. This is a short-term recovery fallback, not a permanent archive. GitHub Free includes only **500 MB of Actions artifact storage**, shared with GitHub Packages; a daily dump kept for a week can still exceed that allowance if the database is large. Monitor the artifact size and keep only encrypted ciphertext in this public repository. Artifact downloads are available to people with repository read access, so never upload a plaintext dump. Keep the decryption passphrase private and separate. For ongoing daily backups or longer retention, prefer the private Cloudflare R2 option below.
 
 ### Choice 2 — Cloudflare R2 private bucket (recommended for longer retention)
 
@@ -76,7 +76,7 @@ Add the following five additional GitHub Actions repository secrets:
 
 Optional repository variable: `BACKUP_S3_PREFIX`, for example `neuroweave/postgres`.
 
-When all five S3 secrets are present, the workflow uses R2. When none are present, it uses the 90-day GitHub artifact fallback. A partially configured S3 set fails visibly rather than silently changing backup destinations.
+When all five S3 secrets are present, the workflow uses R2. When none are present, it uses the 7-day GitHub artifact fallback. A partially configured S3 set fails visibly rather than silently changing backup destinations. Configure an R2 lifecycle expiration rule (for example, 30 or 60 days) so daily backup objects do not accumulate indefinitely and exceed the free 10 GB-month storage allowance.
 
 R2 official documentation:
 - https://developers.cloudflare.com/r2/pricing/
@@ -100,7 +100,7 @@ The scheduled workflow runs daily at 18:30 UTC (00:00 Asia/Kolkata). A failed or
 The workflow restores the downloaded encrypted backup into a disposable PostgreSQL 18 container and checks that `pg_restore` completes and `public.users` exists. It does not modify the production database.
 
 For recovery, keep:
-- the encrypted backup (GitHub artifact for 90 days or R2 according to your bucket retention policy); and
+- the encrypted backup (GitHub artifact for 7 days or R2 according to your bucket lifecycle policy); and
 - the encryption passphrase stored separately.
 
 Perform a manual restore drill periodically into a separate, non-production database. Do not test by restoring over the live database.
