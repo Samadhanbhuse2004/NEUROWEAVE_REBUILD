@@ -161,7 +161,7 @@ class WorkspaceRoleTests(unittest.TestCase):
                 f"{math.sin(2 * math.pi * 10 * time_seconds):.8f},"
                 f"{math.sin(2 * math.pi * 6 * time_seconds):.8f}"
             )
-        csv_content = ("\\n".join(rows) + "\\n").encode("utf-8")
+        csv_content = ("\n".join(rows) + "\n").encode("utf-8")
 
         with patch.object(settings, "enable_eeg_analysis", True):
             response = self.client.post(
