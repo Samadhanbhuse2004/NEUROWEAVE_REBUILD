@@ -12,7 +12,8 @@ export default function Page() {
     <div className="workspace-page">
       <div className="eyebrow">NEUROWEAVE / EEG KNOWLEDGE BASE</div>
       <h1 className="page-title">EEG Research Library</h1>
-      <p className="page-intro">A focused starting point for EEG signal formats, reproducible processing, research datasets and source-aware review.</p>
+      <div className="demo-status"><span className="status-dot" /> PARTLY AVAILABLE · PUBLIC RESOURCES LIVE</div>
+      <p className="page-intro">A focused starting point for EEG signal formats, reproducible processing, research datasets and source-aware review. Private-source Copilot requests require a signed-in account; AI answers are optional and depend on backend model configuration.</p>
       <div className="demo-banner"><ShieldCheck size={16} /><span>Use de-identified EEG research data only. Never upload identifiable patient records. This prototype is not a medical device.</span></div>
       <ResearchCopilot />
       <div className="resource-grid">
