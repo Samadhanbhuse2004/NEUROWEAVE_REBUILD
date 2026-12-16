@@ -1,5 +1,6 @@
 import math
 import unittest
+from pathlib import Path
 
 from app.services.eeg import analyze_eeg_csv
 
@@ -75,6 +76,32 @@ class EegCsvAnalysisTests(unittest.TestCase):
             ]
             self.assertAlmostEqual(sum(resolvable_bands), 100.0, places=2)
         self.assertGreater(result["channels"][2]["bands"]["alpha"]["relative_percent"], 90.0)
+
+    def test_analyzes_published_synthetic_waveform_sample(self):
+        sample_path = (
+            Path(__file__).resolve().parents[2]
+            / "frontend" / "public" / "neuroweave_synthetic_eeg.csv"
+        )
+        result = analyze_eeg_csv(sample_path.read_bytes(), 256)
+
+        self.assertEqual(result["sample_rate_hz"], 256)
+        self.assertEqual(result["sample_count"], 1024)
+        self.assertEqual(result["duration_seconds"], 4.0)
+        self.assertEqual(result["channel_count"], 3)
+        self.assertEqual(
+            [channel["name"] for channel in result["channels"]],
+            ["Fp1_uV", "Fp2_uV", "C3_uV"],
+        )
+        self.assertTrue(all(channel["quality_metrics"] for channel in result["channels"]))
+        self.assertTrue(all("alpha" in channel["bands"] for channel in result["channels"]))
+
+    def test_rejects_published_precomputed_feature_sample_as_waveform(self):
+        sample_path = (
+            Path(__file__).resolve().parents[2]
+            / "frontend" / "public" / "research-lab" / "sample_eeg_features.csv"
+        )
+        with self.assertRaisesRegex(ValueError, "precomputed EEG features"):
+            analyze_eeg_csv(sample_path.read_bytes(), 256)
 
     def test_reports_flatline_as_a_quality_flag(self):
         content = ("Fp1\n" + "\n".join(["0.0"] * 128) + "\n").encode()
