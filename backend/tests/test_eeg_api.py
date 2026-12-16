@@ -143,6 +143,44 @@ class EegAnalysisApiTests(unittest.TestCase):
         self.assertEqual(payload["analysis"]["channel_count"], 2)
         self.assertEqual(payload["storage"], "not_persisted")
 
+    def test_authenticated_16_channel_csv_sample_returns_complete_eeg_results(self):
+        sample_rate = 256
+        samples = 1024
+        frequencies = [3.0, 6.0, 10.0, 20.0]
+        headers = ["sample", "time_s"] + [f"X{index}" for index in range(1, 17)] + ["y"]
+        rows = [",".join(headers)]
+
+        for sample in range(samples):
+            time_s = sample / sample_rate
+            values = [
+                f"{math.sin(2.0 * math.pi * frequencies[index % 4] * time_s):.8f}"
+                for index in range(16)
+            ]
+            rows.append(",".join([
+                str(sample), f"{time_s:.8f}", *values, str((sample // 256) % 2)
+            ]))
+
+        response = self.request_analysis(
+            filename="beed-style-16-channel.csv",
+            content=("\\n".join(rows) + "\\n").encode(),
+            sample_rate="256",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        analysis = payload["analysis"]
+        self.assertEqual(payload["storage"], "not_persisted")
+        self.assertEqual(analysis["source_format"], "CSV")
+        self.assertEqual(analysis["sample_rate_hz"], 256)
+        self.assertEqual(analysis["sample_count"], samples)
+        self.assertEqual(analysis["duration_seconds"], 4.0)
+        self.assertEqual(analysis["channel_count"], 16)
+        self.assertEqual(analysis["ignored_columns"], ["y"])
+        self.assertEqual([channel["name"] for channel in analysis["channels"]], [f"X{i}" for i in range(1, 17)])
+        self.assertGreater(analysis["channels"][2]["bands"]["alpha"]["relative_percent"], 90.0)
+        self.assertTrue(all(channel["quality_metrics"] for channel in analysis["channels"]))
+        self.assertTrue(all(len(channel["preview_values"]) <= 600 for channel in analysis["channels"]))
+
     def test_api_returns_applied_filter_settings(self):
         response = self.client.post(
             "/api/v1/eeg/analyze",
