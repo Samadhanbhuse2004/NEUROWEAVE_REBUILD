@@ -559,7 +559,7 @@ export default function EegCsvAnalyzer() {
       return;
     }
     if (!isBuiltInSample && !uploadConsent) {
-      setError('Confirm that this is synthetic or de-identified EEG research data that you are authorised to process.');
+      setError('Tick the data-use acknowledgement above before running analysis. Use only authorised synthetic or de-identified research EEG; never upload identifiable patient data.');
       return;
     }
     const lowerName = file.name.toLowerCase();
@@ -693,7 +693,12 @@ export default function EegCsvAnalyzer() {
             <input
               type="checkbox"
               checked={uploadConsent}
-              onChange={event => setUploadConsent(event.target.checked)}
+              onChange={event => {
+                const checked = event.target.checked;
+                setUploadConsent(checked);
+                if (checked) setError('');
+              }}
+              required
               aria-describedby="eeg-data-consent-copy"
             />
             <span id="eeg-data-consent-copy">
@@ -723,7 +728,7 @@ export default function EegCsvAnalyzer() {
           </div>
         )}
 
-        <button className={styles.submit} type="submit" disabled={busy || !file || (!isBuiltInSample && accountState !== 'researcher')}>
+        <button className={styles.submit} type="submit" disabled={busy || !file || (!isBuiltInSample && (accountState !== 'researcher' || !uploadConsent))}>
           {busy ? 'Analyzing recording…' : 'Run EEG analysis'}
         </button>
       </form>
