@@ -111,7 +111,7 @@ jobs:
           print("Railway frontend API proxy reaches the healthy production PostgreSQL database.")
           PY
 
-          probe_email="patient-login-smoke-${GITHUB_RUN_ID}@example.invalid"
+          probe_email="patient-login-smoke-${GITHUB_RUN_ID}@gmail.com"
           probe_payload="$(printf '{"email":"%s","password":"not-a-real-smoke-password-123"}' "$probe_email")"
           response_code="$(curl --silent --show-error \
             --connect-timeout 10 --max-time 60 \
