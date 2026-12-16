@@ -37,53 +37,99 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          missing=()
-          for key in \
-            NEUROWEAVE_DATABASE_URL \
-            BACKUP_S3_ENDPOINT_URL \
-            BACKUP_S3_REGION \
-            BACKUP_S3_BUCKET \
-            BACKUP_S3_ACCESS_KEY_ID \
-            BACKUP_S3_SECRET_ACCESS_KEY \
-            BACKUP_ENCRYPTION_PASSPHRASE; do
+          missing_base=()
+          for key in NEUROWEAVE_DATABASE_URL BACKUP_ENCRYPTION_PASSPHRASE; do
             if [[ -z "${!key:-}" ]]; then
-              missing+=("$key")
+              missing_base+=("$key")
             fi
           done
 
-          if (( ${#missing[@]} > 0 )); then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
+          if (( ${#missing_base[@]} > 0 )); then
             {
               echo "## Encrypted database backup NOT RUN"
               echo ""
-              echo "Missing required GitHub Actions secrets: ${missing[*]}"
-              echo "Configure them before relying on automated backups."
+              echo "Missing required GitHub Actions secrets: ${missing_base[*]}"
+              echo "Add the Render external database URL and a strong backup encryption passphrase."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::Postgres backup was not run because required secrets are missing: ${missing[*]}"
+            echo "::error::Postgres backup requires: ${missing_base[*]}"
             exit 1
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Validate backup HTTPS endpoint and encryption passphrase
+          s3_keys=(
+            BACKUP_S3_ENDPOINT_URL
+            BACKUP_S3_REGION
+            BACKUP_S3_BUCKET
+            BACKUP_S3_ACCESS_KEY_ID
+            BACKUP_S3_SECRET_ACCESS_KEY
+          )
+          configured_s3=()
+          missing_s3=()
+          for key in "${s3_keys[@]}"; do
+            if [[ -n "${!key:-}" ]]; then
+              configured_s3+=("$key")
+            else
+              missing_s3+=("$key")
+            fi
+          done
+
+          if (( ${#configured_s3[@]} == 0 )); then
+            mode="github-artifact"
+          elif (( ${#missing_s3[@]} == 0 )); then
+            mode="s3"
+          else
+            {
+              echo "## Encrypted database backup NOT RUN"
+              echo ""
+              echo "S3 backup configuration is incomplete. Missing: ${missing_s3[*]}"
+              echo "Either configure all five S3 secrets or remove the partial S3 configuration to use GitHub artifact storage."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Incomplete S3 backup configuration: ${missing_s3[*]}"
+            exit 1
+          fi
+
+          echo "BACKUP_MODE=$mode" >> "$GITHUB_ENV"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Encrypted database backup"
+            echo ""
+            echo "- Selected target: \`$mode\`"
+            if [[ "$mode" == "github-artifact" ]]; then
+              echo "- Retention: 90 days (GitHub Actions artifact limit)"
+              echo "- No object-storage account or S3 credentials are required."
+            else
+              echo "- Retention: managed by the configured private S3-compatible bucket."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate backup encryption passphrase
         if: steps.configuration.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
           python - <<'PY'
           import os
-          from urllib.parse import urlsplit
-
-          endpoint = urlsplit(os.environ["BACKUP_S3_ENDPOINT_URL"])
-          if endpoint.scheme != "https" or not endpoint.hostname:
-              raise SystemExit("BACKUP_S3_ENDPOINT_URL must be a valid HTTPS endpoint.")
           passphrase = os.environ["BACKUP_ENCRYPTION_PASSPHRASE"]
           if len(passphrase) < 32:
               raise SystemExit("BACKUP_ENCRYPTION_PASSPHRASE must contain at least 32 characters.")
-          print("Backup endpoint uses HTTPS and encryption passphrase length meets the minimum.")
+          print("Backup encryption passphrase meets the minimum length.")
           PY
 
-      - name: Require TLS for the external Postgres connection
+      - name: Validate private S3 backup endpoint
+        if: steps.configuration.outputs.ready == 'true' && steps.configuration.outputs.mode == 's3'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+          endpoint = urlsplit(os.environ["BACKUP_S3_ENDPOINT_URL"])
+          if endpoint.scheme != "https" or not endpoint.hostname:
+              raise SystemExit("BACKUP_S3_ENDPOINT_URL must be a valid HTTPS endpoint.")
+          print("S3-compatible backup endpoint uses HTTPS.")
+          PY
+
+      - name: Require TLS for the database connection
         if: steps.configuration.outputs.ready == 'true'
         shell: bash
         run: |
@@ -98,7 +144,7 @@ jobs:
           sslmodes = parse_qs(parsed.query).get("sslmode", [])
           if not sslmodes or sslmodes[0].lower() != "require":
               raise SystemExit(
-                  "Use the Render EXTERNAL database URL with sslmode=require for this GitHub-hosted backup runner."
+                  "Use the provider external database URL with sslmode=require for this GitHub-hosted backup runner."
               )
           print("PostgreSQL connection URL is valid and requires TLS.")
           PY
@@ -109,7 +155,7 @@ jobs:
           docker pull postgres:18-alpine
           python -m pip install --disable-pip-version-check boto3 cryptography
 
-      - name: Create, verify, and upload encrypted database backup
+      - name: Create and encrypt the PostgreSQL database dump
         if: steps.configuration.outputs.ready == 'true'
         shell: bash
         run: |
@@ -173,8 +219,9 @@ jobs:
           test -s "$workdir/restore-check.list"
           echo "Encrypted Postgres dump created and validated."
 
-          BACKUP_KEY="${BACKUP_S3_PREFIX:-neuroweave/postgres}/$(date -u +'%Y%m%dT%H%M%SZ')-database.dump.enc" \
-            python - <<'PY'
+          if [[ "$BACKUP_MODE" == "s3" ]]; then
+            BACKUP_KEY="${BACKUP_S3_PREFIX:-neuroweave/postgres}/$(date -u +'%Y%m%dT%H%M%SZ')-database.dump.enc" \
+              python - <<'PY'
           import hashlib
           import os
           from pathlib import Path
@@ -224,10 +271,52 @@ jobs:
 
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
               env_file.write(f"BACKUP_KEY={os.environ['BACKUP_KEY']}\n")
+              env_file.write(f"BACKUP_SHA256={checksum}\n")
           print("Encrypted database backup uploaded, downloaded, and checksum-verified.")
           PY
+          else
+            checksum="$(sha256sum "$RUNNER_TEMP/neuroweave-postgres-backup/database.dump.enc" | awk '{print $1}')"
+            {
+              echo "BACKUP_KEY=github-actions-artifact:$GITHUB_RUN_ID"
+              echo "BACKUP_SHA256=$checksum"
+            } >> "$GITHUB_ENV"
+            echo "Encrypted database dump prepared for GitHub Actions artifact storage."
+          fi
 
-      - name: Decrypt the downloaded object-store backup
+      - name: Upload encrypted backup to GitHub Actions artifact storage
+        if: steps.configuration.outputs.ready == 'true' && steps.configuration.outputs.mode == 'github-artifact'
+        uses: actions/upload-artifact@v7
+        with:
+          name: neuroweave-postgres-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/neuroweave-postgres-backup/database.dump.enc
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Download encrypted artifact for the restore drill
+        if: steps.configuration.outputs.ready == 'true' && steps.configuration.outputs.mode == 'github-artifact'
+        uses: actions/download-artifact@v8
+        with:
+          name: neuroweave-postgres-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/neuroweave-postgres-backup/artifact-roundtrip
+
+      - name: Verify downloaded backup checksum
+        if: steps.configuration.outputs.ready == 'true' && steps.configuration.outputs.mode == 'github-artifact'
+        shell: bash
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/neuroweave-postgres-backup"
+          downloaded="$workdir/artifact-roundtrip/database.dump.enc"
+          test -s "$downloaded"
+          actual="$(sha256sum "$downloaded" | awk '{print $1}')"
+          if [[ "$actual" != "$BACKUP_SHA256" ]]; then
+            echo "Downloaded GitHub artifact checksum does not match the encrypted backup." >&2
+            exit 1
+          fi
+          cp "$downloaded" "$workdir/downloaded.dump.enc"
+          echo "Downloaded GitHub artifact checksum verified."
+
+
+      - name: Decrypt the downloaded encrypted backup
         shell: bash
         run: |
           set -euo pipefail
@@ -311,7 +400,9 @@ jobs:
           {
             echo "## Encrypted backup restore test"
             echo ""
-            echo "- Object key: `$BACKUP_KEY`"
+            echo "- Backup reference: `$BACKUP_KEY`"
+            echo "- Backup target: `$BACKUP_MODE`"
+            if [ "$BACKUP_MODE" = "github-artifact" ]; then echo "- Artifact retention: 90 days"; fi
             echo "- Download checksum: verified"
             echo "- Authenticated decryption: verified"
             echo "- Isolated PostgreSQL `pg_restore`: passed"

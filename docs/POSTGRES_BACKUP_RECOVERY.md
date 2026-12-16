@@ -1,69 +1,144 @@
-# NEUROWEAVE PostgreSQL expiry, backup, and restore runbook
+# NEUROWEAVE PostgreSQL expiry, encrypted backup, and migration runbook
 
-This runbook is for the production Render PostgreSQL database used by NEUROWEAVE.
+This runbook covers the Render PostgreSQL database used by NEUROWEAVE. Do not delete or recreate the current database while a backup or migration is in progress.
 
-## 1. Remove the Free-database expiry risk
+## 1. Choose how to remove the 30-day expiry risk
 
-Render Free PostgreSQL databases expire 30 days after creation. An expired database is inaccessible; Render provides a 14-day grace period to upgrade it before deleting the database and its data. Free PostgreSQL does not include managed backups.
+### Option A — Keep Render PostgreSQL and upgrade the database instance
 
-- Open the `neuroweave-db` database in the Render Dashboard.
-- Check the database's expiry date on its Overview page.
-- Upgrade the **database instance itself** to a paid compute plan before the expiry/grace-period deadline. Changing only the workspace plan does not remove Free-instance limits.
-- Confirm that the database shows a paid plan and remains Available.
-- Do not delete/recreate the database as a substitute for upgrading; that risks data loss and a new connection URL.
+Render Free PostgreSQL expires 30 days after creation. After expiry the database is inaccessible; there is a 14-day window to upgrade before Render deletes the database and its data. Free databases do not include managed backups.
 
-Official references:
-- https://render.com/docs/free
-- https://render.com/pricing
-- https://render.com/docs/postgresql-backups
+- In Render, open the `neuroweave-db` database and check its Overview page for the exact expiry date.
+- Upgrade the **database instance itself**, not just the Render workspace plan.
+- Current Render pricing lists paid PostgreSQL starting at US$6/month; confirm the size and price shown in your own dashboard before upgrading.
+- Paid Render PostgreSQL includes managed PITR; the recovery window depends on the workspace plan.
 
-Render's paid PostgreSQL databases have managed point-in-time recovery. The recovery window depends on the Render workspace plan (Hobby: 3 days; Pro or higher: 7 days). Render logical exports are retained for 7 days. Check the current documentation and dashboard before choosing a plan.
+This is the simplest option because the application can keep its existing database host and connection setup.
 
-## 2. Configure encrypted off-site backups
+### Option B — Move to Neon Free (best no-monthly-fee alternative)
 
-The GitHub Actions workflow is `.github/workflows/postgres-backup.yml`. It creates a PostgreSQL custom-format dump, encrypts it with authenticated AES-256-GCM (PBKDF2-SHA256 key derivation), uploads it to an S3-compatible private bucket, downloads it again, and verifies the checksum.
+Neon Free currently includes 1 GB Postgres storage per project, 100 compute-hours per month, and 5 GB public network transfer. Compute automatically scales to zero after five minutes of inactivity. Reaching Free quotas suspends compute until the next billing period or plan change; the documented quota behaviour does not delete stored data. Free history retention is only six hours, so it is not a substitute for daily external backups.
 
-Create a **private S3-compatible bucket** with credentials restricted to that bucket. Use a provider and region you control. Then open:
+- Create a Neon Free project and a new empty database.
+- Keep the current Render database running.
+- First create and verify a complete encrypted backup using Section 2.
+- Export from Render and restore into Neon using the migration commands in Section 5.
+- Verify the restored schema and application sign-in through a separate test deployment or controlled maintenance window.
+- Only then change the Render API service's `DATABASE_URL` to the Neon connection URL and redeploy.
+- Keep the original Render database until the new connection has passed health, login, and data checks. Do not delete it during the migration.
 
-GitHub repository → Settings → Secrets and variables → Actions → New repository secret
+Neon Free plan limits and history retention:
+- https://neon.com/docs/introduction/plans
+- https://neon.com/docs/postgres/backup-restore/history-window
 
-Add these seven secrets (never commit them to source control):
+### Other free options
 
-| GitHub secret | Value |
+- Supabase Free offers 500 MB per project, but may pause projects after a week of low activity and does not include automatic daily database backups.
+- Railway Free includes a 0.5 GB volume and a monthly usage credit; services stop when the credit is exhausted. It is not a guaranteed always-on database.
+
+For this application, Neon Free is the closest no-monthly-fee alternative to Render Free without a fixed 30-day database deletion date. It still needs external encrypted backups and quota monitoring.
+
+## 2. Encrypted backup choices
+
+The GitHub Actions workflow is `.github/workflows/postgres-backup.yml`. It creates a PostgreSQL custom-format dump, encrypts it using authenticated AES-256-GCM with PBKDF2-SHA256 key derivation, downloads the stored ciphertext, decrypts it, and restores it into a disposable PostgreSQL 18 container. The production database is never used as a restore target.
+
+### Choice 1 — GitHub Actions encrypted artifact (no extra storage account)
+
+The workflow now uses this fallback automatically when none of the S3 credentials are configured.
+
+Only these two GitHub Actions repository secrets are required:
+
+| Secret | Value |
 | --- | --- |
-| `NEUROWEAVE_DATABASE_URL` | Render **External Database URL**, with `sslmode=require` in the query string. Do not use the Internal URL from a GitHub-hosted runner. |
-| `BACKUP_S3_ENDPOINT_URL` | S3-compatible provider endpoint URL. |
-| `BACKUP_S3_REGION` | Bucket region (use the provider's exact value). |
-| `BACKUP_S3_BUCKET` | Exact private bucket name. |
-| `BACKUP_S3_ACCESS_KEY_ID` | Bucket-scoped access key ID. |
-| `BACKUP_S3_SECRET_ACCESS_KEY` | Matching bucket-scoped secret access key. |
-| `BACKUP_ENCRYPTION_PASSPHRASE` | A unique, high-entropy passphrase (at least 32 random characters). Save a recovery copy in a trusted password manager/offline vault. If this is lost, encrypted backups cannot be decrypted. |
+| `NEUROWEAVE_DATABASE_URL` | Render **External Database URL**, including `sslmode=require`. Use the external URL because the GitHub-hosted runner is outside Render's private network. |
+| `BACKUP_ENCRYPTION_PASSPHRASE` | A unique high-entropy passphrase of at least 32 characters. Keep a recovery copy in a password manager or offline vault. |
 
-Optional repository variable/secret:
-- `BACKUP_S3_PREFIX`: object prefix, for example `neuroweave/postgres`. If omitted, the workflow uses this default prefix.
+The encrypted artifact is retained for **90 days**. This gives a no-extra-account fallback and is adequate for a student-project short-term recovery window, but it is not a permanent archive. Artifact access is governed by repository read permissions; only the encrypted ciphertext is uploaded. Keep the decryption passphrase private and separate.
 
-Do not send database URLs, object-storage keys, or the encryption passphrase in chat, email, issues, pull requests, or commits. Store the passphrase separately from the encrypted backup bucket.
+### Choice 2 — Cloudflare R2 private bucket (recommended for longer retention)
 
-## 3. Run and verify the backup
+R2 is S3-compatible, so the existing workflow can use it without changing the dump or encryption code. Current R2 Standard free usage includes 10 GB-month storage, 1 million Class A requests, 10 million Class B requests, and free egress each month. Usage above the free allowance can be billed; review the current pricing before enabling it.
 
-1. Open the GitHub Actions tab.
-2. Select **NEUROWEAVE Encrypted Postgres Backup**.
-3. Select **Run workflow** on the `main` branch.
-4. Require a green run. The job must complete the dump, encrypted upload, downloaded-object checksum verification, authenticated decryption, and disposable PostgreSQL restore.
-5. Review the run summary for the encrypted object key and the successful isolated `pg_restore`.
+- Create a private R2 bucket.
+- Create an API token restricted to that bucket's Object Read and Object Write permissions.
+- Use the R2 S3 endpoint shown in the Cloudflare dashboard: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+- Use region `auto`.
 
-The workflow also runs daily at 18:30 UTC (00:00 Asia/Kolkata). A failed or skipped run is **not** a backup.
+Add the following five additional GitHub Actions repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `BACKUP_S3_ENDPOINT_URL` | R2 S3 endpoint URL |
+| `BACKUP_S3_REGION` | `auto` |
+| `BACKUP_S3_BUCKET` | Exact private bucket name |
+| `BACKUP_S3_ACCESS_KEY_ID` | Bucket-scoped access key ID |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | Matching secret access key |
+
+Optional repository variable: `BACKUP_S3_PREFIX`, for example `neuroweave/postgres`.
+
+When all five S3 secrets are present, the workflow uses R2. When none are present, it uses the 90-day GitHub artifact fallback. A partially configured S3 set fails visibly rather than silently changing backup destinations.
+
+R2 official documentation:
+- https://developers.cloudflare.com/r2/pricing/
+- https://developers.cloudflare.com/r2/get-started/s3/
+
+Never commit database URLs, API keys or encryption passphrases to the repository. Do not send them in chat, email, issues, pull requests, or commits.
+
+## 3. Configure and run the backup
+
+1. Open GitHub repository → Settings → Secrets and variables → Actions.
+2. Add the two required secrets from Choice 1. Do not paste their values into source files.
+3. (Optional) Add all five R2 secrets from Choice 2 for longer-retention object storage.
+4. Open Actions → **NEUROWEAVE Encrypted Postgres Backup** → Run workflow on `main`.
+5. Require a green run. It must finish the database dump, authenticated encryption, storage upload, download checksum verification, decryption, and isolated PostgreSQL restore.
+6. Confirm the run summary reports the backup target, backup reference, successful `pg_restore`, and the restored `public.users` table.
+
+The scheduled workflow runs daily at 18:30 UTC (00:00 Asia/Kolkata). A failed or skipped run is **not** a backup. The workflow intentionally fails when either required base secret is missing.
 
 ## 4. What the restore test proves
 
-The workflow restores the downloaded backup into a disposable PostgreSQL 18 container and checks that `pg_restore` completes successfully. It does not modify the production database.
+The workflow restores the downloaded encrypted backup into a disposable PostgreSQL 18 container and checks that `pg_restore` completes and `public.users` exists. It does not modify the production database.
 
-For disaster recovery, keep both:
-- the Render-managed PITR/export recovery path (after moving to a paid database plan); and
-- the encrypted off-site backup, with the passphrase kept separately.
+For recovery, keep:
+- the encrypted backup (GitHub artifact for 90 days or R2 according to your bucket retention policy); and
+- the encryption passphrase stored separately.
 
-Periodically perform a controlled recovery drill into a separate, non-production database before depending on the backup process.
+Perform a manual restore drill periodically into a separate, non-production database. Do not test by restoring over the live database.
 
-## 5. Current known blocker
+## 5. Safe one-time migration from Render to Neon
 
-The workflow intentionally stops before connecting to the database if any required GitHub secret is absent. This prevents a false green status. A successful production smoke test proves current frontend/API/database health, but does **not** prove that a backup exists.
+Only do this after the backup from Section 3 has passed its isolated restore test. Run these commands on your own computer or a trusted environment. Keep both URLs in local environment variables; never paste them into GitHub issues or chat.
+
+```bash
+export RENDER_SOURCE_URL='postgresql://...external-render-url...?sslmode=require'
+export NEON_TARGET_URL='postgresql://...neon-url...?sslmode=require'
+
+# Export the current Render database in PostgreSQL custom format.
+pg_dump --no-owner --no-privileges --format=custom \
+  --dbname="$RENDER_SOURCE_URL" --file=neuroweave-render.dump
+
+# Validate the dump archive before using it.
+pg_restore --list neuroweave-render.dump
+
+# Restore into the new, empty Neon database. Do not add --clean or point this at Render.
+pg_restore --exit-on-error --no-owner --no-privileges \
+  --dbname="$NEON_TARGET_URL" neuroweave-render.dump
+
+# Check that the expected application tables exist.
+psql "$NEON_TARGET_URL" -v ON_ERROR_STOP=1 \
+  -c "SELECT to_regclass('public.users') AS users_table;"
+```
+
+Before switching the hosted API:
+- Check that the expected tables and row counts exist in Neon.
+- Deploy a test backend pointed at Neon and verify `/api/v1/health`, sign-in, sign-out, and a harmless EEG API test.
+- Update the Render API service's `DATABASE_URL` only after the test passes, then redeploy and verify again.
+- Keep the old Render database unchanged until the new environment has been proven stable and a fresh encrypted backup has succeeded.
+
+## Official provider references
+
+- Render Free limits: https://render.com/docs/free
+- Render pricing and paid Postgres: https://render.com/pricing
+- Neon Free limits: https://neon.com/docs/introduction/plans
+- Cloudflare R2 pricing: https://developers.cloudflare.com/r2/pricing/
+- Cloudflare R2 S3 API: https://developers.cloudflare.com/r2/get-started/s3/
