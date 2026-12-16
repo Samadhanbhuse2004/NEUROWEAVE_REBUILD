@@ -29,7 +29,7 @@ function formatBytes(bytes: number) {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
-export default function MedicalVault() {
+export default function MedicalVault({ compact = false }: { compact?: boolean } = {}) {
   const [files, setFiles] = useState<VaultFile[]>([]);
   const [selected, setSelected] = useState<File[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,7 +86,7 @@ export default function MedicalVault() {
     const controller = new AbortController();
     fetchWithTimeout(apiBase + '/health', { credentials: 'include', signal: controller.signal }, 12000)
       .then(response => { if (!response.ok) throw new Error('Health check failed'); return response.json() as Promise<{ status?: string; database?: string; uploads_enabled?: boolean }>; })
-      .then(health => setUploadsEnabled(health.uploads_enabled === true && health.database !== 'unavailable' && health.status !== 'degraded'))
+      .then(health => setUploadsEnabled(health.uploads_enabled === true && health.vault_storage_configured === true && health.database === 'ok' && health.status === 'ok'))
       .catch(() => { if (!controller.signal.aborted) setUploadsEnabled(false); });
     return () => controller.abort();
   }, []);
@@ -202,12 +202,14 @@ export default function MedicalVault() {
       <div className={styles.heading}>
         <div>
           <span className={styles.eyebrow}>AUTHENTICATED · OWNER-SCOPED · PRIVATE STORAGE</span>
-          <h2 id="medical-vault-title">Your private file vault</h2>
-          <p>Upload and manage research files in the backend's private storage. Files are not published to GitHub Pages.</p>
+          <h2 id="medical-vault-title">{compact ? 'Upload to your private Vault' : 'Your private file vault'}</h2>
+          <p>{compact ? 'Choose a supported, de-identified EEG file to save in your private Vault.' : "Upload and manage research files in the backend's private storage. Files are not published to GitHub Pages."}</p>
         </div>
-        <button className={styles.refresh} type="button" onClick={() => void loadFiles()} disabled={loading || busy} aria-label="Refresh vault">
-          <RefreshCw size={14} /> Refresh
-        </button>
+{!compact && (
+          <button className={styles.refresh} type="button" onClick={() => void loadFiles()} disabled={loading || busy} aria-label="Refresh vault">
+            <RefreshCw size={14} /> Refresh
+          </button>
+        )}
       </div>
 
       <BackendStatus />
@@ -238,6 +240,8 @@ export default function MedicalVault() {
       {error && <p className={styles.error} role="alert">{error}</p>}
       {notice && <p className={styles.success} role="status">{notice}</p>}
 
+      {!compact && (
+        <>
       <div className={styles.listHeading}>
         <b>Stored files</b>
         <span>{files.length} items</span>
@@ -287,6 +291,9 @@ export default function MedicalVault() {
       <p className={styles.disclaimer}>
         Stored Vault files are kept separate from temporary EEG analysis. Access is restricted to the signed-in owner for list, download and delete. Do not upload identifiable patient records to this student research prototype. Production use still requires operational security review, encrypted backups, access audit logs and retention policies.
       </p>
+        </>
+      )}
+
     </section>
   );
 }
