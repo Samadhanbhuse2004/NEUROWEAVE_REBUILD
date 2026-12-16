@@ -285,3 +285,78 @@
 @keyframes processingCursor{from{left:0}to{left:100%}}
 @media(max-width:600px){.processingSteps{grid-template-columns:repeat(2,minmax(0,1fr))}.processingHeader{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.liveTrace path,.liveTrace>span{animation:none!important}.liveTrace path{stroke-dasharray:none}}
+
+
+/* Synchronized multi-channel EEG viewer and variable playback speed. */
+.multiWaveform {
+  max-height: 660px;
+  overflow: auto;
+  border: 1px solid #24394c;
+  border-radius: 8px;
+  background: #0b1522;
+  scrollbar-color: #426b70 #0b1522;
+}
+.multiWaveform svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+}
+.channelLane { fill: #0b1522; }
+.channelLaneFocused { fill: #123139; }
+.channelLaneLabel, .channelLaneLabelFocused {
+  fill: #8098aa;
+  font: 10px 'DM Mono', monospace;
+}
+.channelLaneLabelFocused { fill: #c7f0e8; font-weight: 700; }
+.channelTrace, .channelTraceFocused {
+  fill: none;
+  stroke: #4f8e91;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.channelTraceFocused {
+  stroke: #79e6d1;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 2px #70e6d055);
+}
+.channelLegend {
+  margin: 7px 0 0;
+  color: #8298aa;
+  font-size: 8px;
+  line-height: 1.6;
+}
+.speedControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid #344c60;
+  border-radius: 6px;
+  color: #a9c2cf;
+  background: #0d1a28;
+  font: 8px 'DM Mono', monospace;
+}
+.speedControl select {
+  min-height: 25px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #dce8ef;
+  font: 8px 'DM Mono', monospace;
+  cursor: pointer;
+}
+.speedControl option { background: #102436; color: #dce8ef; }
+.playbackButtonSelected {
+  border-color: #80ddcc;
+  background: #19434a;
+  color: #d8fff5;
+}
+@media (max-width: 520px) {
+  .multiWaveform { max-height: 520px; }
+  .multiWaveform svg { min-width: 520px; }
+  .timelineControls { align-items: flex-start; }
+  .speedControl { min-height: 32px; }
+}
