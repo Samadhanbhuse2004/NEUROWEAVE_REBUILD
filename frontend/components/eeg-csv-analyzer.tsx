@@ -112,12 +112,37 @@ function toAnalysisCsv(filename: string, analysis: EegAnalysis) {
 
 
 
-const BAND_GUIDANCE: Array<{name: string; range: string; meaning: string}> = [
-  { name: 'Delta', range: '0.5–4 Hz', meaning: 'Slow activity often seen in deep sleep; interpretation depends on age, state and recording context.' },
-  { name: 'Theta', range: '4–8 Hz', meaning: 'May increase during drowsiness and light sleep; it is not a stand-alone clinical finding.' },
-  { name: 'Alpha', range: '8–13 Hz', meaning: 'Often present during relaxed wakefulness, especially with eyes closed.' },
-  { name: 'Beta', range: '13–30 Hz', meaning: 'Commonly associated with alertness and active mental processing.' },
-  { name: 'Gamma', range: '30–45 Hz', meaning: 'Higher-frequency activity; scalp recordings can also contain muscle artefact in this range.' },
+const BAND_GUIDANCE: Array<{name: string; range: string; english: string; hindi: string; marathi: string}> = [
+  {
+    name: 'Delta', range: '0.5–4 Hz',
+    english: 'Slow activity often seen in deep sleep; context matters.',
+    hindi: 'धीमी गतिविधि, जो अक्सर गहरी नींद में दिखती है; संदर्भ महत्त्वपूर्ण है।',
+    marathi: 'मंद क्रिया, जी अनेकदा गाढ झोपेत दिसते; संदर्भ महत्त्वाचा असतो.',
+  },
+  {
+    name: 'Theta', range: '4–8 Hz',
+    english: 'May increase during drowsiness and light sleep.',
+    hindi: 'ऊँघने और हल्की नींद के दौरान बढ़ सकती है।',
+    marathi: 'गुंगी आणि हलक्या झोपेत वाढू शकते.',
+  },
+  {
+    name: 'Alpha', range: '8–13 Hz',
+    english: 'Often present during relaxed wakefulness, especially eyes closed.',
+    hindi: 'आराम की जागृत अवस्था में, विशेषकर आँखें बंद होने पर, अक्सर दिखती है।',
+    marathi: 'विश्रांतीच्या जागृत अवस्थेत, विशेषतः डोळे मिटल्यावर, अनेकदा दिसते.',
+  },
+  {
+    name: 'Beta', range: '13–30 Hz',
+    english: 'Often associated with alertness and active mental processing.',
+    hindi: 'अक्सर सतर्कता और सक्रिय मानसिक प्रक्रिया से जुड़ी होती है।',
+    marathi: 'अनेकदा जागरूकता आणि सक्रिय मानसिक प्रक्रियेशी संबंधित असते.',
+  },
+  {
+    name: 'Gamma', range: '30–45 Hz',
+    english: 'Higher-frequency activity; scalp recordings can include muscle artefact.',
+    hindi: 'उच्च-आवृत्ति गतिविधि; सिर की सतह के रिकॉर्ड में मांसपेशियों का artefact हो सकता है।',
+    marathi: 'उच्च-वारंवारतेची क्रिया; टाळूवरील नोंदींमध्ये स्नायूंचा artefact असू शकतो.',
+  },
 ];
 
 function analyzeSyntheticCsv(csvText: string): EegAnalysis {
@@ -274,7 +299,7 @@ function createEegPdf(filename: string, analysis: EegAnalysis): Blob {
     };
     text(42, 748, 19, 'NEUROWEAVE - EEG SIGNAL REPORT');
     text(42, 727, 9, 'File: ' + filename);
-    text(42, 712, 9, 'Generated: ' + new Date().toISOString().slice(0, 10) + ' | Method: Welch PSD');
+    text(42, 712, 9, 'Generated UTC: ' + new Date().toISOString() + ' | Method: Welch PSD');
     text(42, 697, 9, 'Sampling rate: ' + analysis.sample_rate_hz + ' Hz | Duration: ' + analysis.duration_seconds.toFixed(2) + ' s | Channels: ' + analysis.channel_count);
     text(42, 682, 8, 'Relative share of resolvable band power; not a diagnosis or clinical interpretation.');
     const start = pageIndex * 3;
@@ -740,7 +765,11 @@ export default function EegCsvAnalyzer() {
               className={styles.exportButton}
               onClick={() => downloadTextFile(
                 safeFileStem(filename) + '_analysis.json',
-                JSON.stringify({ filename, analysis }, null, 2),
+                JSON.stringify({
+                  generated_at_utc: new Date().toISOString(),
+                  source: { file_name: filename, source_format: analysis.source_format || 'unknown' },
+                  analysis,
+                }, null, 2),
                 'application/json;charset=utf-8',
               )}
             >
@@ -995,11 +1024,19 @@ export default function EegCsvAnalyzer() {
                     {BAND_GUIDANCE.map(item => (
                       <article className={styles.bandMeaning} key={item.name}>
                         <b>{item.name} <small>{item.range}</small></b>
-                        <p>{item.meaning}</p>
+                        <p><strong>EN</strong> {item.english}</p>
+                        <p lang="hi"><strong>HI</strong> {item.hindi}</p>
+                        <p lang="mr"><strong>MR</strong> {item.marathi}</p>
                       </article>
                     ))}
                   </div>
-                  <p className={styles.filterHelp}>These are broad educational associations, not rules for interpreting a person. Age, sleep state, electrode montage, reference, medication, artefacts and recording conditions affect EEG spectra. Band power cannot diagnose a condition by itself.</p>
+                  <details className={styles.methodDetails}>
+                    <summary>How was this calculated? / Method &amp; limitations</summary>
+                    <p>{analysis.analysis_method}</p>
+                    <p>Relative band power is calculated by dividing each resolvable band's estimated power by the sum of the resolvable band powers for that channel. The nominal bands are Delta 0.5–4 Hz, Theta 4–8 Hz, Alpha 8–13 Hz, Beta 13–30 Hz and Gamma 30–45 Hz.</p>
+                    <p>The Nyquist frequency is half the sampling rate. Bands above it, and bands without enough frequency bins, are marked N/R. Montage, reference, filters, signal length, age, sleep state and artefacts affect the result. The guest sample uses no backend filter or signal-quality heuristics.</p>
+                  </details>
+                  <p className={styles.filterHelp}>These are broad educational associations, not rules for interpreting a person. Band power cannot diagnose a condition by itself. Educational prototype · not a medical device · not for diagnosis.</p>
                 </section>
 
                 <div className={styles.visualRow}>
