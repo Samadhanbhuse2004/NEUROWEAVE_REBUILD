@@ -18,6 +18,7 @@ API endpoint: `POST /api/v1/eeg/analyze`.
 
 Supported formats:
 - CSV — wide table, one numeric channel per column, sampling rate supplied in the request.
+  Precomputed feature summaries (for example, `delta_power`, `spectral_entropy` and Hjorth metrics) are not waveform inputs and are rejected by the signal analyzer.
 - EDF/EDF+ — sampling rate and channel metadata read from the recording.
 - BrainVision ZIP — one flat `.vhdr/.eeg/.vmrk` triplet.
 - BDF, FIF/FIF.GZ, embedded-data SET and MATLAB MAT — parsed through MNE or format-specific readers.
