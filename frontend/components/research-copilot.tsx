@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 import { Bot, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import styles from './research-copilot.module.css';
 
@@ -68,10 +68,10 @@ export default function ResearchCopilot() {
     }
     setLoadingFiles(true);
     try {
-      const response = await fetch(apiBase + '/uploads', {
+      const response = await fetchWithTimeout(apiBase + '/uploads', {
         credentials: 'include',
         cache: 'no-store',
-      });
+      }, 15000);
       const payload = (await response.json().catch(() => ({}))) as { files?: VaultFile[] } & ApiError;
       if (!response.ok) {
         throw new Error(response.status === 401
@@ -136,16 +136,16 @@ export default function ResearchCopilot() {
 
     setBusy(true);
     try {
-      const csrfResponse = await fetch(apiBase + '/auth/csrf', {
+      const csrfResponse = await fetchWithTimeout(apiBase + '/auth/csrf', {
         credentials: 'include',
         cache: 'no-store',
-      });
+      }, 12000);
       const csrfPayload = (await csrfResponse.json().catch(() => ({}))) as CsrfResponse & ApiError;
       if (!csrfResponse.ok || !csrfPayload.csrf_token) {
         throw new Error(csrfPayload.detail || 'Your session is missing or expired. Sign in again.');
       }
 
-      const response = await fetch(apiBase + '/research/ask', {
+      const response = await fetchWithTimeout(apiBase + '/research/ask', {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -157,7 +157,7 @@ export default function ResearchCopilot() {
           file_ids: selectedIds,
           ...(hasCsv ? { sample_rate_hz: parsedRate } : {}),
         }),
-      });
+      }, 45000);
       const payload = (await response.json().catch(() => ({}))) as CopilotResult & ApiError;
       if (!response.ok) {
         throw new Error(payload.detail || ('Research request failed (HTTP ' + response.status + ').'));
