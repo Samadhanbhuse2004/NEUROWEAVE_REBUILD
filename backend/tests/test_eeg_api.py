@@ -162,7 +162,7 @@ class EegAnalysisApiTests(unittest.TestCase):
 
         response = self.request_analysis(
             filename="beed-style-16-channel.csv",
-            content=("\\n".join(rows) + "\\n").encode(),
+            content=("\n".join(rows) + "\n").encode(),
             sample_rate="256",
         )
 
