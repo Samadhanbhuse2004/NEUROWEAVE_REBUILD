@@ -16,6 +16,7 @@ import styles from './workspaces.module.css';
 
 const patientFeatures = [
   { icon: FolderLock, title: 'Personal record space', detail: 'Keep EEG recordings and related research notes grouped by person and date.' },
+  { icon: Activity, title: 'Temporary EEG analysis', detail: 'Process synthetic or de-identified recordings without saving source files to the Vault.' },
   { icon: Network, title: 'Connected health timeline', detail: 'Keep EEG recordings, analysis runs and source notes in one reviewable timeline.' },
   { icon: FileText, title: 'Plain-language summaries', detail: 'Explain what a source report says, what is missing and what needs clinician review.' },
   { icon: ClipboardCheck, title: 'Shareable review pack', detail: 'Prepare source-linked notes and a doctor-facing summary for discussion.' },
@@ -61,7 +62,7 @@ export default function WorkspacesPage() {
         <article className={styles.card}>
           <div className={styles.cardTop}>
             <span className={styles.iconPatient}><BrainCircuit size={23} /></span>
-            <span className={styles.status}>SCAFFOLD · PRIVATE VAULT STORAGE OFF</span>
+            <span className={styles.status}>PARTLY AVAILABLE · TEMPORARY EEG · VAULT OFF</span>
           </div>
           <p className={styles.cardEyebrow}>01 / PERSONAL HEALTH</p>
           <h2>Patient &amp; Individual</h2>
@@ -78,7 +79,7 @@ export default function WorkspacesPage() {
             ))}
           </div>
           <div className={styles.cardFooter}>
-            <span>Prototype entry: Vault and modality previews</span>
+            <span>Prototype entry: personal workspace and temporary EEG analysis</span>
             <Link href="/patient">Open patient workspace <ArrowRight size={16} /></Link>
           </div>
         </article>
@@ -131,8 +132,8 @@ export default function WorkspacesPage() {
           <p className={styles.kicker}>IMPLEMENTATION STATUS · HONEST ROADMAP</p>
           <h2>What is real today—and what comes next?</h2>
           <p>
-            The repository contains authenticated accounts, owner-scoped Vault APIs and an EEG processing pipeline. The account model distinguishes Patient and Researcher users, and backend checks protect researcher-only lab operations.
-            Hosted private uploads are disabled in the free public deployment.
+            The repository contains authenticated accounts, owner-scoped Vault APIs and an EEG processing pipeline. Patient and Researcher accounts can run temporary, de-identified EEG analysis. Lab Management and the Research Copilot remain Researcher-only.
+            Hosted private Vault uploads are disabled in the free public deployment.
           </p>
           <div className={styles.statusLinks}>
             <Link href="/account">Account foundation <ArrowRight size={15} /></Link>
