@@ -1,6 +1,7 @@
 'use client';
 
 import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
+import Link from 'next/link';
 
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, FileText, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
@@ -202,8 +203,8 @@ export default function MedicalVault({ compact = false }: { compact?: boolean } 
       <div className={styles.heading}>
         <div>
           <span className={styles.eyebrow}>AUTHENTICATED · OWNER-SCOPED · PRIVATE STORAGE</span>
-          <h2 id="medical-vault-title">{compact ? 'Upload to your private Vault' : 'Your private file vault'}</h2>
-          <p>{compact ? 'Choose a supported, de-identified EEG file to save in your private Vault.' : "Upload and manage research files in the backend's private storage. Files are not published to GitHub Pages."}</p>
+          <h2 id="medical-vault-title">{compact ? (uploadsEnabled ? 'Upload to your private Vault' : 'Private Vault uploads unavailable') : 'Your private file vault'}</h2>
+          <p>{compact ? (uploadsEnabled ? 'Choose a supported, de-identified EEG file to save in your private Vault.' : <>Durable private storage is not enabled, so files cannot be saved here. For temporary EEG analysis, open the <Link href="/eeg">EEG Signal Lab</Link>; selected sources are not stored.</>) : "Upload and manage research files in the backend's private storage. Files are not published to GitHub Pages."}</p>
         </div>
 {!compact && (
           <button className={styles.refresh} type="button" onClick={() => void loadFiles()} disabled={loading || busy} aria-label="Refresh vault">
@@ -216,13 +217,13 @@ export default function MedicalVault({ compact = false }: { compact?: boolean } 
       {!uploadsEnabled && (
         <div className={styles.demoNotice} role="status">
           <b>PRIVATE UPLOADS UNAVAILABLE</b>
-          <span>Durable private storage is not enabled in this hosted environment. The sample entries below are illustrative labels only; they are not stored files and cannot be downloaded.</span>
+          <span>Durable private storage is not enabled in this hosted environment. The sample entries below are illustrative labels only; they are not stored files and cannot be downloaded. For temporary analysis, use the <Link href="/eeg">EEG Signal Lab</Link>.</span>
         </div>
       )}
 
       <div className={styles.uploadRow}>
         <label className={styles.fileField}>
-          <span>Select research files</span>
+          <span>{uploadsEnabled ? 'Select research files' : 'File selection disabled until secure storage is ready'}</span>
           <input
             type="file"
             multiple
@@ -230,7 +231,7 @@ export default function MedicalVault({ compact = false }: { compact?: boolean } 
             accept=".csv,.edf,.bdf,.fif,.fif.gz,.set,.mat,.zip"
             onChange={selectFiles}
           />
-          <small>{selected.length ? selected.map(file => file.name).join(', ') : 'EEG recordings only · CSV, EDF, BDF, FIF, SET, MAT and BrainVision ZIP · 20 MB each'}</small>
+          <small>{selected.length ? selected.map(file => file.name).join(', ') : uploadsEnabled ? 'EEG recordings only · CSV, EDF, BDF, FIF, SET, MAT and BrainVision ZIP · 20 MB each' : 'Vault upload is unavailable. Use EEG Signal Lab for temporary analysis without saving the source.'}</small>
         </label>
         <button type="button" className={styles.submit} onClick={() => void uploadSelected()} disabled={busy || selected.length === 0 || !uploadsEnabled}>
           <UploadCloud size={14} /> {busy ? 'Working…' : uploadsEnabled ? 'Upload privately' : 'Uploads unavailable'}
