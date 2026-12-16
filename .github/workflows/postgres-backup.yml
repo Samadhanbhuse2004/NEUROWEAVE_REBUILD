@@ -290,7 +290,7 @@ jobs:
           name: neuroweave-postgres-encrypted-${{ github.run_id }}
           path: ${{ runner.temp }}/neuroweave-postgres-backup/database.dump.enc
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 7
 
       - name: Download encrypted artifact for the restore drill
         if: steps.configuration.outputs.ready == 'true' && steps.configuration.outputs.mode == 'github-artifact'
