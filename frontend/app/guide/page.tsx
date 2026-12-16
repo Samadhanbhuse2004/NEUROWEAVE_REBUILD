@@ -80,7 +80,7 @@ export default function UserGuidePage() {
           <li>For CSV, enter its sampling rate in Hz (2–4096). A 256 Hz recording means 256 samples per second. Other supported formats normally carry their sampling information in their headers.</li>
           <li>Optional high-pass, low-pass and notch filters can be configured. Use 0 to disable each one; high-pass must be lower than low-pass when both are active.</li>
           <li>Select <b>Analyze</b>, then review signal preview, channel statistics, channel-wise band-power comparison, English/Hindi/Marathi band notes, methodology/limitations, quality flags and processing notes.</li>
-          <li>Use the result export control when you need a CSV copy of the calculated research summary.</li>
+          <li>Use Download CSV, Download JSON or Download PDF report. Exports include the analysis summary, source filename, generation timestamp, methodology and non-diagnostic limitations.</li>
         </ol>
         <div className={styles.example}><b>CSV example (synthetic only)</b><pre>{'time_s,Fp1,Fp2\n0.0000,0.12,0.08\n0.0039,0.15,0.11\n0.0078,0.10,0.09'}</pre><p>Set sampling rate to 256 Hz. The results show per-channel mean, standard deviation, peak-to-peak amplitude, signal quality heuristics and Welch PSD summaries for delta (0.5–4 Hz), theta (4–8 Hz), alpha (8–13 Hz), beta (13–30 Hz) and gamma (30–45 Hz), when resolvable.</p></div>
         <div className={styles.caution}>Never upload identifiable patient data. Email ownership verification and password reset are not available. Read the Privacy &amp; Data Use Notice before account creation or manual EEG processing. <Link href="/privacy" className={styles.inlineLink}>Open Privacy Notice</Link>.</div>
