@@ -26,6 +26,15 @@ TIME_COLUMNS = {
     "time", "times", "timestamp", "timestamps", "sample", "samples",
     "sampleindex", "index", "seconds", "sec",
 }
+# Numeric outcome/annotation columns are not physiological EEG channels.
+# The common single-letter `y` label is included because many ML datasets
+# append it beside X1..Xn signal columns.
+NON_SIGNAL_COLUMNS = {
+    "y", "label", "labels", "class", "target", "targetclass", "outcome",
+    "annotation", "annotations", "event", "events", "marker", "markers",
+    "trigger", "triggers", "status", "state", "subject", "subjectid",
+    "trial", "trialid", "recordingid", "patientid", "diagnosis",
+}
 
 
 def _is_numeric_token(value: str | None) -> bool:
@@ -243,9 +252,18 @@ def analyze_eeg_csv(
     if len(rows) < MIN_SAMPLES:
         raise ValueError(f"CSV must contain at least {MIN_SAMPLES} data samples")
 
+    normalized_headers = {
+        header: re.sub(r"[^a-z0-9]", "", header.lower())
+        for header in headers
+    }
+    ignored_columns = [
+        header for header in headers
+        if normalized_headers[header] in NON_SIGNAL_COLUMNS
+    ]
     candidate_headers = [
         header for header in headers
-        if re.sub(r"[^a-z0-9]", "", header.lower()) not in TIME_COLUMNS
+        if normalized_headers[header] not in TIME_COLUMNS
+        and normalized_headers[header] not in NON_SIGNAL_COLUMNS
     ]
     channel_headers: list[str] = []
     for header in candidate_headers:
@@ -292,6 +310,12 @@ def analyze_eeg_csv(
         notes.append(
             f"Sampling rate limits the Nyquist frequency to {nyquist:g} Hz; upper frequency bands may be only partially resolvable."
         )
+    if ignored_columns:
+        notes.append(
+            "Non-signal CSV columns excluded from EEG calculations: "
+            + ", ".join(ignored_columns)
+            + "."
+        )
 
     segment_length = 1 << (min(sample_count, 2048).bit_length() - 1)
     return {
@@ -303,6 +327,7 @@ def analyze_eeg_csv(
         "duration_seconds": round(sample_count / sample_rate_hz, 6),
         "channel_count": len(channels),
         "frequency_resolution_hz": round(sample_rate_hz / segment_length, 6),
+        "ignored_columns": ignored_columns,
         "channels": channels,
         "notes": notes,
     }
