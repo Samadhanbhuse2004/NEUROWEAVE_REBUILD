@@ -57,7 +57,7 @@ class EegCsvAnalysisTests(unittest.TestCase):
             label = str((sample // 256) % 2)
             lines.append(",".join([str(sample), f"{time_s:.8f}", *values, label]))
 
-        result = analyze_eeg_csv(("\\n".join(lines) + "\\n").encode(), sample_rate)
+        result = analyze_eeg_csv(("\n".join(lines) + "\n").encode(), sample_rate)
 
         self.assertEqual(result["sample_rate_hz"], 256)
         self.assertEqual(result["sample_count"], samples)
