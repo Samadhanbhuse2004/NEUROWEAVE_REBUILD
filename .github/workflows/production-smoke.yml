@@ -26,6 +26,7 @@ jobs:
     env:
       FRONTEND_URL: https://neuroweave-rebuild.vercel.app
       API_URL: https://neuroweave-api-vive.onrender.com
+      RAILWAY_FRONTEND_URL: https://neuroweave-frontend-production.up.railway.app
 
     steps:
       - name: Check production frontend
@@ -81,6 +82,50 @@ jobs:
               raise SystemExit(f"Production API health check failed: {failures}")
           print("Production API and PostgreSQL health checks passed.")
           PY
+
+      - name: Verify Railway patient authentication proxy and database
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            --retry 45 --retry-all-errors --retry-delay 10 \
+            --connect-timeout 10 --max-time 60 \
+            "$RAILWAY_FRONTEND_URL/api/v1/health" \
+            --output "$RUNNER_TEMP/neuroweave-railway-health.json"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          payload = json.loads(
+              (Path(os.environ["RUNNER_TEMP"]) / "neuroweave-railway-health.json").read_text()
+          )
+          expected = {"status": "ok", "database": "ok", "service": "neuroweave-api"}
+          failures = {
+              key: {"expected": value, "actual": payload.get(key)}
+              for key, value in expected.items()
+              if payload.get(key) != value
+          }
+          if failures:
+              raise SystemExit(f"Railway frontend API proxy is unhealthy: {failures}")
+          print("Railway frontend API proxy reaches the healthy production PostgreSQL database.")
+          PY
+
+          probe_email="patient-login-smoke-${GITHUB_RUN_ID}@example.invalid"
+          probe_payload="$(printf '{"email":"%s","password":"not-a-real-smoke-password-123"}' "$probe_email")"
+          response_code="$(curl --silent --show-error \
+            --connect-timeout 10 --max-time 60 \
+            --output "$RUNNER_TEMP/neuroweave-login-probe.json" \
+            --write-out '%{http_code}' \
+            --header 'Content-Type: application/json' \
+            --data "$probe_payload" \
+            "$RAILWAY_FRONTEND_URL/api/v1/auth/login")"
+          if [[ "$response_code" != "401" ]]; then
+            cat "$RUNNER_TEMP/neuroweave-login-probe.json" >&2
+            echo "Expected 401 for a deliberately nonexistent smoke-test account; received HTTP $response_code." >&2
+            exit 1
+          fi
+          echo "Railway patient login endpoint reached the database and safely rejected a nonexistent test identity."
 
       - name: Check production API OpenAPI contract
         shell: bash
