@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 import {
   Activity, BrainCircuit, FolderLock,
   BookOpen, Users, LayoutDashboard, UserRound, LayoutGrid, Building2, HeartPulse
@@ -28,7 +28,7 @@ export function Sidebar() {
 
   useEffect(() => {
     let active = true;
-    fetch(API_BASE_URL + '/auth/me', { credentials: 'include', cache: 'no-store' })
+    fetchWithTimeout(API_BASE_URL + '/auth/me', { credentials: 'include', cache: 'no-store' }, 12000)
       .then(response => response.ok ? response.json() : null)
       .then(account => { if (active && (account?.account_type === 'patient' || account?.account_type === 'researcher')) setAccountType(account.account_type); })
       .catch(() => undefined);
