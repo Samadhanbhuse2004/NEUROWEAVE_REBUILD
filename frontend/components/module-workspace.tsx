@@ -48,13 +48,13 @@ export default function ModuleWorkspace(props: Props) {
           <h1 className="page-title">{props.title}</h1>
           <p className="page-intro">{props.description}</p>
         </div>
-        <div className="demo-status"><span className="status-dot" /> PROTOTYPE WORKSPACE</div>
+        <div className="demo-status"><span className="status-dot" /> {isEeg ? "DEMO AVAILABLE · AUTHENTICATED ANALYSIS" : "COMING SOON · HOSTED STORAGE OFF"}</div>
       </div>
 
       <div className="demo-banner">
         <Info size={16} />
         {isEeg ? (
-          <span><b>Research mode:</b> the overview waveform is synthetic. The analyzer processes supported EEG files temporarily; source recordings are not saved to the Vault.</span>
+          <span><b>DEMO AVAILABLE:</b> the bundled synthetic sample runs without login. User-selected EEG recordings require a Researcher session and a data-use acknowledgement; uploads are temporary and are not saved to the Vault.</span>
         ) : isVault ? (
           <span><b>Vault status:</b> hosted uploads are disabled until durable private storage is configured. The sample file labels are placeholders, not stored records.</span>
         ) : (
