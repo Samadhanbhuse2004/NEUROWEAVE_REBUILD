@@ -301,7 +301,8 @@ function createEegPdf(filename: string, analysis: EegAnalysis): Blob {
         const value = band && band.resolvable ? band.relative_percent.toFixed(1) + '%' : 'N/R';
         text(42 + bandIndex * 91, barY - 17, 8, bandName.toUpperCase() + ': ' + value);
       }
-      text(42, barY - 35, 8, 'Quality flags: ' + (channel.quality_flags.length ? channel.quality_flags.join(', ') : 'None recorded'));
+      text(42, barY - 35, 8, 'Quality flags: ' + (channel.quality_metrics ? (channel.quality_flags.length ? channel.quality_flags.join(', ') : 'No simple flags') : 'Not assessed'));
+      text(42, barY - 49, 7, 'Band guide: Delta = slow/deep sleep; Theta = drowsiness; Alpha = relaxed wakefulness; Beta = alertness; Gamma = higher-frequency activity.');
     }
     text(42, 42, 8, 'Educational research summary only. General band descriptions are not diagnostic criteria.');
     text(42, 29, 8, 'Do not use this report for medical decisions; seek qualified clinical interpretation.');
