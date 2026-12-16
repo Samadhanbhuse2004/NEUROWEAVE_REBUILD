@@ -327,13 +327,17 @@ class EegAnalysisApiTests(unittest.TestCase):
         response = self.request_analysis()
         self.assertEqual(response.status_code, 403)
 
-    def test_patient_account_is_forbidden_from_research_eeg_processing(self):
+    def test_patient_account_can_temporarily_process_deidentified_eeg(self):
         with self.session_factory() as db:
             user = db.get(User, 1)
             user.account_type = "patient"
             db.commit()
+
         response = self.request_analysis()
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["storage"], "not_persisted")
+        self.assertEqual(payload["analysis"]["channel_count"], 2)
 
 
 if __name__ == "__main__":
