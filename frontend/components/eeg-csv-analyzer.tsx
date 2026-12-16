@@ -420,8 +420,9 @@ export default function EegCsvAnalyzer() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [backendState, setBackendState] = useState<'checking' | 'connected' | 'unavailable' | 'not-configured'>('checking');
-  const [accountState, setAccountState] = useState<'checking' | 'researcher' | 'signed-out' | 'other-role' | 'unavailable'>('checking');
+  const [accountState, setAccountState] = useState<'checking' | 'patient' | 'researcher' | 'signed-out' | 'other-role' | 'unavailable'>('checking');
   const [eegEnabled, setEegEnabled] = useState(false);
+  const canAnalyzeUploadedEeg = accountState === 'patient' || accountState === 'researcher';
 
   // Advance a real playback position over the analyzed recording. The visible
   // marker and elapsed-time readout are driven by this state, not a CSS animation.
@@ -473,7 +474,7 @@ export default function EegCsvAnalyzer() {
       })
       .then(account => {
         if (!account || controller.signal.aborted) return;
-        setAccountState(account.account_type === 'researcher' && account.onboarding_completed ? 'researcher' : 'other-role');
+        setAccountState(account.onboarding_completed ? (account.account_type === 'researcher' ? 'researcher' : account.account_type === 'patient' ? 'patient' : 'other-role') : 'other-role');
       })
       .catch(() => {
         if (!controller.signal.aborted) setAccountState('unavailable');
@@ -656,7 +657,7 @@ export default function EegCsvAnalyzer() {
     <section className={styles.panel} aria-labelledby="eeg-csv-title">
       <div className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>EEG SIGNAL PIPELINE · RESEARCH ONLY</span>
+          <span className={styles.eyebrow}>EEG SIGNAL PIPELINE · TEMPORARY ANALYSIS</span>
           <h2 id="eeg-csv-title">Analyze an EEG recording</h2>
           <p>Analyze EEG recordings, inspect the uploaded signal waveform, compare channel band-power summaries and review simple signal-quality flags. Outputs are research summaries, not a diagnosis.</p>
         </div>
@@ -669,7 +670,7 @@ export default function EegCsvAnalyzer() {
           <input
             type="file"
             accept=".csv,.edf,.zip,.bdf,.set,.fif,.fif.gz,.mat,text/csv,application/zip,application/octet-stream"
-            disabled={busy || accountState !== 'researcher'}
+            disabled={busy || !canAnalyzeUploadedEeg}
             onChange={event => {
               const nextFile = event.target.files?.[0] ?? null;
               setFile(nextFile);
@@ -703,7 +704,7 @@ export default function EegCsvAnalyzer() {
             />
             <span id="eeg-data-consent-copy">
               <b>Data-use acknowledgement required</b>
-              I confirm this is synthetic or de-identified EEG research data, I have permission to process it, and I will not upload identifiable patient information. The selected file is sent to the research API for temporary analysis and is not saved to the Vault. Read the <Link href="/privacy">Privacy &amp; Data Use Notice</Link>.
+              I confirm this is synthetic or de-identified EEG research data, I have permission to process it, and I will not upload identifiable patient information. The selected file is sent to the temporary EEG analysis API and is not saved to the Vault. Read the <Link href="/privacy">Privacy &amp; Data Use Notice</Link>.
             </span>
           </label>
         )}
@@ -728,7 +729,7 @@ export default function EegCsvAnalyzer() {
           </div>
         )}
 
-        <button className={styles.submit} type="submit" disabled={busy || !file || (!isBuiltInSample && (accountState !== 'researcher' || !uploadConsent))}>
+        <button className={styles.submit} type="submit" disabled={busy || !file || (!isBuiltInSample && (!canAnalyzeUploadedEeg || !uploadConsent))}>
           {busy ? 'Analyzing recording…' : 'Run EEG analysis'}
         </button>
       </form>
@@ -741,14 +742,15 @@ export default function EegCsvAnalyzer() {
           <p>Animation shows processing activity only. The measured waveform and metrics appear after the backend returns results.</p>
         </section>
       )}
-      {accountState === 'signed-out' && <p className={styles.methodNote}>Guest access is available for the synthetic sample below. Sign in with a Researcher account to select and analyze your own de-identified EEG research recording. <Link href="/account">Open Account</Link>.</p>}
-      {accountState === 'other-role' && <p className={styles.warning}>Manual EEG analysis requires a completed Researcher workspace. Your current account is not authorised for this tool. The synthetic guest demo remains available.</p>}
-      {accountState === 'checking' && <p className={styles.methodNote}>Checking Researcher access… The synthetic guest demo remains available without an account.</p>}
-      {accountState === 'unavailable' && <p className={styles.warning}>Researcher session could not be verified. You can still run the browser-only synthetic sample; authenticated file processing is unavailable until the account API responds.</p>}
+      {accountState === 'signed-out' && <p className={styles.methodNote}>Guest access is available for the synthetic sample below. Sign in with a completed Patient or Researcher account to select and temporarily analyze an authorised synthetic or de-identified EEG recording. <Link href="/account">Open Account</Link>.</p>}
+      {accountState === 'patient' && <p className={styles.methodNote}>Patient access is enabled for temporary EEG analysis. Use synthetic or properly de-identified files only; identifiable patient records are not accepted, and source files are not saved to the Vault.</p>}
+      {accountState === 'other-role' && <p className={styles.warning}>Complete Patient or Researcher workspace selection before using manual EEG analysis. The synthetic guest demo remains available.</p>}
+      {accountState === 'checking' && <p className={styles.methodNote}>Checking your account access… The synthetic guest demo remains available without an account.</p>}
+      {accountState === 'unavailable' && <p className={styles.warning}>Your session could not be verified. You can still run the browser-only synthetic sample; authenticated file processing is unavailable until the account API responds.</p>}
       <div className={styles.processingGrid}>
-        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} disabled={isBuiltInSample || accountState !== 'researcher'} /><small>0 = off</small></label>
-        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} disabled={isBuiltInSample || accountState !== 'researcher'} /><small>0 = off</small></label>
-        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} disabled={isBuiltInSample || accountState !== 'researcher'} /><small>Use 50 Hz when below Nyquist</small></label>
+        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} disabled={isBuiltInSample || !canAnalyzeUploadedEeg} /><small>0 = off</small></label>
+        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} disabled={isBuiltInSample || !canAnalyzeUploadedEeg} /><small>0 = off</small></label>
+        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} disabled={isBuiltInSample || !canAnalyzeUploadedEeg} /><small>Use 50 Hz when below Nyquist</small></label>
       </div>
       <p className={styles.filterHelp}>Optional zero-phase filtering is applied before summaries and waveform previews. Cutoffs must be below the recording’s Nyquist frequency. Start with filters disabled unless your research protocol specifies them.</p>
 
