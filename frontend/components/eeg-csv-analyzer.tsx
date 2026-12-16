@@ -156,7 +156,7 @@ export default function EegCsvAnalyzer() {
   const [eegEnabled, setEegEnabled] = useState(false);
 
   // Advance a real playback position over the analyzed recording. The visible
-  // marker and timeline slider are driven by this state, not a CSS animation.
+  // marker and elapsed-time readout are driven by this state, not a CSS animation.
   useEffect(() => {
     if (!playbackPlaying || !analysis || analysis.duration_seconds <= 0) return;
     const timer = window.setInterval(() => {
