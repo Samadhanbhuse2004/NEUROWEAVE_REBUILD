@@ -23,7 +23,7 @@ Supported formats:
 - BrainVision ZIP — one flat `.vhdr/.eeg/.vmrk` triplet.
 - BDF, FIF/FIF.GZ, embedded-data SET and MATLAB MAT — parsed through MNE or format-specific readers.
 
-The processor returns channel statistics, waveform previews, signal-quality heuristics and estimates of Delta, Theta, Alpha, Beta and Gamma band power using Welch PSD. Optional filters are applied only when requested. Inputs are processed temporarily and are not saved to the Vault by this endpoint.
+The processor returns channel statistics, waveform previews, signal-quality heuristics and estimates of Delta, Theta, Alpha, Beta and Gamma band power using Welch PSD. Optional filters are applied only when requested. The result viewer provides playback, rewind, adjustable speed, automatic channel cycling with manual channel selection, and 1×–16× zoom controls. Inputs are processed temporarily and are not saved to the Vault by this endpoint.
 
 Current default request size is 20 MB. Limits and sampling/channel requirements are enforced by the backend. A file passing the upload limit does not guarantee that a memory-intensive analysis will succeed on a free hosting plan.
 
