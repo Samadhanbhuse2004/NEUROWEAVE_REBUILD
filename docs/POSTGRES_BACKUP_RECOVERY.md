@@ -82,6 +82,27 @@ R2 official documentation:
 - https://developers.cloudflare.com/r2/pricing/
 - https://developers.cloudflare.com/r2/get-started/s3/
 
+### Choice 3 — Local encrypted backup (no cloud account or recurring storage)
+
+For a one-time or manual backup without GitHub Actions secrets or an R2 bucket, use the repository scripts with Docker and the open-source `age` utility:
+
+```bash
+# Install Docker and age first. Set the Render External Database URL only
+# in this local terminal; include sslmode=require and do not commit it.
+export NEUROWEAVE_DATABASE_URL='postgresql://...external-render-url...?sslmode=require'
+bash scripts/backup-postgres-encrypted.sh
+
+# Restore into a NEW, EMPTY test database (for example, a new Neon project).
+export TARGET_DATABASE_URL='postgresql://...new-empty-target...?sslmode=require'
+bash scripts/restore-postgres-encrypted.sh ./neuroweave-backups/neuroweave-YYYYMMDDTHHMMSSZ.dump.age
+```
+
+The backup script creates a PostgreSQL 18 custom-format dump, encrypts it with an `age` passphrase, decrypts a temporary verification copy, verifies the PostgreSQL archive and writes a SHA-256 checksum. It removes temporary plaintext files on exit. The restore script verifies the checksum, decrypts the backup, refuses to restore if the target public schema already contains tables, restores into that empty target and confirms `public.users` exists. It never points the restore at Render unless you explicitly set that URL as the target, so use a separate empty test database for the first restore drill.
+
+Keep the `.age` file and its `.sha256` file together. Store the passphrase separately in a password manager or offline safe. Copy the encrypted pair to at least two locations (for example, your computer and an external drive kept separately). This method is manual, not scheduled, and has no cloud durability; run it before the Render expiry and after important data changes. On Windows, run it from WSL or Git Bash with Docker Desktop, Bash, `age` and `shasum` available.
+
+This method still requires the Render External Database URL on your own computer. Without a database connection URL, no provider, script or workflow can extract a real database backup.
+
 Never commit database URLs, API keys or encryption passphrases to the repository. Do not send them in chat, email, issues, pull requests, or commits.
 
 ## 3. Configure and run the backup
