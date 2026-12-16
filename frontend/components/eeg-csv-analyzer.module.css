@@ -435,3 +435,40 @@
 .methodDetails summary { color: #b8d6d8; cursor: pointer; font-size: 10px; font-weight: 700; }
 .methodDetails summary:focus-visible { outline: 2px solid #8ce8d8; outline-offset: 3px; border-radius: 3px; }
 .methodDetails p { margin: 9px 0 0; color: #91a8b8; font-size: 9px; line-height: 1.7; }
+
+
+/* Operator-selectable Auto / Manual waveform console modes. */
+.viewerMode {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  width: fit-content;
+  padding: 5px 7px;
+  border: 1px solid #294656;
+  border-radius: 7px;
+  background: #0b1a27;
+}
+.viewerMode > span {
+  padding: 0 5px;
+  color: #84a0b2;
+  font: 700 8px 'DM Mono', monospace;
+  letter-spacing: .08em;
+}
+.autoReadout {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid #35665f;
+  border-radius: 6px;
+  background: #102d32;
+  color: #a8e8d9;
+  font: 700 8px 'DM Mono', monospace;
+  letter-spacing: .02em;
+}
+@media (max-width: 520px) {
+  .viewerMode { width: 100%; }
+  .autoReadout { width: 100%; line-height: 1.6; }
+}
