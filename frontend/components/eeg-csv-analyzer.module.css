@@ -360,3 +360,23 @@
   .timelineControls { align-items: flex-start; }
   .speedControl { min-height: 32px; }
 }
+
+
+.zoomControl {
+  display: inline-grid;
+  grid-template-columns: auto minmax(90px, 130px) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid #344c60;
+  border-radius: 6px;
+  color: #a9c2cf;
+  font: 8px 'DM Mono', monospace;
+}
+.zoomControl input { width: 100%; min-width: 80px; accent-color: #6de0cb; cursor: pointer; }
+.zoomControl b { color: #b9e9df; font-weight: 600; }
+.playbackButtonSelected { border-color: #70ddc8; background: #17434a; color: #d2fff5; }
+@media (max-width: 520px) {
+  .zoomControl { width: 100%; grid-template-columns: auto minmax(0, 1fr) auto; }
+}
