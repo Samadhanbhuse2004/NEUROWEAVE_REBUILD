@@ -14,10 +14,11 @@ NEUROWEAVE addresses this learning problem by bringing a small, reproducible EEG
 
 - **EEG Signal Lab:** reads CSV, EDF/EDF+, BrainVision ZIP bundles, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET and MATLAB MAT recordings through the backend analyzer.
 - **Guest sample demo:** runs the bundled synthetic CSV sample locally in the browser. It is synthetic teaching data only; no account, upload or backend call is needed for this path.
+- **Manual EEG upload gate:** file selection and analysis are available only to a signed-in Researcher with completed onboarding. Each upload requires a data-use acknowledgement, which is also checked by the API.
 - **Waveform viewer:** shows synchronized channel traces with pause/play, rewind, playback speed, manual channel selection, automatic focus and zoom controls.
 - **Spectral analysis:** estimates Delta, Theta, Alpha, Beta and Gamma band power with Welch PSD. The result includes an active-channel view and a channel-wise comparison.
 - **Signal quality:** surfaces basic heuristic flags for supported backend analyses. A missing flag does not certify a recording as artefact-free.
-- **Exports:** download JSON, CSV and a PDF summary of the analysis.
+- **Exports:** download JSON, CSV and a PDF summary of the analysis. Reports include source filename, methodology and a UTC generation timestamp.
 - **EEG Research Library:** links to learning resources and an evidence-first Research Copilot for a signed-in user's private EEG sources.
 - **Accounts and workspaces:** email/password accounts, server-side sessions, role-aware workspaces and protected private APIs.
 
@@ -156,11 +157,20 @@ The GitHub Actions workflow also runs the repository's configured dependency aud
 
 ## Data handling and privacy
 
-The EEG analysis API processes a submitted source temporarily and does not save that source file to the Vault. Account and Vault APIs are protected by server-side sessions and CSRF checks. Hosted persistent uploads remain disabled until private object storage, retention, consent, backups and restore controls are configured. Use synthetic or appropriately de-identified recordings only.
+The guest synthetic demo runs in the browser. Manual EEG analysis sends the selected source to the backend for temporary processing and does not save that source file to the Vault. The Researcher-only API requires a per-request data-use acknowledgement that the file is synthetic or de-identified and that the user is authorised to process it. This acknowledgement is a basic safeguard, not a legally reviewed consent-management system or proof of ethics approval. Account and state-changing Vault APIs use server-side sessions and CSRF checks. Hosted persistent Vault uploads remain disabled. Use synthetic or appropriately de-identified recordings only.
+
+The project now publishes [Privacy & Data Use](/privacy), [Terms of Use](/terms), [Contact](/contact) and [Status & Roadmap](/roadmap) pages. Email ownership verification, self-service password reset, self-service account deletion and a fixed retention guarantee are not implemented. Failed-login throttling is process-local; a multi-instance production service would need distributed edge/WAF limits and security review. Do not treat these notices as regulatory certification or legal advice.
 
 ## Recovery and operations
 
 See [PostgreSQL backup and recovery runbook](docs/POSTGRES_BACKUP_RECOVERY.md) for backup, retention, restore-test and database migration guidance. Verify encrypted backup and restore independently; application smoke tests are not a database recovery test.
+
+## Trust and project information
+
+- [Privacy & Data Use Notice](https://neuroweave-rebuild.vercel.app/privacy)
+- [Terms of Use](https://neuroweave-rebuild.vercel.app/terms)
+- [Contact the team](https://neuroweave-rebuild.vercel.app/contact)
+- [Status and roadmap](https://neuroweave-rebuild.vercel.app/roadmap)
 
 ## Project links
 
