@@ -49,7 +49,7 @@ jobs:
               echo "## Encrypted database backup NOT RUN"
               echo ""
               echo "Missing required GitHub Actions secrets: ${missing_base[*]}"
-              echo "Add the Render external database URL and a strong backup encryption passphrase."
+              echo "Add the active PostgreSQL provider's external connection URL and a strong backup encryption passphrase."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::error::Postgres backup requires: ${missing_base[*]}"
             exit 1
@@ -95,7 +95,7 @@ jobs:
             echo ""
             echo "- Selected target: \`$mode\`"
             if [[ "$mode" == "github-artifact" ]]; then
-              echo "- Retention: 90 days (GitHub Actions artifact limit)"
+              echo "- Retention: 7 days (configured artifact retention)"
               echo "- No object-storage account or S3 credentials are required."
             else
               echo "- Retention: managed by the configured private S3-compatible bucket."
