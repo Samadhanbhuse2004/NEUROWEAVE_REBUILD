@@ -141,7 +141,8 @@ export default function EegCsvAnalyzer() {
   const [notchHz, setNotchHz] = useState('0');
   const [selectedChannel, setSelectedChannel] = useState('');
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [autoFocus, setAutoFocus] = useState(false);
+  const [autoFocus, setAutoFocus] = useState(true);
+  const [autoFocusInterval, setAutoFocusInterval] = useState(3);
   const [playbackPlaying, setPlaybackPlaying] = useState(true);
   const [playbackPosition, setPlaybackPosition] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -155,7 +156,7 @@ export default function EegCsvAnalyzer() {
   const [eegEnabled, setEegEnabled] = useState(false);
 
   // Advance a real playback position over the analyzed recording. The visible
-  // marker and timeline slider are driven by this state, not a CSS animation.
+  // marker and elapsed-time readout are driven by this state, not a CSS animation.
   useEffect(() => {
     if (!playbackPlaying || !analysis || analysis.duration_seconds <= 0) return;
     const timer = window.setInterval(() => {
@@ -181,9 +182,9 @@ export default function EegCsvAnalyzer() {
         const currentIndex = Math.max(0, analysis.channels.findIndex(channel => channel.name === current));
         return analysis.channels[(currentIndex + 1) % analysis.channels.length].name;
       });
-    }, 3000);
+    }, autoFocusInterval * 1000);
     return () => window.clearInterval(timer);
-  }, [autoFocus, playbackPlaying, analysis]);
+  }, [autoFocus, autoFocusInterval, playbackPlaying, analysis]);
 
   useEffect(() => {
     if (!apiBase) {
@@ -319,6 +320,7 @@ export default function EegCsvAnalyzer() {
       setZoomLevel(1);
       setFilename(payload.filename);
       setSelectedChannel(payload.analysis.channels[0]?.name ?? '');
+      setAutoFocus(true);
       const formatName = isCsv ? 'CSV' : isEdf ? 'EDF/EDF+' : isBrainVision ? 'BrainVision ZIP' : isBdf ? 'BDF' : isSet ? 'EEGLAB SET' : isFif ? 'FIF' : 'MATLAB MAT';
       setStatus(formatName + ' processed successfully. The temporary source file was not saved to the NEUROWEAVE Vault.');
     } catch (reason) {
@@ -517,7 +519,7 @@ export default function EegCsvAnalyzer() {
                   </div>
                   <div className={styles.channelPicker} aria-label="Select focused EEG channel">
                     {analysis.channels.map(channel => (
-                      <button key={channel.name} type="button" className={channel.name === activeChannel.name ? styles.channelActive : styles.channelButton} onClick={() => setSelectedChannel(channel.name)} aria-pressed={channel.name === activeChannel.name}>
+                      <button key={channel.name} type="button" className={channel.name === activeChannel.name ? styles.channelActive : styles.channelButton} onClick={() => { setSelectedChannel(channel.name); setAutoFocus(false); }} aria-pressed={channel.name === activeChannel.name}>
                         {channel.name}
                       </button>
                     ))}
@@ -564,20 +566,29 @@ export default function EegCsvAnalyzer() {
                             <option value={4}>4×</option>
                           </select>
                         </label>
-                        <button
+                        <label className={styles.speedControl}>
+                           <span>Auto cycle</span>
+                           <select value={autoFocusInterval} onChange={event => setAutoFocusInterval(Number(event.target.value))} aria-label="Automatic channel switch interval">
+                             <option value={2}>2 s</option>
+                             <option value={3}>3 s</option>
+                             <option value={5}>5 s</option>
+                             <option value={10}>10 s</option>
+                           </select>
+                         </label>
+                         <button
                           type="button"
                           className={`${styles.playbackButton} ${autoFocus ? styles.playbackButtonSelected : ''}`}
                           onClick={() => setAutoFocus(current => !current)}
                           aria-pressed={autoFocus}
                           aria-label="Toggle automatic channel focus"
                         >
-                          Auto-focus {autoFocus ? 'On' : 'Off'}
+                          Auto channel switch {autoFocus ? 'On' : 'Off'}
                         </button>
                         <button
                           type="button"
                           className={styles.playbackButton}
-                          onClick={() => setZoomLevel(current => Math.min(8, current * 2))}
-                          disabled={zoomLevel >= 8}
+                          onClick={() => setZoomLevel(current => Math.min(16, current * 2))}
+                          disabled={zoomLevel >= 16}
                           aria-label="Zoom in on waveform"
                         >
                           <ZoomIn size={13} /> Zoom in
@@ -591,7 +602,12 @@ export default function EegCsvAnalyzer() {
                         >
                           <ZoomOut size={13} /> Zoom out
                         </button>
-                        <button
+                        <label className={styles.zoomControl}>
+                           <span>Manual zoom</span>
+                           <input type="range" min="1" max="16" step="0.5" value={zoomLevel} onChange={event => setZoomLevel(Number(event.target.value))} aria-label="Manual waveform zoom" />
+                           <b>{zoomLevel.toFixed(1)}×</b>
+                         </label>
+                         <button
                           type="button"
                           className={styles.playbackButton}
                           onClick={() => setZoomLevel(1)}
@@ -601,22 +617,6 @@ export default function EegCsvAnalyzer() {
                           <RotateCcw size={13} /> Reset zoom
                         </button>
                       </div>
-                    </div>
-                    <div className={styles.timelineControls}>
-                      <label className={styles.timelineLabel}>
-                        <span>Timeline</span>
-                        <input
-                          type="range"
-                          min="0"
-                          max={analysis.duration_seconds}
-                          step={Math.max(analysis.duration_seconds / 1000, 0.01)}
-                          value={Math.min(playbackPosition, analysis.duration_seconds)}
-                          onChange={event => setPlaybackPosition(Number(event.target.value))}
-                          aria-label="Seek through EEG recording"
-                        />
-                        <b>{playbackPosition.toFixed(2)} s</b>
-                      </label>
-                      <span className={styles.zoomLabel}>Zoom {zoomLevel}×</span>
                     </div>
                     <div className={styles.multiWaveform}>
                       <svg
