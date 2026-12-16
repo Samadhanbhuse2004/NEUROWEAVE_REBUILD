@@ -65,6 +65,24 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Validate backup HTTPS endpoint and encryption passphrase
+        if: steps.configuration.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+
+          endpoint = urlsplit(os.environ["BACKUP_S3_ENDPOINT_URL"])
+          if endpoint.scheme != "https" or not endpoint.hostname:
+              raise SystemExit("BACKUP_S3_ENDPOINT_URL must be a valid HTTPS endpoint.")
+          passphrase = os.environ["BACKUP_ENCRYPTION_PASSPHRASE"]
+          if len(passphrase) < 32:
+              raise SystemExit("BACKUP_ENCRYPTION_PASSPHRASE must contain at least 32 characters.")
+          print("Backup endpoint uses HTTPS and encryption passphrase length meets the minimum.")
+          PY
+
       - name: Require TLS for the external Postgres connection
         if: steps.configuration.outputs.ready == 'true'
         shell: bash
@@ -283,11 +301,11 @@ jobs:
             docker exec -e PGPASSWORD=ci-only-restore-password neuroweave-restore-test-db \
               psql --username=postgres --dbname=restore_test --set=ON_ERROR_STOP=1 \
               --tuples-only --no-align \
-              --command="SELECT current_database() || ':' || current_setting('server_version_num')"
+              --command="SELECT CASE WHEN to_regclass('public.users') IS NOT NULL THEN 'users-table-ok' ELSE 'users-table-missing' END || ':' || current_database() || ':' || current_setting('server_version_num')"
           )"
           case "$restore_result" in
-            restore_test:*) echo "Disposable PostgreSQL restore passed: $restore_result" ;;
-            *) echo "Restore verification returned an unexpected result: $restore_result" >&2; exit 1 ;;
+            users-table-ok:restore_test:*) echo "Disposable PostgreSQL restore passed and the application users table is present: $restore_result" ;;
+            *) echo "Restore verification failed or the application users table is missing: $restore_result" >&2; exit 1 ;;
           esac
 
           {
@@ -297,6 +315,7 @@ jobs:
             echo "- Download checksum: verified"
             echo "- Authenticated decryption: verified"
             echo "- Isolated PostgreSQL `pg_restore`: passed"
+            echo "- Restored application table `public.users`: verified"
             echo "- Production database: not modified"
           } >> "$GITHUB_STEP_SUMMARY"
 
