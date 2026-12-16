@@ -372,6 +372,8 @@ function humanizeFlag(flag: string) {
 
 export default function EegCsvAnalyzer() {
   const [file, setFile] = useState<File | null>(null);
+  const [isBuiltInSample, setIsBuiltInSample] = useState(false);
+  const demoStartedRef = useRef(false);
   const [sampleRate, setSampleRate] = useState('256');
   const [highpassHz, setHighpassHz] = useState('0');
   const [lowpassHz, setLowpassHz] = useState('0');
@@ -430,7 +432,7 @@ export default function EegCsvAnalyzer() {
     }
 
     const controller = new AbortController();
-    fetch(apiBase + '/health', { credentials: 'include', signal: controller.signal })
+    fetchWithTimeout(apiBase + '/health', { credentials: 'include', signal: controller.signal }, 12000)
       .then(response => {
         if (!response.ok) throw new Error('Backend health check failed');
         return response.json() as Promise<ApiHealth>;
@@ -454,16 +456,20 @@ export default function EegCsvAnalyzer() {
     try {
       const response = await fetch('/neuroweave_synthetic_eeg.csv', { cache: 'no-store' });
       if (!response.ok) throw new Error('The built-in synthetic EEG sample could not be loaded.');
-      const sampleBlob = await response.blob();
-      const sampleFile = new File([sampleBlob], 'neuroweave_synthetic_eeg.csv', { type: 'text/csv' });
+      const sampleText = await response.text();
+      const sampleFile = new File([sampleText], 'neuroweave_synthetic_eeg.csv', { type: 'text/csv' });
+      const sampleAnalysis = analyzeSyntheticCsv(sampleText);
       setFile(sampleFile);
+      setIsBuiltInSample(true);
       setSampleRate('256');
-      setFilename('');
-      setSelectedChannel('');
-      setPlaybackPlaying(false);
+      setFilename(sampleFile.name);
+      setAnalysis(sampleAnalysis);
+      setSelectedChannel(sampleAnalysis.channels[0]?.name ?? '');
+      setPlaybackPlaying(true);
       setPlaybackPosition(0);
       setZoomLevel(1);
-      setStatus('Synthetic EEG sample loaded (1,024 samples · 256 Hz · 3 channels). Sign in, then run EEG analysis.');
+      setAutoFocus(true);
+      setStatus('Synthetic EEG sample analyzed locally. No sign-in, account, upload or patient data is needed for this demonstration.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to load the synthetic EEG sample.');
     } finally {
@@ -476,6 +482,26 @@ export default function EegCsvAnalyzer() {
     setError('');
     setStatus('');
     setAnalysis(null);
+
+    if (isBuiltInSample && file) {
+      setBusy(true);
+      try {
+        const localAnalysis = analyzeSyntheticCsv(await file.text());
+        setAnalysis(localAnalysis);
+        setFilename(file.name);
+        setSelectedChannel(localAnalysis.channels[0]?.name ?? '');
+        setPlaybackPlaying(true);
+        setPlaybackPosition(0);
+        setZoomLevel(1);
+        setAutoFocus(true);
+        setStatus('Synthetic EEG sample analyzed locally. No sign-in or backend request was used.');
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : 'Unable to analyze the local sample.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
 
     if (!apiBase) {
       setError('The live API is not configured. Deploy the FastAPI backend, set NEXT_PUBLIC_API_URL to its HTTPS base URL ending in /api/v1, then rebuild the website.');
@@ -567,6 +593,13 @@ export default function EegCsvAnalyzer() {
     }
   }
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('demo') !== '1' || demoStartedRef.current) return;
+    demoStartedRef.current = true;
+    void loadSampleRecording();
+  }, []);
+
   return (
     <section className={styles.panel} aria-labelledby="eeg-csv-title">
       <div className={styles.heading}>
@@ -587,6 +620,7 @@ export default function EegCsvAnalyzer() {
             onChange={event => {
               const nextFile = event.target.files?.[0] ?? null;
               setFile(nextFile);
+              setIsBuiltInSample(false);
               if (nextFile?.name.toLowerCase().endsWith('.mat')) setSampleRate('');
               else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
               setAnalysis(null);
@@ -645,10 +679,10 @@ export default function EegCsvAnalyzer() {
       </div>
 
       <div className={styles.sampleActions}>
-        <span>New to testing? The synthetic sample contains 1,024 simulated samples at 256 Hz across three channels; it is not clinical data.</span>
+        <span>Built-in sample: 1,024 synthetic samples at 256 Hz across three channels. Runs locally without an account; not clinical data.</span>
         <a className={styles.sampleDownload} href="/neuroweave_synthetic_eeg.csv" download>Download sample CSV</a>
         <button className={styles.sampleLoad} type="button" onClick={() => void loadSampleRecording()} disabled={sampleLoading || busy}>
-          {sampleLoading ? 'Loading sample…' : 'Load sample into analyzer'}
+          {sampleLoading ? 'Loading sample…' : 'Run no-sign-in sample demo'}
         </button>
       </div>
 
