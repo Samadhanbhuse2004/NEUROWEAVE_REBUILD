@@ -36,10 +36,10 @@
 .signalCopy h2{font-size:clamp(25px,3vw,38px);line-height:1.05;letter-spacing:-.055em;margin:8px 0 12px}
 .signalCopy p{max-width:420px;margin:0;color:#95aabb;font-size:10px;line-height:1.8}
 .signalPanel{min-width:0;border:1px solid #294658;border-radius:13px;background:#071824;overflow:hidden}
-.signalPanelTop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #294658;color:#829cad;font:8px 'DM Mono',ui-monospace,monospace;letter-spacing:.09em}
+.signalPanelTop{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;border-bottom:1px solid #294658;color:#829cad;font:8px 'DM Mono',ui-monospace,monospace;letter-spacing:.09em}
 .signalPanelTop span{display:flex;align-items:center;gap:7px}.signalPanelTop i{width:6px;height:6px;border-radius:50%;background:#70e6d0;box-shadow:0 0 12px #70e6d099;animation:blink 1.4s ease-in-out infinite}
 .signalPanelTop button{border:1px solid #315264;border-radius:7px;background:#102638;color:#a7ddd4;padding:7px 9px;font-size:8px;cursor:pointer}
-.signalCanvas{display:block;width:100%;height:230px}
+.signalCanvas{display:block;width:100%;height:344px}
 .signalControls{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:11px 12px;border-top:1px solid #294658}
 .signalControls label{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center;color:#91aabb;font-size:9px}.signalControls label span{color:#70e6d0;font-family:'DM Mono',ui-monospace,monospace}
 .signalControls input{grid-column:1/-1;width:100%;accent-color:#70e6d0}
@@ -68,3 +68,8 @@
 @media(max-width:760px){.signalFloat{top:4%;right:1%}.evidenceFloat{left:1%;bottom:16%}.researchFloat{right:1%;bottom:3%}}
 @media(max-width:500px){.signalFloat,.evidenceFloat,.researchFloat{padding:8px 9px}.signalFloat{top:0;right:0}.evidenceFloat{bottom:13%}.researchFloat{bottom:0}.evidenceFloat span,.researchFloat span{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.signalFloat,.evidenceFloat,.researchFloat,.miniWave i,.visual:after{animation:none!important}}
+
+.signalPanelReadout{color:#7595a4;font-size:8px;white-space:nowrap}
+.signalDisclaimer{margin:0;padding:9px 12px 11px;border-top:1px solid #294658;color:#8099a7;font-size:9px;line-height:1.5}
+@media(max-width:760px){.signalCanvas{height:320px}.signalPanelReadout{font-size:7px}}
+@media(max-width:420px){.signalPanelTop{align-items:flex-start}.signalCanvas{height:300px}.signalPanelReadout{display:none}}
