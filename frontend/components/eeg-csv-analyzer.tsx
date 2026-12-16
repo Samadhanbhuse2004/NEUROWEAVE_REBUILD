@@ -668,9 +668,9 @@ export default function EegCsvAnalyzer() {
         </section>
       )}
       <div className={styles.processingGrid}>
-        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} /><small>0 = off</small></label>
-        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} /><small>0 = off</small></label>
-        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} /><small>Use 50 Hz when below Nyquist</small></label>
+        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} disabled={isBuiltInSample} /><small>0 = off</small></label>
+        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} disabled={isBuiltInSample} /><small>0 = off</small></label>
+        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} disabled={isBuiltInSample} /><small>Use 50 Hz when below Nyquist</small></label>
       </div>
       <p className={styles.filterHelp}>Optional zero-phase filtering is applied before summaries and waveform previews. Cutoffs must be below the recording’s Nyquist frequency. Start with filters disabled unless your research protocol specifies them.</p>
 
@@ -682,7 +682,7 @@ export default function EegCsvAnalyzer() {
         <span>Built-in sample: 1,024 synthetic samples at 256 Hz across three channels. Runs locally without an account; not clinical data.</span>
         <a className={styles.sampleDownload} href="/neuroweave_synthetic_eeg.csv" download>Download sample CSV</a>
         <button className={styles.sampleLoad} type="button" onClick={() => void loadSampleRecording()} disabled={sampleLoading || busy}>
-          {sampleLoading ? 'Loading sample…' : 'Run no-sign-in sample demo'}
+          {sampleLoading ? 'Analyzing sample…' : 'Run no-sign-in sample demo'}
         </button>
       </div>
 
@@ -732,6 +732,9 @@ export default function EegCsvAnalyzer() {
               )}
             >
               Download CSV
+            </button>
+            <button type="button" className={styles.exportButton} onClick={() => downloadPdfReport(filename, analysis)}>
+              Download PDF report
             </button>
           </div>
 
@@ -931,6 +934,50 @@ export default function EegCsvAnalyzer() {
                   )}
                 </section>
 
+                <section className={styles.visualCard}>
+                  <div className={styles.visualHeading}>
+                    <div><span className={styles.eyebrow}>ALL CHANNELS</span><h3>Channel-wise band-power comparison</h3></div>
+                    <span>relative %</span>
+                  </div>
+                  <div className={styles.channelBandChart}>
+                    {analysis.channels.map(channel => (
+                      <div className={styles.channelBandRow} key={channel.name}>
+                        <strong>{channel.name}</strong>
+                        <div className={styles.channelStack} role="img" aria-label={channel.name + ' relative band-power distribution'}>
+                          {BAND_NAMES.map(bandName => {
+                            const band = channel.bands[bandName];
+                            const value = band && band.resolvable ? Math.max(0, Math.min(100, band.relative_percent)) : 0;
+                            const color = bandName === 'delta' ? '#5ba99b'
+                              : bandName === 'theta' ? '#6c91c6'
+                              : bandName === 'alpha' ? '#a18ac2'
+                              : bandName === 'beta' ? '#c79b56' : '#bd777d';
+                            return <span key={bandName} className={styles.bandSegment} style={{ width: value + '%', backgroundColor: color }} title={bandName.toUpperCase() + ': ' + (band && band.resolvable ? value.toFixed(1) + '%' : 'not resolvable')} />;
+                          })}
+                        </div>
+                        <small>{BAND_NAMES.filter(bandName => channel.bands[bandName]?.resolvable).length} / 5 bands resolved</small>
+                      </div>
+                    ))}
+                  </div>
+                  <div className={styles.bandLegend}>
+                    {BAND_NAMES.map((bandName, index) => {
+                      const color = bandName === 'delta' ? '#5ba99b'
+                        : bandName === 'theta' ? '#6c91c6'
+                        : bandName === 'alpha' ? '#a18ac2'
+                        : bandName === 'beta' ? '#c79b56' : '#bd777d';
+                      return <span key={bandName}><i style={{ backgroundColor: color }} />{bandName.toUpperCase()}</span>;
+                    })}
+                  </div>
+                  <div className={styles.bandMeaningGrid}>
+                    {BAND_GUIDANCE.map(item => (
+                      <article className={styles.bandMeaning} key={item.name}>
+                        <b>{item.name} <small>{item.range}</small></b>
+                        <p>{item.meaning}</p>
+                      </article>
+                    ))}
+                  </div>
+                  <p className={styles.filterHelp}>These are broad educational associations, not rules for interpreting a person. Age, sleep state, electrode montage, reference, medication, artefacts and recording conditions affect EEG spectra. Band power cannot diagnose a condition by itself.</p>
+                </section>
+
                 <div className={styles.visualRow}>
                   <section className={styles.visualCard}>
                     <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SPECTRAL SUMMARY</span><h3>Relative band power · {activeChannel.name}</h3></div><span>relative %</span></div>
@@ -949,13 +996,17 @@ export default function EegCsvAnalyzer() {
                   <section className={styles.visualCard}>
                     <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SIGNAL QUALITY</span><h3>Artifact screening · {activeChannel.name}</h3></div><span>{activeChannel.quality_flags.length ? activeChannel.quality_flags.length + ' flag(s)' : 'No simple flags'}</span></div>
                     <div className={styles.qualityMetrics}>
-                      <div><small>ROBUST OUTLIER SAMPLES</small><b>{quality?.outlier_sample_percent?.toFixed(2) ?? '0.00'}%</b></div>
-                      <div><small>FLATLINE WINDOWS</small><b>{quality?.flatline_window_percent?.toFixed(2) ?? '0.00'}%</b></div>
+                      <div><small>ROBUST OUTLIER SAMPLES</small><b>{quality ? quality.outlier_sample_percent.toFixed(2) + '%' : 'Not assessed'}</b></div>
+                      <div><small>FLATLINE WINDOWS</small><b>{quality ? quality.flatline_window_percent.toFixed(2) + '%' : 'Not assessed'}</b></div>
                     </div>
                     {activeChannel.quality_flags.length ? (
                       <div className={styles.flagList}>{activeChannel.quality_flags.map(flag => <span key={flag}>{humanizeFlag(flag)}</span>)}</div>
                     ) : (
-                      <p className={styles.filterHelp}>No simple heuristic flags detected. This does not certify the recording as artifact-free.</p>
+                      {quality ? (
+                        <p className={styles.filterHelp}>No simple heuristic flags detected. This does not certify the recording as artefact-free.</p>
+                      ) : (
+                        <p className={styles.filterHelp}>Quality heuristics were not run for this browser-only synthetic demonstration.</p>
+                      )}
                     )}
                   </section>
                 </div>
