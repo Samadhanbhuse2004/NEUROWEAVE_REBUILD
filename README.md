@@ -15,7 +15,7 @@ NEUROWEAVE addresses this learning problem by bringing a small, reproducible EEG
 - **EEG Signal Lab:** reads CSV, EDF/EDF+, BrainVision ZIP bundles, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET and MATLAB MAT recordings through the backend analyzer.
 - **Guest sample demo:** runs the bundled synthetic CSV sample locally in the browser. It is synthetic teaching data only; no account, upload or backend call is needed for this path.
 - **Manual EEG upload gate:** file selection and temporary analysis are available to signed-in Patient or Researcher accounts with completed onboarding. Each upload requires a data-use acknowledgement, enforced by the API. Lab Management and the Research Copilot remain Researcher-only.
-- **Waveform viewer:** shows synchronized channel traces with pause/play, rewind, playback speed, manual channel selection, automatic focus and zoom controls.
+- **Waveform viewer:** shows synchronized channel traces with pause/play and rewind, plus Auto mode (adaptive display window/replay pace and channel focus) and Manual mode (operator-controlled playback speed, zoom and channel selection). Auto mode never modifies source signal data or analysis values.
 - **Spectral analysis:** estimates Delta, Theta, Alpha, Beta and Gamma band power with Welch PSD. The result includes an active-channel view and a channel-wise comparison.
 - **Signal quality:** surfaces basic heuristic flags for supported backend analyses. A missing flag does not certify a recording as artefact-free.
 - **Exports:** download JSON, CSV and a PDF summary of the analysis. Reports include source filename, methodology and a UTC generation timestamp.
