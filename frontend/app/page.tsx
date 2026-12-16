@@ -7,26 +7,26 @@ import styles from './public-home.module.css';
 const workspaces = [
   {
     href: '/eeg', number: '01', tag: 'SIGNAL WORKSPACE', title: 'EEG Signal Lab',
-    description: 'Upload real EEG recordings, inspect recorded waveforms, review signal-quality heuristics and export reproducible analysis summaries.',
-    status: 'EEG analysis workspace', tone: 'mint',
+    description: 'Run the synthetic sample without signing in, or use the authenticated EEG analyzer with synthetic or de-identified research recordings.',
+    status: 'DEMO AVAILABLE', tone: 'mint',
   },
   {
     href: '/vault', number: '02', tag: 'RECORD ORGANISATION', title: 'Medical Vault',
-    description: 'Review the record organisation workflow. Private cloud storage availability depends on the connected backend configuration.',
-    status: 'Account-scoped records', tone: 'violet',
+    description: 'Preview the owner-scoped file workflow. Persistent hosted Vault uploads are disabled until storage, retention and recovery safeguards are ready.',
+    status: 'COMING SOON', tone: 'violet',
   },
 ];
 
 const publicTools = [
   {
     href: '/research', tag: 'EEG RESEARCH + ANALYTICS', title: 'Research Library',
-    description: 'Explore EEG signal-processing references, research datasets and source-aware review tools.',
-    meta: 'EEG-focused · Research resources', icon: '⌁',
+    description: 'Explore public EEG references and datasets. Private-source Copilot actions require a signed-in account; optional AI answers depend on backend configuration.',
+    meta: 'PARTLY AVAILABLE · RESOURCES LIVE', icon: '⌁',
   },
   {
     href: '/awareness/index.html', tag: 'PUBLIC EDUCATION', title: 'Epilepsy Awareness',
-    description: 'Read an educational guide to seizure first aid, awareness, preparing for a clinician visit and trusted learning resources.',
-    meta: 'English · Marathi · Hindi', icon: '✳',
+    description: 'Read a public education guide to seizure first aid, awareness, preparing for a clinician visit and trusted learning resources.',
+    meta: 'AVAILABLE · ENGLISH / MARATHI / HINDI', icon: '✳',
   },
 ];
 
@@ -299,7 +299,7 @@ export default function Home() {
         <div className={styles.toolsGrid}>
           {publicTools.map((item) => (
             <a href={item.href} className={styles.toolCard} key={item.href}>
-              <span className={styles.toolIcon}>{item.icon}</span><span className={styles.cardTag}>{item.tag}</span><h3>{item.title}</h3><p>{item.description}</p><span className={styles.toolMeta}>{item.meta}</span><span className={styles.cardLink}>Explore <b>↗</b></span>
+              <span className={styles.toolIcon}>{item.icon}</span><span className={styles.cardStatus}>{item.meta.split(' · ')[0]}</span><span className={styles.cardTag}>{item.tag}</span><h3>{item.title}</h3><p>{item.description}</p><span className={styles.toolMeta}>{item.meta}</span><span className={styles.cardLink}>Explore <b>↗</b></span>
             </a>
           ))}
         </div>
