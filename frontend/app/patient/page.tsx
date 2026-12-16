@@ -9,6 +9,7 @@ import {
   HeartPulse, HardDrive, ShieldCheck, UploadCloud,
 } from 'lucide-react';
 import styles from './patient.module.css';
+import MedicalVault from '@/components/medical-vault';
 
 type Account = { user_id: number; email: string; account_type: 'patient' | 'researcher' };
 type VaultFile = {
@@ -18,7 +19,7 @@ type VaultFile = {
   size_bytes: number;
   created_at: string;
 };
-type HealthStatus = { status?: string; database?: string; uploads_enabled?: boolean };
+type HealthStatus = { status?: string; database?: string; uploads_enabled?: boolean; vault_storage_configured?: boolean };
 
 const apiBase = API_BASE_URL;
 
@@ -80,7 +81,7 @@ export default function PatientWorkspacePage() {
         if (active) {
           setAccount(workspace);
           setFiles(result.files ?? []);
-          setUploadsEnabled(Boolean(health.uploads_enabled) && health.database !== 'unavailable' && health.status !== 'degraded');
+          setUploadsEnabled(health.uploads_enabled === true && health.vault_storage_configured === true && health.database === 'ok' && health.status === 'ok');
         }
       } catch (reason) {
         if (active) setError(reason instanceof Error ? reason.message : 'Unable to load your personal workspace.');
@@ -185,6 +186,10 @@ export default function PatientWorkspacePage() {
               <div className={styles.privacyNote}><ShieldCheck size={15} /> Your Vault listing is scoped to the signed-in account. Lab members cannot see these files through organization membership.</div>
             </div>
           </section>
+
+          <div style={{ marginTop: 16 }}>
+            <MedicalVault compact />
+          </div>
 
           {!uploadsEnabled && (
             <section className={styles.panel} aria-labelledby="patient-demo-files-title" style={{ marginTop: 14 }}>
