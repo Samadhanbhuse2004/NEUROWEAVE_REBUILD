@@ -2,13 +2,14 @@
 # Create an encrypted PostgreSQL custom-format backup without GitHub or cloud storage.
 # Requires Docker, age, and NEUROWEAVE_DATABASE_URL in the local environment.
 set -euo pipefail
+umask 077
 
 : "${NEUROWEAVE_DATABASE_URL:?Set NEUROWEAVE_DATABASE_URL locally (never commit it)}"
 command -v docker >/dev/null 2>&1 || { echo "Docker is required." >&2; exit 1; }
 command -v age >/dev/null 2>&1 || { echo "age is required (https://age-encryption.org/). " >&2; exit 1; }
 command -v shasum >/dev/null 2>&1 || { echo "shasum is required." >&2; exit 1; }
 
-OUTPUT_DIR="${1:-./neuroweave-backups}"
+OUTPUT_DIR="${1:-$HOME/neuroweave-backups}"
 mkdir -p "$OUTPUT_DIR"
 chmod 700 "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
