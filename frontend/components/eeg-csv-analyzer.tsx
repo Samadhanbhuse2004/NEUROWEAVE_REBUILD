@@ -2,7 +2,7 @@
 
 import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Pause, Play, Rewind, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import styles from './eeg-csv-analyzer.module.css';
 
@@ -120,9 +120,9 @@ const BAND_GUIDANCE: Array<{name: string; range: string; meaning: string}> = [
 ];
 
 function analyzeSyntheticCsv(csvText: string): EegAnalysis {
-  const rows = csvText.trim().split(/\\r?\\n/);
+  const rows = csvText.trim().split(/\r?\n/);
   if (rows.length < 65) throw new Error('The built-in sample does not contain enough waveform samples.');
-  const header = rows[0].replace(/^\\uFEFF/, '').split(',');
+  const header = rows[0].replace(/^\uFEFF/, '').split(',');
   const channelColumns = header.map((name, index) => ({ name, index })).filter(item => /_uV$/i.test(item.name));
   if (!channelColumns.length) throw new Error('The built-in EEG sample has no recognised signal columns.');
   const sampleRate = 256;
@@ -254,9 +254,8 @@ function analyzeSyntheticCsv(csvText: string): EegAnalysis {
 }
 
 function pdfSafeText(value: string): string {
-  return value.replace(/[^\\x20-\\x7E]/g, '?').replace(/\\\\/g, '\\\\').replace(/\\(/g, '\\(').replace(/\\)/g, '\\)');
+  return value.replace(/[^\x20-\x7E]/g, '?').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
-
 function createEegPdf(filename: string, analysis: EegAnalysis): Blob {
   const bandColors: Record<string, string> = {
     delta: '0.20 0.58 0.53', theta: '0.35 0.49 0.72', alpha: '0.57 0.43 0.70',
@@ -306,7 +305,7 @@ function createEegPdf(filename: string, analysis: EegAnalysis): Blob {
     }
     text(42, 42, 8, 'Educational research summary only. General band descriptions are not diagnostic criteria.');
     text(42, 29, 8, 'Do not use this report for medical decisions; seek qualified clinical interpretation.');
-    pages.push(commands.join('\\n'));
+    pages.push(commands.join('\n'));
   }
 
   const objects: string[] = [];
@@ -318,20 +317,20 @@ function createEegPdf(filename: string, analysis: EegAnalysis): Blob {
     const pageObject = 4 + index * 2;
     const streamObject = pageObject + 1;
     objects[pageObject] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + streamObject + ' 0 R >>';
-    objects[streamObject] = '<< /Length ' + stream.length + ' >>\\nstream\\n' + stream + '\\nendstream';
+    objects[streamObject] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream';
   });
-  let pdf = '%PDF-1.4\\n';
+  let pdf = '%PDF-1.4\n';
   const offsets = [0];
   for (let id = 1; id < objects.length; id += 1) {
     offsets[id] = pdf.length;
-    pdf += id + ' 0 obj\\n' + objects[id] + '\\nendobj\\n';
+    pdf += id + ' 0 obj\n' + objects[id] + '\nendobj\n';
   }
   const xrefOffset = pdf.length;
-  pdf += 'xref\\n0 ' + objects.length + '\\n0000000000 65535 f \\n';
+  pdf += 'xref\n0 ' + objects.length + '\n0000000000 65535 f \n';
   for (let id = 1; id < objects.length; id += 1) {
-    pdf += String(offsets[id]).padStart(10, '0') + ' 00000 n \\n';
+    pdf += String(offsets[id]).padStart(10, '0') + ' 00000 n \n';
   }
-  pdf += 'trailer\\n<< /Size ' + objects.length + ' /Root 1 0 R >>\\nstartxref\\n' + xrefOffset + '\\n%%EOF';
+  pdf += 'trailer\n<< /Size ' + objects.length + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF';
   return new Blob([pdf], { type: 'application/pdf' });
 }
 
