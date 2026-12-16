@@ -402,7 +402,7 @@ jobs:
             echo ""
             echo "- Backup reference: `$BACKUP_KEY`"
             echo "- Backup target: `$BACKUP_MODE`"
-            if [ "$BACKUP_MODE" = "github-artifact" ]; then echo "- Artifact retention: 90 days"; fi
+            if [ "$BACKUP_MODE" = "github-artifact" ]; then echo "- Artifact retention: 7 days"; fi
             echo "- Download checksum: verified"
             echo "- Authenticated decryption: verified"
             echo "- Isolated PostgreSQL `pg_restore`: passed"
