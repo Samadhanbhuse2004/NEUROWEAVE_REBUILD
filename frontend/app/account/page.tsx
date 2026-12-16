@@ -59,7 +59,7 @@ export default function AccountPage() {
       try {
         const response = await fetchWithTimeout(apiUrl('/auth/me'), {
           credentials: 'include', cache: 'no-store', signal: controller.signal,
-        }, 12_000);
+        }, 60_000);
         if (response.status === 401 || response.status === 403) {
           if (active) setNotice('Sign in to continue, or create a new account.');
           return;
@@ -121,7 +121,7 @@ export default function AccountPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password }),
         },
-        20_000,
+        60_000,
       );
       if (!response.ok) {
         throw new Error(await responseError(
@@ -140,7 +140,7 @@ export default function AccountPage() {
       }
       const verification = await fetchWithTimeout(apiUrl('/auth/me'), {
         credentials: 'include', cache: 'no-store',
-      }, 12_000);
+      }, 60_000);
       if (!verification.ok) {
         throw new Error('Your credentials were accepted, but this browser did not retain the secure session cookie. Allow site cookies and try again.');
       }
@@ -199,7 +199,7 @@ export default function AccountPage() {
             <h2>{registering ? 'Create your account' : 'Sign in to NEUROWEAVE'}</h2>
             <p>{notice || (registering ? 'Create your credentials first. You will choose Patient or Researcher next.' : 'Use your email and password to sign in or create a secure account.')}</p>
             {databaseStatus === 'checking' && <p className="social-note">Checking account database availability…</p>}
-            {databaseStatus === 'unavailable' && <p className="account-error" role="alert">The API is reachable, but its database is unavailable. Sign-in and registration may fail until the database service recovers. Please retry later.</p>}
+            {databaseStatus === 'unavailable' && <p className="account-error" role="alert">The account database is currently unavailable. Sign-in and registration are paused to avoid failed requests. Please try again when the database connection recovers.</p>}
 
             <div className="account-tabs" role="tablist" aria-label="Account access options">
               <button type="button" role="tab" aria-selected={!registering} className={!registering ? 'selected' : ''} onClick={() => { setRegistering(false); setError(''); setNotice(''); setPassword(''); }}>Sign in</button>
@@ -217,8 +217,8 @@ export default function AccountPage() {
                 </button>
               </div>
               {registering && <small>Use at least 8 characters. Workspace type is selected after account creation.</small>}
-              <button className="btn primary account-submit" type="submit" disabled={busy || !apiConfigured || (registering && password.length < 8)}>
-                {busy ? 'Please wait…' : registering ? 'Register new account' : 'Sign in'}
+              <button className="btn primary account-submit" type="submit" disabled={busy || !apiConfigured || databaseStatus === 'unavailable' || (registering && password.length < 8)}>
+                {busy ? 'Please wait…' : databaseStatus === 'unavailable' ? 'Database unavailable' : registering ? 'Register new account' : 'Sign in'}
               </button>
             </form>
             <div className="notice" role="note">
