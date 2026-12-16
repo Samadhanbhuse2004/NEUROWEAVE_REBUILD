@@ -25,7 +25,7 @@ export default function TermsPage() {
       </section>
       <section className="legal-section">
         <h2>5. Availability and storage</h2>
-        <p>Features may be incomplete, unavailable or changed without notice. Persistent hosted Medical Vault uploads are disabled. Temporary EEG analysis requires the backend and a signed-in Researcher account; the synthetic guest demo runs separately in the browser. Do not rely on this site as your only copy of any research data.</p>
+        <p>Features may be incomplete, unavailable or changed without notice. Persistent hosted Medical Vault uploads are disabled. Temporary EEG analysis requires the backend and a signed-in Patient or Researcher account with completed onboarding; the synthetic guest demo runs separately in the browser. Patient and Researcher uploads must be synthetic or properly de-identified, and source files are not saved to the Vault. Do not rely on this site as your only copy of any research data.</p>
       </section>
       <section className="legal-section">
         <h2>6. Acceptable use</h2>

@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       <section className="legal-section">
         <h2>2. Synthetic demo versus uploaded EEG files</h2>
         <p>The built-in <b>Try sample EEG demo</b> loads a synthetic CSV from the website and calculates its teaching summary in the browser. That sample path does not require an account and does not send the sample to the EEG API.</p>
-        <p>Manual EEG analysis is different: a signed-in Researcher sends the selected recording to the configured FastAPI service for temporary processing. The API requires a data-use acknowledgement that the file is synthetic or de-identified research data and that the user is authorised to process it. The analysis endpoint returns a result and does not save the uploaded source file to the Medical Vault.</p>
+        <p>Manual EEG analysis is different: a signed-in Patient or Researcher with completed onboarding sends the selected recording to the configured FastAPI service for temporary processing. The API requires a data-use acknowledgement that the file is synthetic or properly de-identified EEG data and that the user is authorised to process it. The analysis endpoint returns a result and does not save the uploaded source file to the Medical Vault.</p>
         <p>The acknowledgement is an application safeguard, not a legally reviewed consent-management system or proof of research ethics approval. Never upload an identifiable patient recording.</p>
       </section>
 

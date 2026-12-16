@@ -54,7 +54,7 @@ export default function ModuleWorkspace(props: Props) {
       <div className="demo-banner">
         <Info size={16} />
         {isEeg ? (
-          <span><b>DEMO AVAILABLE:</b> the bundled synthetic sample runs without login. User-selected EEG recordings require a Researcher session and a data-use acknowledgement; uploads are temporary and are not saved to the Vault.</span>
+          <span><b>DEMO AVAILABLE:</b> the bundled synthetic sample runs without login. User-selected EEG recordings require a completed Patient or Researcher session and a data-use acknowledgement; files are temporary and are not saved to the Vault.</span>
         ) : isVault ? (
           <span><b>Vault status:</b> hosted uploads are disabled until durable private storage is configured. The sample file labels are placeholders, not stored records.</span>
         ) : (

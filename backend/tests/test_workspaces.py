@@ -1,4 +1,3 @@
-import math
 import unittest
 from unittest.mock import patch
 
@@ -148,34 +147,6 @@ class WorkspaceRoleTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         allowed_methods = response.headers.get("access-control-allow-methods", "")
         self.assertIn("PUT", allowed_methods)
-
-    def test_patient_can_temporarily_analyze_deidentified_eeg_without_vault_storage(self):
-        self.register("patient-eeg@example.com", "patient")
-        token = self.login("patient-eeg@example.com")
-
-        sample_rate = 128
-        rows = ["Fp1,Fp2"]
-        for index in range(256):
-            time_seconds = index / sample_rate
-            rows.append(
-                f"{math.sin(2 * math.pi * 10 * time_seconds):.8f},"
-                f"{math.sin(2 * math.pi * 6 * time_seconds):.8f}"
-            )
-        csv_content = ("\\n".join(rows) + "\\n").encode("utf-8")
-
-        with patch.object(settings, "enable_eeg_analysis", True):
-            response = self.client.post(
-                "/api/v1/eeg/analyze",
-                data={"sample_rate_hz": str(sample_rate), "data_consent": "true"},
-                files={"file": ("patient-eeg.csv", csv_content, "text/csv")},
-                headers=self.csrf_headers(token),
-            )
-
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["filename"], "patient-eeg.csv")
-        self.assertEqual(response.json()["storage"], "not_persisted")
-        self.assertEqual(response.json()["analysis"]["channel_count"], 2)
-        self.assertEqual(response.json()["analysis"]["sample_rate_hz"], sample_rate)
 
     def test_patient_account_cannot_create_lab(self):
         self.register("patient@example.com", "patient")

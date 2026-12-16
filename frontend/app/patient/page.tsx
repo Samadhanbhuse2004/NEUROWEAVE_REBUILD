@@ -212,10 +212,10 @@ export default function PatientWorkspacePage() {
           )}
 
           <section className={styles.tools}>
-            <div><span className={styles.kicker}>NEXT STEPS</span><h2>Open a research tool</h2><p>These tools provide technical inspection or educational research summaries. They do not replace clinician interpretation.</p></div>
+            <div><span className={styles.kicker}>NEXT STEPS</span><h2>Open a technical tool</h2><p>Use EEG Analyzer for temporary processing of synthetic or properly de-identified recordings. Source files are not saved to the Vault, and results are not a diagnosis.</p></div>
             <div className={styles.toolLinks}>
               <Link href="/vault"><FolderLock size={16} /> Medical Vault</Link>
-              <Link href="/eeg"><Activity size={16} /> EEG Analyzer</Link>
+              <Link href="/eeg"><Activity size={16} /> Temporary EEG analysis</Link>
                         <Link href="/workspaces"><ArrowRight size={16} /> Workspace Hub</Link>
             </div>
           </section>

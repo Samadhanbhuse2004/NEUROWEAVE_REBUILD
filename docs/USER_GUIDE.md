@@ -16,7 +16,7 @@ The Patient page shows file metadata belonging to the signed-in account, such as
 
 ## 3. EEG Signal Lab
 
-The EEG analyzer is available to signed-in Researcher accounts.
+The EEG analyzer is available to signed-in Patient or Researcher accounts with completed onboarding. Use synthetic or properly de-identified EEG files only; source files are processed temporarily and are not saved to the Vault. Lab Management and Research Copilot remain Researcher-only.
 
 Supported recording formats:
 - CSV — wide table with one numeric column per EEG channel; provide the sampling rate.
