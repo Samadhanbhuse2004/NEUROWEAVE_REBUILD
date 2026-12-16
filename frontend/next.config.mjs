@@ -3,10 +3,16 @@ import { fileURLToPath } from "node:url";
 
 const projectDir = path.dirname(fileURLToPath(import.meta.url));
 const isGitHubPages = process.env.GITHUB_PAGES === "true";
-const internalApiUrl = (
+// Keep streaming EEG rewrites on the same backend origin used by the
+// /api/v1 route-handler proxy (auth, health and other API requests). If these
+// origins differ, the browser can authenticate against one API while sending
+// EEG uploads to another, producing misleading consent/session errors.
+const configuredApiOrigin = (
+  process.env.NEUROWEAVE_API_ORIGIN?.trim() ||
   process.env.INTERNAL_API_URL?.trim() ||
-  "https://neuroweave-api-vive.onrender.com/api/v1"
+  "https://neuroweave-api-vive.onrender.com"
 ).replace(/\/+$/, "");
+const internalApiUrl = configuredApiOrigin.replace(/\/api\/v1$/i, "") + "/api/v1";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
