@@ -7,7 +7,7 @@ if [[ $# -ne 1 ]]; then
   echo "Usage: TARGET_DATABASE_URL='postgresql://...?...sslmode=require' $0 /path/to/backup.dump.age" >&2
   exit 2
 fi
-: "\${TARGET_DATABASE_URL:?Set TARGET_DATABASE_URL to a new, empty test/Neon database}"
+: "${TARGET_DATABASE_URL:?Set TARGET_DATABASE_URL to a new, empty test/Neon database}"
 command -v docker >/dev/null 2>&1 || { echo "Docker is required." >&2; exit 1; }
 command -v age >/dev/null 2>&1 || { echo "age is required (https://age-encryption.org/)." >&2; exit 1; }
 command -v shasum >/dev/null 2>&1 || { echo "shasum is required." >&2; exit 1; }
@@ -24,7 +24,7 @@ CHECKSUM="$ENCRYPTED.sha256"
   shasum -a 256 --check "$ENCRYPTED_NAME.sha256"
 )
 
-DUMP_NAME="\${ENCRYPTED_NAME%.age}.restore.dump"
+DUMP_NAME="${ENCRYPTED_NAME%.age}.restore.dump"
 PLAIN="$BACKUP_DIR/$DUMP_NAME"
 export DUMP_NAME
 cleanup() { rm -f "$PLAIN"; }
