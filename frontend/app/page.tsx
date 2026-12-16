@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import styles from './public-home.module.css';
-import { HomeAuthPanel } from '@/components/home-auth-panel';
 
 const workspaces = [
   {
@@ -64,7 +63,7 @@ function NeuralVisual() {
       <div className={styles.evidenceFloat} aria-hidden="true"><b>EVIDENCE GRAPH</b><span>Source → finding → review</span></div>
       <div className={styles.researchFloat} aria-hidden="true"><b>RESEARCH MODE</b><span>Human review stays in control</span></div>
       <div className={styles.visualTag}><span className={styles.pulseDot}/><span>NEURAL SIGNAL / SYNTHETIC VISUAL</span></div>
-      <div className={styles.visualMeta}><span>EEG</span><span>·</span><span>EEG ONLY</span></div>
+      <div className={styles.visualMeta}><span>EEG SIGNAL</span></div>
     </div>
   );
 }
@@ -249,7 +248,7 @@ export default function Home() {
       <header className={styles.topbar}>
         <div><span className={styles.kicker}>EEG · SIGNALS · RESEARCH</span><span className={styles.buildTag}><i/> PUBLIC PROTOTYPE</span></div>
         <nav aria-label="Public site navigation">
-          <a href="#workspaces">Workspaces</a><a href="#public-tools">Explore</a><a href="#principles">Principles</a>
+          <a href="#workspaces">Workspaces</a><a href="#public-tools">Explore</a><a href="#principles">Principles</a><Link href="/account" className={styles.navAction}>Sign in</Link>
         </nav>
       </header>
 
@@ -257,7 +256,11 @@ export default function Home() {
         <div className={styles.heroCopy}>
           <span className={styles.eyebrow}><i/> PATIENT-CENTRED · EVIDENCE-LINKED · EXPLAINABLE</span>
           <h1>Explore the language of <em>brain signals.</em></h1>
-          <p className={styles.lead}>NEUROWEAVE is a student-built neuroscience research prototype exploring how EEG recordings and research documents can be organised into a clearer, source-aware workspace.</p>
+          <p className={styles.lead}>NEUROWEAVE is a student-built neuroscience research prototype exploring EEG recordings through explainable signal processing, source-aware research and accessible learning.</p>
+          <div className={styles.actions}>
+            <Link href="/eeg?demo=1" className={styles.primaryButton}>Try sample EEG demo <span aria-hidden="true">↗</span></Link>
+            <Link href="/account" className={styles.secondaryButton}>Sign in</Link>
+          </div>
           <div className={styles.heroFoot}><span>BUILT AS A RESEARCH PROTOTYPE</span><span>NOT A MEDICAL DEVICE</span></div>
         </div>
         <NeuralVisual />
@@ -272,13 +275,11 @@ export default function Home() {
         <AnimatedSignalPreview />
       </section>
 
-      <HomeAuthPanel />
-
       <section className={styles.statusStrip} aria-label="Prototype capabilities">
         <article><strong>7</strong><span>EEG file formats</span><small>CSV · EDF · BDF · FIF · BV · SET · MAT</small></article>
         <article><strong>5</strong><span>EEG frequency bands</span><small>Delta · Theta · Alpha · Beta · Gamma</small></article>
         <article><strong>32</strong><span>Channel capacity</span><small>Maximum channels supported by analyzer</small></article>
-        <article><strong>01</strong><span>Research workflow</span><small><Link href="/research">Source-linked EEG review ↗</Link></small></article>
+        <article><strong>EEG</strong><span>Focused scope</span><small><Link href="/research">One signal pipeline · five bands ↗</Link></small></article>
       </section>
 
       <section id="workspaces" className={styles.section}>

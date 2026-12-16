@@ -1,6 +1,6 @@
 'use client';
 
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -54,8 +54,8 @@ export default function PatientWorkspacePage() {
       }
       try {
         const [workspaceResponse, healthResponse] = await Promise.all([
-          fetch(`${apiBase}/workspaces/me`, { credentials: 'include', cache: 'no-store' }),
-          fetch(`${apiBase}/health`, { cache: 'no-store' }),
+          fetchWithTimeout(`${apiBase}/workspaces/me`, { credentials: 'include', cache: 'no-store' }, 15000),
+          fetchWithTimeout(`${apiBase}/health`, { cache: 'no-store' }, 12000),
         ]);
         if (workspaceResponse.status === 401) {
           if (active) setSignedOut(true);
@@ -68,10 +68,10 @@ export default function PatientWorkspacePage() {
           if (active) setAccount(workspace);
           return;
         }
-        const filesResponse = await fetch(`${apiBase}/uploads`, {
+        const filesResponse = await fetchWithTimeout(`${apiBase}/uploads`, {
           credentials: 'include',
           cache: 'no-store',
-        });
+        }, 15000);
         if (!filesResponse.ok) {
           const body = await filesResponse.json().catch(() => ({}));
           throw new Error(body.detail || 'Could not load private Vault records.');

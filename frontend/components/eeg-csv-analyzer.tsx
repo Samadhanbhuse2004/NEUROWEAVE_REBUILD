@@ -2,7 +2,7 @@
 
 import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Pause, Play, Rewind, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import styles from './eeg-csv-analyzer.module.css';
 
@@ -110,6 +110,244 @@ function toAnalysisCsv(filename: string, analysis: EegAnalysis) {
 
 
 
+
+const BAND_GUIDANCE: Array<{name: string; range: string; meaning: string}> = [
+  { name: 'Delta', range: '0.5–4 Hz', meaning: 'Slow activity often seen in deep sleep; interpretation depends on age, state and recording context.' },
+  { name: 'Theta', range: '4–8 Hz', meaning: 'May increase during drowsiness and light sleep; it is not a stand-alone clinical finding.' },
+  { name: 'Alpha', range: '8–13 Hz', meaning: 'Often present during relaxed wakefulness, especially with eyes closed.' },
+  { name: 'Beta', range: '13–30 Hz', meaning: 'Commonly associated with alertness and active mental processing.' },
+  { name: 'Gamma', range: '30–45 Hz', meaning: 'Higher-frequency activity; scalp recordings can also contain muscle artefact in this range.' },
+];
+
+function analyzeSyntheticCsv(csvText: string): EegAnalysis {
+  const rows = csvText.trim().split(/\r?\n/);
+  if (rows.length < 65) throw new Error('The built-in sample does not contain enough waveform samples.');
+  const header = rows[0].replace(/^\uFEFF/, '').split(',');
+  const channelColumns = header.map((name, index) => ({ name, index })).filter(item => /_uV$/i.test(item.name));
+  if (!channelColumns.length) throw new Error('The built-in EEG sample has no recognised signal columns.');
+  const sampleRate = 256;
+  const valuesByChannel = channelColumns.map(column => ({
+    name: column.name.replace(/_uV$/i, ''),
+    values: rows.slice(1).map(row => Number(row.split(',')[column.index])).filter(Number.isFinite),
+  }));
+  if (valuesByChannel.some(channel => channel.values.length < 64)) {
+    throw new Error('The built-in sample contains an incomplete channel.');
+  }
+
+  const segmentLength = 1 << (Math.min(valuesByChannel[0].values.length, 2048).toString(2).length - 1);
+  const step = Math.max(1, segmentLength >> 1);
+  const frequencyStep = sampleRate / segmentLength;
+  const nyquist = sampleRate / 2;
+  const channels: ChannelResult[] = valuesByChannel.map(channel => {
+    const psd = new Array(segmentLength / 2 + 1).fill(0);
+    let segmentCount = 0;
+    for (let start = 0; start + segmentLength <= channel.values.length; start += step) {
+      const segment = channel.values.slice(start, start + segmentLength);
+      const mean = segment.reduce((sum, value) => sum + value, 0) / segmentLength;
+      const real = new Array(segmentLength);
+      const imag = new Array(segmentLength).fill(0);
+      let windowEnergy = 0;
+      for (let index = 0; index < segmentLength; index += 1) {
+        const weight = 0.5 - 0.5 * Math.cos((2 * Math.PI * index) / (segmentLength - 1));
+        windowEnergy += weight * weight;
+        real[index] = (segment[index] - mean) * weight;
+      }
+
+      let reversed = 0;
+      for (let index = 1; index < segmentLength; index += 1) {
+        let bit = segmentLength >> 1;
+        while ((reversed & bit) !== 0) {
+          reversed ^= bit;
+          bit >>= 1;
+        }
+        reversed ^= bit;
+        if (index < reversed) {
+          const realValue = real[index];
+          real[index] = real[reversed];
+          real[reversed] = realValue;
+          const imagValue = imag[index];
+          imag[index] = imag[reversed];
+          imag[reversed] = imagValue;
+        }
+      }
+
+      for (let size = 2; size <= segmentLength; size <<= 1) {
+        const half = size >> 1;
+        const angle = (-2 * Math.PI) / size;
+        const stepReal = Math.cos(angle);
+        const stepImag = Math.sin(angle);
+        for (let base = 0; base < segmentLength; base += size) {
+          let twiddleReal = 1;
+          let twiddleImag = 0;
+          for (let offset = 0; offset < half; offset += 1) {
+            const even = base + offset;
+            const odd = even + half;
+            const oddReal = real[odd] * twiddleReal - imag[odd] * twiddleImag;
+            const oddImag = real[odd] * twiddleImag + imag[odd] * twiddleReal;
+            const evenReal = real[even];
+            const evenImag = imag[even];
+            real[even] = evenReal + oddReal;
+            imag[even] = evenImag + oddImag;
+            real[odd] = evenReal - oddReal;
+            imag[odd] = evenImag - oddImag;
+            const nextReal = twiddleReal * stepReal - twiddleImag * stepImag;
+            twiddleImag = twiddleReal * stepImag + twiddleImag * stepReal;
+            twiddleReal = nextReal;
+          }
+        }
+      }
+
+      for (let index = 0; index < psd.length; index += 1) {
+        let power = (real[index] * real[index] + imag[index] * imag[index]) / (sampleRate * windowEnergy);
+        if (index !== 0 && index !== segmentLength / 2) power *= 2;
+        psd[index] += power;
+      }
+      segmentCount += 1;
+    }
+
+    for (let index = 0; index < psd.length; index += 1) psd[index] /= Math.max(segmentCount, 1);
+    const bands: Record<string, BandResult> = {};
+    for (const [name, lower, nominalUpper] of [
+      ['delta', 0.5, 4], ['theta', 4, 8], ['alpha', 8, 13], ['beta', 13, 30], ['gamma', 30, 45],
+    ] as Array<[string, number, number]>) {
+      const upper = Math.min(nominalUpper, nyquist);
+      const indexes = psd.map((_, index) => index).filter(index => {
+        const frequency = index * frequencyStep;
+        return frequency >= lower && frequency < upper;
+      });
+      const power = indexes.reduce((sum, index) => sum + psd[index], 0) * frequencyStep;
+      bands[name] = { lower_hz: lower, upper_hz: upper, power, relative_percent: 0, resolvable: indexes.length > 0 };
+    }
+    const totalPower = Object.values(bands).filter(item => item.resolvable).reduce((sum, item) => sum + item.power, 0);
+    for (const band of Object.values(bands)) {
+      if (band.resolvable && totalPower > 0) band.relative_percent = (band.power / totalPower) * 100;
+    }
+    const mean = channel.values.reduce((sum, value) => sum + value, 0) / channel.values.length;
+    const variance = channel.values.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / channel.values.length;
+    const stride = Math.max(1, Math.ceil(channel.values.length / 480));
+    return {
+      name: channel.name,
+      mean,
+      standard_deviation: Math.sqrt(variance),
+      peak_to_peak: Math.max(...channel.values) - Math.min(...channel.values),
+      quality_flags: [],
+      signal_units: 'µV',
+      band_power_units: 'µV²',
+      bands,
+      preview_values: channel.values.filter((_, index) => index % stride === 0),
+    };
+  });
+
+  return {
+    processor_version: 'local-demo-1.0',
+    analysis_method: 'Welch PSD estimate (Hann window, 50% overlap) calculated locally for the synthetic teaching sample.',
+    sample_rate_hz: sampleRate,
+    sample_count: valuesByChannel[0].values.length,
+    duration_seconds: valuesByChannel[0].values.length / sampleRate,
+    channel_count: channels.length,
+    frequency_resolution_hz: frequencyStep,
+    channels,
+    notes: ['Synthetic teaching waveform only. This browser-only demonstration is not a patient recording.', 'Signal-quality heuristics are not calculated in this local demonstration.', 'Band descriptions are general learning context and must not be used to diagnose or infer a neurological condition.'],
+    source_format: 'Synthetic CSV',
+    filter_settings: { highpass_hz: 0, lowpass_hz: 0, notch_hz: 0 },
+  };
+}
+
+function pdfSafeText(value: string): string {
+  return value.replace(/[^\x20-\x7E]/g, '?').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+}
+function createEegPdf(filename: string, analysis: EegAnalysis): Blob {
+  const bandColors: Record<string, string> = {
+    delta: '0.20 0.58 0.53', theta: '0.35 0.49 0.72', alpha: '0.57 0.43 0.70',
+    beta: '0.73 0.53 0.25', gamma: '0.70 0.34 0.38',
+  };
+  const pages: string[] = [];
+  const pageCount = Math.max(1, Math.ceil(analysis.channels.length / 3));
+  for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+    const commands: string[] = [];
+    const text = (x: number, y: number, size: number, value: string) => {
+      commands.push('BT /F1 ' + size + ' Tf ' + x + ' ' + y + ' Td (' + pdfSafeText(value) + ') Tj ET');
+    };
+    const rect = (x: number, y: number, width: number, height: number, color: string) => {
+      commands.push('q ' + color + ' rg ' + x + ' ' + y + ' ' + width + ' ' + height + ' re f Q');
+    };
+    text(42, 748, 19, 'NEUROWEAVE - EEG SIGNAL REPORT');
+    text(42, 727, 9, 'File: ' + filename);
+    text(42, 712, 9, 'Generated: ' + new Date().toISOString().slice(0, 10) + ' | Method: Welch PSD');
+    text(42, 697, 9, 'Sampling rate: ' + analysis.sample_rate_hz + ' Hz | Duration: ' + analysis.duration_seconds.toFixed(2) + ' s | Channels: ' + analysis.channel_count);
+    text(42, 682, 8, 'Relative share of resolvable band power; not a diagnosis or clinical interpretation.');
+    const start = pageIndex * 3;
+    const end = Math.min(analysis.channels.length, start + 3);
+    for (let channelIndex = start; channelIndex < end; channelIndex += 1) {
+      const channel = analysis.channels[channelIndex];
+      const top = 646 - ((channelIndex - start) * 190);
+      text(42, top, 12, 'Channel: ' + channel.name);
+      text(42, top - 15, 8, 'Mean: ' + channel.mean.toFixed(4) + ' ' + (channel.signal_units || 'source units') + ' | SD: ' + channel.standard_deviation.toFixed(4));
+      const barX = 42;
+      const barY = top - 40;
+      const barWidth = 450;
+      rect(barX, barY, barWidth, 13, '0.91 0.93 0.95');
+      let offset = 0;
+      for (const bandName of BAND_NAMES) {
+        const band = channel.bands[bandName];
+        if (!band || !band.resolvable) continue;
+        const width = barWidth * Math.max(0, Math.min(100, band.relative_percent)) / 100;
+        if (width > 0) rect(barX + offset, barY, width, 13, bandColors[bandName]);
+        offset += width;
+      }
+      for (let bandIndex = 0; bandIndex < BAND_NAMES.length; bandIndex += 1) {
+        const bandName = BAND_NAMES[bandIndex];
+        const band = channel.bands[bandName];
+        const value = band && band.resolvable ? band.relative_percent.toFixed(1) + '%' : 'N/R';
+        text(42 + bandIndex * 91, barY - 17, 8, bandName.toUpperCase() + ': ' + value);
+      }
+      text(42, barY - 35, 8, 'Quality flags: ' + (channel.quality_metrics ? (channel.quality_flags.length ? channel.quality_flags.join(', ') : 'No simple flags') : 'Not assessed'));
+      text(42, barY - 49, 7, 'Band guide: Delta = slow/deep sleep; Theta = drowsiness; Alpha = relaxed wakefulness; Beta = alertness; Gamma = higher-frequency activity.');
+    }
+    text(42, 42, 8, 'Educational research summary only. General band descriptions are not diagnostic criteria.');
+    text(42, 29, 8, 'Do not use this report for medical decisions; seek qualified clinical interpretation.');
+    pages.push(commands.join('\n'));
+  }
+
+  const objects: string[] = [];
+  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  const pageRefs = pages.map((_, index) => (4 + index * 2) + ' 0 R').join(' ');
+  objects[2] = '<< /Type /Pages /Kids [' + pageRefs + '] /Count ' + pages.length + ' >>';
+  objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  pages.forEach((stream, index) => {
+    const pageObject = 4 + index * 2;
+    const streamObject = pageObject + 1;
+    objects[pageObject] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + streamObject + ' 0 R >>';
+    objects[streamObject] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream';
+  });
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (let id = 1; id < objects.length; id += 1) {
+    offsets[id] = pdf.length;
+    pdf += id + ' 0 obj\n' + objects[id] + '\nendobj\n';
+  }
+  const xrefOffset = pdf.length;
+  pdf += 'xref\n0 ' + objects.length + '\n0000000000 65535 f \n';
+  for (let id = 1; id < objects.length; id += 1) {
+    pdf += String(offsets[id]).padStart(10, '0') + ' 00000 n \n';
+  }
+  pdf += 'trailer\n<< /Size ' + objects.length + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF';
+  return new Blob([pdf], { type: 'application/pdf' });
+}
+
+function downloadPdfReport(filename: string, analysis: EegAnalysis) {
+  const blob = createEegPdf(filename, analysis);
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = safeFileStem(filename) + '_EEG_report.pdf';
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 function signalPath(
   values: number[],
   top: number,
@@ -135,6 +373,8 @@ function humanizeFlag(flag: string) {
 
 export default function EegCsvAnalyzer() {
   const [file, setFile] = useState<File | null>(null);
+  const [isBuiltInSample, setIsBuiltInSample] = useState(false);
+  const demoStartedRef = useRef(false);
   const [sampleRate, setSampleRate] = useState('256');
   const [highpassHz, setHighpassHz] = useState('0');
   const [lowpassHz, setLowpassHz] = useState('0');
@@ -193,7 +433,7 @@ export default function EegCsvAnalyzer() {
     }
 
     const controller = new AbortController();
-    fetch(apiBase + '/health', { credentials: 'include', signal: controller.signal })
+    fetchWithTimeout(apiBase + '/health', { credentials: 'include', signal: controller.signal }, 12000)
       .then(response => {
         if (!response.ok) throw new Error('Backend health check failed');
         return response.json() as Promise<ApiHealth>;
@@ -217,16 +457,20 @@ export default function EegCsvAnalyzer() {
     try {
       const response = await fetch('/neuroweave_synthetic_eeg.csv', { cache: 'no-store' });
       if (!response.ok) throw new Error('The built-in synthetic EEG sample could not be loaded.');
-      const sampleBlob = await response.blob();
-      const sampleFile = new File([sampleBlob], 'neuroweave_synthetic_eeg.csv', { type: 'text/csv' });
+      const sampleText = await response.text();
+      const sampleFile = new File([sampleText], 'neuroweave_synthetic_eeg.csv', { type: 'text/csv' });
+      const sampleAnalysis = analyzeSyntheticCsv(sampleText);
       setFile(sampleFile);
+      setIsBuiltInSample(true);
       setSampleRate('256');
-      setFilename('');
-      setSelectedChannel('');
-      setPlaybackPlaying(false);
+      setFilename(sampleFile.name);
+      setAnalysis(sampleAnalysis);
+      setSelectedChannel(sampleAnalysis.channels[0]?.name ?? '');
+      setPlaybackPlaying(true);
       setPlaybackPosition(0);
       setZoomLevel(1);
-      setStatus('Synthetic EEG sample loaded (1,024 samples · 256 Hz · 3 channels). Sign in, then run EEG analysis.');
+      setAutoFocus(true);
+      setStatus('Synthetic EEG sample analyzed locally. No sign-in, account, upload or patient data is needed for this demonstration.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to load the synthetic EEG sample.');
     } finally {
@@ -239,6 +483,26 @@ export default function EegCsvAnalyzer() {
     setError('');
     setStatus('');
     setAnalysis(null);
+
+    if (isBuiltInSample && file) {
+      setBusy(true);
+      try {
+        const localAnalysis = analyzeSyntheticCsv(await file.text());
+        setAnalysis(localAnalysis);
+        setFilename(file.name);
+        setSelectedChannel(localAnalysis.channels[0]?.name ?? '');
+        setPlaybackPlaying(true);
+        setPlaybackPosition(0);
+        setZoomLevel(1);
+        setAutoFocus(true);
+        setStatus('Synthetic EEG sample analyzed locally. No sign-in or backend request was used.');
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : 'Unable to analyze the local sample.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
 
     if (!apiBase) {
       setError('The live API is not configured. Deploy the FastAPI backend, set NEXT_PUBLIC_API_URL to its HTTPS base URL ending in /api/v1, then rebuild the website.');
@@ -330,6 +594,13 @@ export default function EegCsvAnalyzer() {
     }
   }
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('demo') !== '1' || demoStartedRef.current) return;
+    demoStartedRef.current = true;
+    void loadSampleRecording();
+  }, []);
+
   return (
     <section className={styles.panel} aria-labelledby="eeg-csv-title">
       <div className={styles.heading}>
@@ -350,6 +621,7 @@ export default function EegCsvAnalyzer() {
             onChange={event => {
               const nextFile = event.target.files?.[0] ?? null;
               setFile(nextFile);
+              setIsBuiltInSample(false);
               if (nextFile?.name.toLowerCase().endsWith('.mat')) setSampleRate('');
               else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
               setAnalysis(null);
@@ -397,9 +669,9 @@ export default function EegCsvAnalyzer() {
         </section>
       )}
       <div className={styles.processingGrid}>
-        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} /><small>0 = off</small></label>
-        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} /><small>0 = off</small></label>
-        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} /><small>Use 50 Hz when below Nyquist</small></label>
+        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} disabled={isBuiltInSample} /><small>0 = off</small></label>
+        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} disabled={isBuiltInSample} /><small>0 = off</small></label>
+        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} disabled={isBuiltInSample} /><small>Use 50 Hz when below Nyquist</small></label>
       </div>
       <p className={styles.filterHelp}>Optional zero-phase filtering is applied before summaries and waveform previews. Cutoffs must be below the recording’s Nyquist frequency. Start with filters disabled unless your research protocol specifies them.</p>
 
@@ -408,10 +680,10 @@ export default function EegCsvAnalyzer() {
       </div>
 
       <div className={styles.sampleActions}>
-        <span>New to testing? The synthetic sample contains 1,024 simulated samples at 256 Hz across three channels; it is not clinical data.</span>
+        <span>Built-in sample: 1,024 synthetic samples at 256 Hz across three channels. Runs locally without an account; not clinical data.</span>
         <a className={styles.sampleDownload} href="/neuroweave_synthetic_eeg.csv" download>Download sample CSV</a>
         <button className={styles.sampleLoad} type="button" onClick={() => void loadSampleRecording()} disabled={sampleLoading || busy}>
-          {sampleLoading ? 'Loading sample…' : 'Load sample into analyzer'}
+          {sampleLoading ? 'Analyzing sample…' : 'Run no-sign-in sample demo'}
         </button>
       </div>
 
@@ -461,6 +733,9 @@ export default function EegCsvAnalyzer() {
               )}
             >
               Download CSV
+            </button>
+            <button type="button" className={styles.exportButton} onClick={() => downloadPdfReport(filename, analysis)}>
+              Download PDF report
             </button>
           </div>
 
@@ -660,6 +935,50 @@ export default function EegCsvAnalyzer() {
                   )}
                 </section>
 
+                <section className={styles.visualCard}>
+                  <div className={styles.visualHeading}>
+                    <div><span className={styles.eyebrow}>ALL CHANNELS</span><h3>Channel-wise band-power comparison</h3></div>
+                    <span>relative %</span>
+                  </div>
+                  <div className={styles.channelBandChart}>
+                    {analysis.channels.map(channel => (
+                      <div className={styles.channelBandRow} key={channel.name}>
+                        <strong>{channel.name}</strong>
+                        <div className={styles.channelStack} role="img" aria-label={channel.name + ' relative band-power distribution'}>
+                          {BAND_NAMES.map(bandName => {
+                            const band = channel.bands[bandName];
+                            const value = band && band.resolvable ? Math.max(0, Math.min(100, band.relative_percent)) : 0;
+                            const color = bandName === 'delta' ? '#5ba99b'
+                              : bandName === 'theta' ? '#6c91c6'
+                              : bandName === 'alpha' ? '#a18ac2'
+                              : bandName === 'beta' ? '#c79b56' : '#bd777d';
+                            return <span key={bandName} className={styles.bandSegment} style={{ width: value + '%', backgroundColor: color }} title={bandName.toUpperCase() + ': ' + (band && band.resolvable ? value.toFixed(1) + '%' : 'not resolvable')} />;
+                          })}
+                        </div>
+                        <small>{BAND_NAMES.filter(bandName => channel.bands[bandName]?.resolvable).length} / 5 bands resolved</small>
+                      </div>
+                    ))}
+                  </div>
+                  <div className={styles.bandLegend}>
+                    {BAND_NAMES.map((bandName, index) => {
+                      const color = bandName === 'delta' ? '#5ba99b'
+                        : bandName === 'theta' ? '#6c91c6'
+                        : bandName === 'alpha' ? '#a18ac2'
+                        : bandName === 'beta' ? '#c79b56' : '#bd777d';
+                      return <span key={bandName}><i style={{ backgroundColor: color }} />{bandName.toUpperCase()}</span>;
+                    })}
+                  </div>
+                  <div className={styles.bandMeaningGrid}>
+                    {BAND_GUIDANCE.map(item => (
+                      <article className={styles.bandMeaning} key={item.name}>
+                        <b>{item.name} <small>{item.range}</small></b>
+                        <p>{item.meaning}</p>
+                      </article>
+                    ))}
+                  </div>
+                  <p className={styles.filterHelp}>These are broad educational associations, not rules for interpreting a person. Age, sleep state, electrode montage, reference, medication, artefacts and recording conditions affect EEG spectra. Band power cannot diagnose a condition by itself.</p>
+                </section>
+
                 <div className={styles.visualRow}>
                   <section className={styles.visualCard}>
                     <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SPECTRAL SUMMARY</span><h3>Relative band power · {activeChannel.name}</h3></div><span>relative %</span></div>
@@ -678,13 +997,15 @@ export default function EegCsvAnalyzer() {
                   <section className={styles.visualCard}>
                     <div className={styles.visualHeading}><div><span className={styles.eyebrow}>SIGNAL QUALITY</span><h3>Artifact screening · {activeChannel.name}</h3></div><span>{activeChannel.quality_flags.length ? activeChannel.quality_flags.length + ' flag(s)' : 'No simple flags'}</span></div>
                     <div className={styles.qualityMetrics}>
-                      <div><small>ROBUST OUTLIER SAMPLES</small><b>{quality?.outlier_sample_percent?.toFixed(2) ?? '0.00'}%</b></div>
-                      <div><small>FLATLINE WINDOWS</small><b>{quality?.flatline_window_percent?.toFixed(2) ?? '0.00'}%</b></div>
+                      <div><small>ROBUST OUTLIER SAMPLES</small><b>{quality ? quality.outlier_sample_percent.toFixed(2) + '%' : 'Not assessed'}</b></div>
+                      <div><small>FLATLINE WINDOWS</small><b>{quality ? quality.flatline_window_percent.toFixed(2) + '%' : 'Not assessed'}</b></div>
                     </div>
                     {activeChannel.quality_flags.length ? (
                       <div className={styles.flagList}>{activeChannel.quality_flags.map(flag => <span key={flag}>{humanizeFlag(flag)}</span>)}</div>
+                    ) : quality ? (
+                      <p className={styles.filterHelp}>No simple heuristic flags detected. This does not certify the recording as artefact-free.</p>
                     ) : (
-                      <p className={styles.filterHelp}>No simple heuristic flags detected. This does not certify the recording as artifact-free.</p>
+                      <p className={styles.filterHelp}>Quality heuristics were not run for this browser-only synthetic demonstration.</p>
                     )}
                   </section>
                 </div>

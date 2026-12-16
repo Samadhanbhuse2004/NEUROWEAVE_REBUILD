@@ -95,7 +95,7 @@ export function HomeAuthPanel() {
         </form>
         {error && <p className={styles.error} role="alert">{error}</p>}
         {message && <p className={styles.message} role="status">{message}</p>}
-        <div className={styles.links}><a href="/account">Account settings</a><span>Password reset by OTP is not available yet.</span></div>
+        <div className={styles.links}><a href="/account">Account settings</a></div>
         <small className={styles.privacy}>Never share your password or upload identifiable patient records without appropriate consent and safeguards.</small>
       </div>
     </section>
