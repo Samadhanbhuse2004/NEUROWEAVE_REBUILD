@@ -1,60 +1,97 @@
 # NEUROWEAVE — EEG Research Workspace
 
-NEUROWEAVE is a student-built neuroscience research prototype focused on EEG recording organisation, signal inspection and evidence-linked research summaries. It is educational software, not a medical device.
+NEUROWEAVE is a student-built, EEG-only research and learning prototype. It helps users load EEG recordings, inspect synchronized channel waveforms, estimate frequency-band power with Welch's power spectral density (PSD), review basic signal-quality heuristics and export a reproducible summary.
 
-## Current scope
+**It is educational research software, not a medical device.** It does not diagnose epilepsy or any other condition, predict seizures, recommend treatment or replace a qualified clinician.
 
-The active product scope is **EEG only**. MRI and Blood-report options have been removed from the public application and their API routes are no longer registered.
+## Problem statement
 
-- **EEG Signal Lab:** authenticated, temporary analysis of CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET and MATLAB MAT recordings.
-- **EEG Research Library:** MNE-Python and PhysioNet learning resources plus an evidence-first Research Copilot.
-- **Medical Vault:** owner-scoped EEG file metadata and download/delete APIs. Uploads remain disabled in the hosted free deployment until durable private object storage and recovery controls are configured.
-- **Accounts:** email/password registration and login, HTTP-only server-side sessions, CSRF protection, Patient/Researcher workspace selection.
-- **Lab Management:** researcher organisations, membership roles and basic audit events. Lab datasets are not shared between members.
+Raw EEG recordings can be difficult for students and early researchers to inspect consistently. File formats differ, sampling rates and channel metadata matter, artefacts can affect interpretation, and numerical spectral summaries are hard to explain without context.
 
-## EEG analysis
+NEUROWEAVE addresses this learning problem by bringing a small, reproducible EEG workflow into one web application: input validation, channel-aware waveform viewing, Welch PSD band estimates, simple quality flags, educational explanations and exportable results. The platform keeps technical outputs separate from clinical interpretation.
 
-API endpoint: `POST /api/v1/eeg/analyze`.
+## What the project does
 
-Supported formats:
-- CSV — wide table, one numeric channel per column, sampling rate supplied in the request.
-  Precomputed feature summaries (for example, `delta_power`, `spectral_entropy` and Hjorth metrics) are not waveform inputs and are rejected by the signal analyzer.
-- EDF/EDF+ — sampling rate and channel metadata read from the recording.
-- BrainVision ZIP — one flat `.vhdr/.eeg/.vmrk` triplet.
-- BDF, FIF/FIF.GZ, embedded-data SET and MATLAB MAT — parsed through MNE or format-specific readers.
+- **EEG Signal Lab:** reads CSV, EDF/EDF+, BrainVision ZIP bundles, BDF, FIF/FIF.GZ, embedded-data EEGLAB SET and MATLAB MAT recordings through the backend analyzer.
+- **Guest sample demo:** runs the bundled synthetic CSV sample locally in the browser. It is synthetic teaching data only; no account, upload or backend call is needed for this path.
+- **Waveform viewer:** shows synchronized channel traces with pause/play, rewind, playback speed, manual channel selection, automatic focus and zoom controls.
+- **Spectral analysis:** estimates Delta, Theta, Alpha, Beta and Gamma band power with Welch PSD. The result includes an active-channel view and a channel-wise comparison.
+- **Signal quality:** surfaces basic heuristic flags for supported backend analyses. A missing flag does not certify a recording as artefact-free.
+- **Exports:** download JSON, CSV and a PDF summary of the analysis.
+- **EEG Research Library:** links to learning resources and an evidence-first Research Copilot for a signed-in user's private EEG sources.
+- **Accounts and workspaces:** email/password accounts, server-side sessions, role-aware workspaces and protected private APIs.
 
-The processor returns channel statistics, waveform previews, signal-quality heuristics and estimates of Delta, Theta, Alpha, Beta and Gamma band power using Welch PSD. Optional filters are applied only when requested. The result viewer provides playback, rewind, adjustable speed, automatic channel cycling with manual channel selection, and 1×–16× zoom controls. Inputs are processed temporarily and are not saved to the Vault by this endpoint.
+MRI, DICOM and blood-report analysis are out of scope. The public application is intentionally focused on EEG.
 
-Current default request size is 20 MB. Limits and sampling/channel requirements are enforced by the backend. A file passing the upload limit does not guarantee that a memory-intensive analysis will succeed on a free hosting plan.
+## Screenshots
 
-## Research Copilot
+The repository source has a public homepage, EEG sample demo, waveform viewer and result exports. Production screenshots were not captured during this repository update, so no placeholder or unverified screenshot is presented as a real capture. For a project submission, capture and add these current screens under `docs/images/`:
 
-The Copilot accepts only EEG CSV and EDF/EDF+ sources stored in the signed-in user's private Vault. It checks file ownership, extracts bounded technical evidence and optionally calls an operator-configured Ollama model. Without Ollama, it returns structured evidence without inventing an AI answer. Model citations are checked against selected source IDs.
+1. `homepage.png` — homepage hero and Try sample EEG demo button.
+2. `eeg-demo-results.png` — sample analysis overview and channel-wise band-power chart.
+3. `waveform-controls.png` — multi-channel waveform with playback and zoom controls.
+4. `pdf-report.png` — exported PDF opened in a PDF viewer.
 
-The frontend uses the same-origin `/api/v1` route and session cookie as the rest of the application. Do not configure a cross-origin browser API URL for the deployed Vercel frontend.
+Then embed them here using relative Markdown image paths.
 
-## Vault and accepted formats
+## Architecture
 
-The Vault accepts only EEG formats: CSV, EDF, BDF, FIF/FIF.GZ, SET, MAT and a BrainVision ZIP bundle. Standalone BrainVision component files are not accepted. MRI, DICOM, NIfTI, PDF and image files are not valid Vault inputs.
+```mermaid
+flowchart TD
+    U[Student / Researcher] --> W[Next.js frontend on Vercel]
+    W --> G[Guest synthetic EEG demo]
+    G --> L[Browser-side Welch PSD]
+    L --> R[Waveform, band chart and PDF / CSV / JSON]
+    W --> A[Same-origin /api/v1 proxy]
+    A --> B[FastAPI backend on Render]
+    B --> P[Format parsers and EEG signal processing]
+    P --> D[(PostgreSQL metadata and accounts)]
+    B --> V[Protected Vault and Research APIs]
+    V --> D
+    R --> H[Human review and educational context]
+    H --> N[No automated diagnosis]
+```
 
-Hosted persistent uploads are deliberately disabled (`ENABLE_UPLOADS=false`). To enable them in a controlled environment, configure an S3-compatible private bucket, secure credentials, backups, retention/consent controls and a security review first.
+The guest sample path is deliberately separate from authenticated uploads. User-provided recordings and private Vault / Copilot APIs remain subject to session and CSRF controls. In the hosted free deployment, persistent private uploads remain disabled until durable private object storage and recovery controls are configured.
 
-## Authentication and abuse controls
+## Tech stack
 
-Passwords are hashed; sessions are stored server-side and cookies are HTTP-only. Cookie-authenticated writes require CSRF validation. Failed sign-in attempts are throttled per normalized account identifier (five failures per 15-minute window) by an in-process limiter. This is a best-effort single-process safeguard, not a distributed WAF; production deployments should also enforce edge-level rate limits and monitoring.
+| Layer | Technology |
+| --- | --- |
+| Frontend | Next.js App Router, React, TypeScript, CSS Modules |
+| Backend | Python, FastAPI, Pydantic |
+| Signal processing | NumPy / SciPy where used, MNE readers, Welch PSD implementation |
+| Database | PostgreSQL with Alembic migrations |
+| Authentication | Password hashing, HTTP-only server-side sessions, CSRF protection |
+| Hosting | Vercel frontend, Render FastAPI service |
+| CI | GitHub Actions for typechecking, build, tests and deployment smoke checks |
 
-## Deployment
+## EEG processing notes
 
-- Frontend: Next.js App Router on Vercel.
-- Backend: FastAPI on Render.
-- Database: PostgreSQL.
-- GitHub Actions validates frontend typechecking/build and backend dependency audit, unit tests, Docker build and health smoke test.
-- The encrypted PostgreSQL backup workflow supports a 7-day encrypted GitHub Actions artifact fallback using only the database URL and encryption passphrase secrets, or private S3-compatible object storage such as Cloudflare R2 for longer retention. It verifies the downloaded ciphertext and restores it into disposable PostgreSQL; a green production smoke test is not evidence of a database backup.
-- Database expiry, encrypted backup setup, and restore-test instructions: [PostgreSQL recovery runbook](docs/POSTGRES_BACKUP_RECOVERY.md).
+The CSV analyzer expects a wide table with one numeric EEG channel per column and a supplied sampling rate. The built-in sample contains 1,024 simulated samples at 256 Hz across three illustrative channels.
 
-The repository feature branch must pass CI and be reviewed before merging to `main`. A successful CI build does not prove that the connected Production deployment, database, cookies or external services are healthy. Verify the live site and API after release.
+The backend's nominal band ranges are:
+
+| Band | Frequency range | General educational association |
+| --- | ---: | --- |
+| Delta | 0.5–4 Hz | Slow activity often seen in deep sleep |
+| Theta | 4–8 Hz | May increase during drowsiness and light sleep |
+| Alpha | 8–13 Hz | Often present in relaxed wakefulness, especially eyes closed |
+| Beta | 13–30 Hz | Commonly associated with alertness and active mental processing |
+| Gamma | 30–45 Hz | Higher-frequency activity; scalp recordings can include muscle artefact |
+
+These are broad learning descriptions, not diagnostic criteria. Frequency limits, montage, reference, sampling rate, filtering, age, sleep state, medication, artefacts and recording conditions affect the result. The Nyquist frequency is half the sampling rate; bands above it cannot be fully resolved.
 
 ## Local development
+
+### Prerequisites
+
+- Node.js 22 or a compatible version supported by the repository's CI.
+- npm.
+- Python 3.11+ (use the version pinned by the backend deployment if different).
+- PostgreSQL for authenticated backend workflows.
+
+### Frontend
 
 ```bash
 cd frontend
@@ -62,17 +99,75 @@ npm ci
 npm run dev
 ```
 
-For the backend:
+Open the local Next.js URL printed by the development server. Use **Try sample EEG demo** or visit `/eeg?demo=1` to run the built-in synthetic demo without signing in.
+
+### Backend
 
 ```bash
 cd backend
+python -m venv .venv
+# Activate the virtual environment for your operating system.
 python -m pip install -r requirements-dev.txt
+```
+
+Configure the environment before starting the API:
+
+```bash
+cp .env.example .env
+# Edit .env locally; never commit real secrets.
+```
+
+Set at least `DATABASE_URL`, a strong `JWT_SECRET`, allowed frontend origin / CORS settings and the intended feature flags. Apply migrations and start FastAPI:
+
+```bash
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Set `DATABASE_URL`, a secure `JWT_SECRET`, frontend origin/CORS values and other environment-specific settings before testing authentication. The backend defaults to development-safe feature flags; set `ENABLE_EEG_ANALYSIS=true` to enable temporary EEG analysis.
+Set `NEXT_PUBLIC_API_URL` only when the frontend is not using the configured same-origin Vercel proxy. The production Vercel frontend uses same-origin `/api/v1` routing to the FastAPI service. Set `ENABLE_EEG_ANALYSIS=true` on the backend only when the service is configured and ready.
 
-## Scientific and privacy boundaries
+### Checks
 
-NEUROWEAVE is a research prototype, not a clinical device. Outputs are technical estimates and simple quality heuristics; they are not diagnoses, seizure predictions or treatment recommendations. Use synthetic or appropriately de-identified recordings only. Never upload identifiable patient records to the public preview deployment.
+```bash
+cd frontend
+npm run typecheck
+npm run build
+```
+
+Backend checks (from `backend/`):
+
+```bash
+python -m pytest
+```
+
+The GitHub Actions workflow also runs the repository's configured dependency audit, backend tests, container build and smoke checks. A green build does not, by itself, prove that production cookies, database connectivity, file storage or external services are healthy.
+
+## Limitations and safety
+
+- The application is a student research prototype, not a certified or regulated medical device.
+- Results are technical estimates and simple quality heuristics, not diagnoses, seizure predictions, treatment recommendations or clinical alerts.
+- The guest demo uses an openly bundled synthetic teaching waveform. It is not a patient recording and must not be presented as clinical evidence.
+- Uploaded EEG analysis requires a signed-in account and an available backend; guest access applies only to the bundled synthetic sample.
+- The hosted public deployment has private persistent uploads disabled. Do not upload identifiable patient data.
+- The local synthetic demo does not calculate backend signal-quality heuristics or apply backend filtering.
+- CSV channel columns must be numeric waveform samples, not precomputed feature tables or event labels.
+- Supported format details, sample-size limits and parser limitations are described in the EEG Signal Lab and backend code.
+- Model-generated research text is optional and must be reviewed against its cited source material. The Research Copilot does not provide medical advice.
+
+## Data handling and privacy
+
+The EEG analysis API processes a submitted source temporarily and does not save that source file to the Vault. Account and Vault APIs are protected by server-side sessions and CSRF checks. Hosted persistent uploads remain disabled until private object storage, retention, consent, backups and restore controls are configured. Use synthetic or appropriately de-identified recordings only.
+
+## Recovery and operations
+
+See [PostgreSQL backup and recovery runbook](docs/POSTGRES_BACKUP_RECOVERY.md) for backup, retention, restore-test and database migration guidance. Verify encrypted backup and restore independently; application smoke tests are not a database recovery test.
+
+## Project links
+
+- Repository: https://github.com/Samadhanbhuse2004/NEUROWEAVE_REBUILD
+- Production site: https://neuroweave-rebuild.vercel.app/
+- API health: https://neuroweave-api-vive.onrender.com/api/v1/health
+
+## Academic presentation
+
+For a viva or portfolio review, be prepared to explain sampling rate, Nyquist frequency, Welch PSD, the five broad frequency bands, artefact limitations, channel-wise summaries, privacy boundaries and why the application intentionally avoids diagnosis.
