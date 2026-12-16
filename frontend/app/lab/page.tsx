@@ -1,6 +1,6 @@
 'use client';
 
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
@@ -75,7 +75,7 @@ export default function LabManagementPage() {
       return;
     }
     try {
-      const response = await fetch(`${apiBase}/workspaces/me`, { credentials: 'include' });
+      const response = await fetchWithTimeout(`${apiBase}/workspaces/me`, { credentials: 'include' }, 15000);
       if (response.status === 401) {
         setWorkspace(null);
         setNotice('Sign in with a Researcher account to create or join a lab workspace.');
@@ -110,9 +110,9 @@ export default function LabManagementPage() {
     async function loadOrganization() {
       try {
         const [memberResponse, auditResponse] = await Promise.all([
-          fetch(`${apiBase}/organizations/${selectedOrgId}/members`, { credentials: 'include' }),
+          fetchWithTimeout(`${apiBase}/organizations/${selectedOrgId}/members`, { credentials: 'include' }, 15000),
           canManage
-            ? fetch(`${apiBase}/organizations/${selectedOrgId}/audit`, { credentials: 'include' })
+            ? fetchWithTimeout(`${apiBase}/organizations/${selectedOrgId}/audit`, { credentials: 'include' }, 15000)
             : Promise.resolve(null),
         ]);
         if (!memberResponse.ok) throw new Error(await responseMessage(memberResponse, 'Could not load lab members.'));
@@ -132,7 +132,7 @@ export default function LabManagementPage() {
 
   async function csrfHeaders() {
     if (!apiBase) throw new Error('Authentication API is not configured.');
-    const response = await fetch(`${apiBase}/auth/csrf`, { credentials: 'include' });
+    const response = await fetchWithTimeout(`${apiBase}/auth/csrf`, { credentials: 'include' }, 12000);
     if (!response.ok) throw new Error(await responseMessage(response, 'Please sign in again.'));
     const data = await response.json() as { csrf_token: string };
     return { 'X-CSRF-Token': data.csrf_token };
@@ -144,12 +144,12 @@ export default function LabManagementPage() {
     setBusy(true); setError(''); setNotice('');
     try {
       const headers = await csrfHeaders();
-      const response = await fetch(`${apiBase}/organizations`, {
+      const response = await fetchWithTimeout(`${apiBase}/organizations`, {
         method: 'POST',
         credentials: 'include',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: organizationName }),
-      });
+      }, 20000);
       if (!response.ok) throw new Error(await responseMessage(response, 'Could not create lab workspace.'));
       const created = await response.json() as { id: number };
       setOrganizationName('');
@@ -167,12 +167,12 @@ export default function LabManagementPage() {
     setBusy(true); setError(''); setNotice('');
     try {
       const headers = await csrfHeaders();
-      const response = await fetch(`${apiBase}/organizations/${selectedOrgId}/members`, {
+      const response = await fetchWithTimeout(`${apiBase}/organizations/${selectedOrgId}/members`, {
         method: 'POST',
         credentials: 'include',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: memberEmail, role: memberRole }),
-      });
+      }, 20000);
       if (!response.ok) throw new Error(await responseMessage(response, 'Could not add lab member.'));
       setMemberEmail('');
       setNotice('Registered researcher added to this lab.');
@@ -188,9 +188,9 @@ export default function LabManagementPage() {
     setBusy(true); setError(''); setNotice('');
     try {
       const headers = await csrfHeaders();
-      const response = await fetch(`${apiBase}/organizations/${selectedOrgId}/leave`, {
+      const response = await fetchWithTimeout(`${apiBase}/organizations/${selectedOrgId}/leave`, {
         method: 'POST', credentials: 'include', headers,
-      });
+      }, 15000);
       if (!response.ok) throw new Error(await responseMessage(response, 'Could not leave this lab.'));
       setSelectedOrgId(null);
       setNotice('You have left the lab workspace.');
@@ -205,9 +205,10 @@ export default function LabManagementPage() {
     setBusy(true); setError(''); setNotice('');
     try {
       const headers = await csrfHeaders();
-      const response = await fetch(
+      const response = await fetchWithTimeout(
         `${apiBase}/organizations/${selectedOrgId}/members/${member.user_id}`,
         { method: 'DELETE', credentials: 'include', headers },
+        15000,
       );
       if (!response.ok) throw new Error(await responseMessage(response, 'Could not remove member.'));
       setNotice(`${member.email} removed from the lab.`);
