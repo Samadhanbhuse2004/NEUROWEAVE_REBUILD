@@ -1012,7 +1012,7 @@ export default function EegCsvAnalyzer() {
                         ) : (
                           <span className={styles.autoReadout}>Zoom and replay pace are adjusted automatically for this recording.</span>
                         )}
-                      </div>                      </div>
+                      </div>
                     </div>
                     <div className={styles.multiWaveform}>
                       <svg
