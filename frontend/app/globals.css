@@ -613,3 +613,27 @@
   cursor: pointer;
 }
 .provider-email-link:hover, .provider-help-head button:hover { border-color: #8ee6d5; }
+
+
+/* Prototype legal, privacy and status pages */
+.site-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 42px; padding: 18px 0 4px; border-top: 1px solid #24364a; color: #8296aa; }
+.site-footer-nav { display: flex; flex-wrap: wrap; gap: 9px 16px; }
+.site-footer-nav a { color: #a6bac9; font-size: 10px; text-decoration: none; }
+.site-footer-nav a:hover { color: #79dfcd; text-decoration: underline; text-underline-offset: 3px; }
+.site-footer p { flex-basis: 100%; max-width: 880px; margin: 0; color: #8196a9; font-size: 9px; line-height: 1.7; }
+.legal-page { max-width: 1050px; }
+.legal-section { margin: 18px 0; padding: 18px 20px; border: 1px solid #24384c; border-radius: 12px; background: #101d2c; }
+.legal-section h2 { margin: 0 0 9px; color: #e5edf4; font-size: 15px; letter-spacing: -.02em; }
+.legal-section p, .legal-section li { color: #a0b2c3; font-size: 11px; line-height: 1.85; }
+.legal-section p:last-child { margin-bottom: 0; }
+.legal-section a { color: #8fdfd1; text-decoration: underline; text-underline-offset: 3px; }
+.legal-section a svg { display: inline; vertical-align: -2px; }
+.roadmap-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.roadmap-heading h2 { margin: 0; }
+.roadmap-section ul { margin: 8px 0 0; padding-left: 20px; }
+.roadmap-section li { margin: 7px 0; }
+@media (max-width: 700px) {
+  .site-footer { align-items: flex-start; }
+  .site-footer-nav { gap: 12px; }
+  .legal-section { padding: 15px; }
+}
