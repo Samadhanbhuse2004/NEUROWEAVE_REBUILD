@@ -41,6 +41,41 @@ class EegCsvAnalysisTests(unittest.TestCase):
         self.assertEqual(result["ignored_columns"], ["y"])
         self.assertTrue(any("excluded from EEG calculations: y" in note for note in result["notes"]))
 
+    def test_beed_style_16_channel_csv_excludes_numeric_label_and_checks_metrics(self):
+        sample_rate = 256
+        samples = 1024
+        frequencies = [3.0, 6.0, 10.0, 20.0]
+        headers = ["sample", "time_s"] + [f"X{index}" for index in range(1, 17)] + ["y"]
+        lines = [",".join(headers)]
+
+        for sample in range(samples):
+            time_s = sample / sample_rate
+            values = [
+                f"{math.sin(2.0 * math.pi * frequencies[index % 4] * time_s):.8f}"
+                for index in range(16)
+            ]
+            label = str((sample // 256) % 2)
+            lines.append(",".join([str(sample), f"{time_s:.8f}", *values, label]))
+
+        result = analyze_eeg_csv(("\\n".join(lines) + "\\n").encode(), sample_rate)
+
+        self.assertEqual(result["sample_rate_hz"], 256)
+        self.assertEqual(result["sample_count"], samples)
+        self.assertEqual(result["duration_seconds"], 4.0)
+        self.assertEqual(result["channel_count"], 16)
+        self.assertEqual([channel["name"] for channel in result["channels"]], [f"X{i}" for i in range(1, 17)])
+        self.assertEqual(result["ignored_columns"], ["y"])
+        self.assertTrue(all(len(channel["preview_values"]) <= 600 for channel in result["channels"]))
+        self.assertTrue(all("outlier_sample_percent" in channel["quality_metrics"] for channel in result["channels"]))
+        for channel in result["channels"]:
+            resolvable_bands = [
+                band["relative_percent"]
+                for band in channel["bands"].values()
+                if band["resolvable"]
+            ]
+            self.assertAlmostEqual(sum(resolvable_bands), 100.0, places=2)
+        self.assertGreater(result["channels"][2]["bands"]["alpha"]["relative_percent"], 90.0)
+
     def test_reports_flatline_as_a_quality_flag(self):
         content = ("Fp1\n" + "\n".join(["0.0"] * 128) + "\n").encode()
         result = analyze_eeg_csv(content, 128)
