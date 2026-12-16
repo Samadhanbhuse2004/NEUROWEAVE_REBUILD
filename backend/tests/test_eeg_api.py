@@ -93,8 +93,10 @@ class EegAnalysisApiTests(unittest.TestCase):
         Base.metadata.drop_all(self.engine)
         self.engine.dispose()
 
-    def request_analysis(self, filename="recording.csv", content=None, sample_rate="256"):
-        data = {"sample_rate_hz": sample_rate} if sample_rate is not None else {}
+    def request_analysis(self, filename="recording.csv", content=None, sample_rate="256", consent=True):
+        data = {"data_consent": "true"} if consent else {}
+        if sample_rate is not None:
+            data["sample_rate_hz"] = sample_rate
         return self.client.post(
             "/api/v1/eeg/analyze",
             headers={"Authorization": "Bearer test-token"},
@@ -222,6 +224,7 @@ class EegAnalysisApiTests(unittest.TestCase):
             headers={"Authorization": "Bearer test-token"},
             files={"file": ("recording.csv", make_csv(), "text/csv")},
             data={
+                "data_consent": "true",
                 "sample_rate_hz": "256",
                 "highpass_hz": "0.5",
                 "lowpass_hz": "40",
@@ -254,6 +257,11 @@ class EegAnalysisApiTests(unittest.TestCase):
             filename="recording.edf", content=b"invalid EDF", sample_rate=None
         )
         self.assertEqual(response.status_code, 422)
+
+    def test_endpoint_requires_data_use_acknowledgement(self):
+        response = self.request_analysis(consent=False)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("authorised to process", response.json()["detail"])
 
     def test_endpoint_rejects_unauthenticated_request(self):
         response = self.client.post(
