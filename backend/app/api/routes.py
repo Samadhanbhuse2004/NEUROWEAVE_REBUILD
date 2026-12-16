@@ -377,10 +377,10 @@ async def analyze_eeg_csv_file(
     lowpass_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
     notch_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
     data_consent: bool = Form(default=False),
-    user: User = Depends(require_researcher),
+    user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
 ):
-    """Analyze supported EEG formats temporarily; uploaded source files are not persisted."""
+    """Temporarily analyze authorised, de-identified EEG files for Patient or Researcher accounts."""
     if not settings.enable_eeg_analysis:
         raise HTTPException(
             status_code=503,
