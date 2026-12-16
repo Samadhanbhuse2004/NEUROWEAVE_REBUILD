@@ -110,6 +110,244 @@ function toAnalysisCsv(filename: string, analysis: EegAnalysis) {
 
 
 
+
+const BAND_GUIDANCE: Array<{name: string; range: string; meaning: string}> = [
+  { name: 'Delta', range: '0.5–4 Hz', meaning: 'Slow activity often seen in deep sleep; interpretation depends on age, state and recording context.' },
+  { name: 'Theta', range: '4–8 Hz', meaning: 'May increase during drowsiness and light sleep; it is not a stand-alone clinical finding.' },
+  { name: 'Alpha', range: '8–13 Hz', meaning: 'Often present during relaxed wakefulness, especially with eyes closed.' },
+  { name: 'Beta', range: '13–30 Hz', meaning: 'Commonly associated with alertness and active mental processing.' },
+  { name: 'Gamma', range: '30–45 Hz', meaning: 'Higher-frequency activity; scalp recordings can also contain muscle artefact in this range.' },
+];
+
+function analyzeSyntheticCsv(csvText: string): EegAnalysis {
+  const rows = csvText.trim().split(/\\r?\\n/);
+  if (rows.length < 65) throw new Error('The built-in sample does not contain enough waveform samples.');
+  const header = rows[0].replace(/^\\uFEFF/, '').split(',');
+  const channelColumns = header.map((name, index) => ({ name, index })).filter(item => /_uV$/i.test(item.name));
+  if (!channelColumns.length) throw new Error('The built-in EEG sample has no recognised signal columns.');
+  const sampleRate = 256;
+  const valuesByChannel = channelColumns.map(column => ({
+    name: column.name.replace(/_uV$/i, ''),
+    values: rows.slice(1).map(row => Number(row.split(',')[column.index])).filter(Number.isFinite),
+  }));
+  if (valuesByChannel.some(channel => channel.values.length < 64)) {
+    throw new Error('The built-in sample contains an incomplete channel.');
+  }
+
+  const segmentLength = 1 << (Math.min(valuesByChannel[0].values.length, 2048).toString(2).length - 1);
+  const step = Math.max(1, segmentLength >> 1);
+  const frequencyStep = sampleRate / segmentLength;
+  const nyquist = sampleRate / 2;
+  const channels: ChannelResult[] = valuesByChannel.map(channel => {
+    const psd = new Array(segmentLength / 2 + 1).fill(0);
+    let segmentCount = 0;
+    for (let start = 0; start + segmentLength <= channel.values.length; start += step) {
+      const segment = channel.values.slice(start, start + segmentLength);
+      const mean = segment.reduce((sum, value) => sum + value, 0) / segmentLength;
+      const real = new Array(segmentLength);
+      const imag = new Array(segmentLength).fill(0);
+      let windowEnergy = 0;
+      for (let index = 0; index < segmentLength; index += 1) {
+        const weight = 0.5 - 0.5 * Math.cos((2 * Math.PI * index) / (segmentLength - 1));
+        windowEnergy += weight * weight;
+        real[index] = (segment[index] - mean) * weight;
+      }
+
+      let reversed = 0;
+      for (let index = 1; index < segmentLength; index += 1) {
+        let bit = segmentLength >> 1;
+        while ((reversed & bit) !== 0) {
+          reversed ^= bit;
+          bit >>= 1;
+        }
+        reversed ^= bit;
+        if (index < reversed) {
+          const realValue = real[index];
+          real[index] = real[reversed];
+          real[reversed] = realValue;
+          const imagValue = imag[index];
+          imag[index] = imag[reversed];
+          imag[reversed] = imagValue;
+        }
+      }
+
+      for (let size = 2; size <= segmentLength; size <<= 1) {
+        const half = size >> 1;
+        const angle = (-2 * Math.PI) / size;
+        const stepReal = Math.cos(angle);
+        const stepImag = Math.sin(angle);
+        for (let base = 0; base < segmentLength; base += size) {
+          let twiddleReal = 1;
+          let twiddleImag = 0;
+          for (let offset = 0; offset < half; offset += 1) {
+            const even = base + offset;
+            const odd = even + half;
+            const oddReal = real[odd] * twiddleReal - imag[odd] * twiddleImag;
+            const oddImag = real[odd] * twiddleImag + imag[odd] * twiddleReal;
+            const evenReal = real[even];
+            const evenImag = imag[even];
+            real[even] = evenReal + oddReal;
+            imag[even] = evenImag + oddImag;
+            real[odd] = evenReal - oddReal;
+            imag[odd] = evenImag - oddImag;
+            const nextReal = twiddleReal * stepReal - twiddleImag * stepImag;
+            twiddleImag = twiddleReal * stepImag + twiddleImag * stepReal;
+            twiddleReal = nextReal;
+          }
+        }
+      }
+
+      for (let index = 0; index < psd.length; index += 1) {
+        let power = (real[index] * real[index] + imag[index] * imag[index]) / (sampleRate * windowEnergy);
+        if (index !== 0 && index !== segmentLength / 2) power *= 2;
+        psd[index] += power;
+      }
+      segmentCount += 1;
+    }
+
+    for (let index = 0; index < psd.length; index += 1) psd[index] /= Math.max(segmentCount, 1);
+    const bands: Record<string, BandResult> = {};
+    for (const [name, lower, nominalUpper] of [
+      ['delta', 0.5, 4], ['theta', 4, 8], ['alpha', 8, 13], ['beta', 13, 30], ['gamma', 30, 45],
+    ] as Array<[string, number, number]>) {
+      const upper = Math.min(nominalUpper, nyquist);
+      const indexes = psd.map((_, index) => index).filter(index => {
+        const frequency = index * frequencyStep;
+        return frequency >= lower && frequency < upper;
+      });
+      const power = indexes.reduce((sum, index) => sum + psd[index], 0) * frequencyStep;
+      bands[name] = { lower_hz: lower, upper_hz: upper, power, relative_percent: 0, resolvable: indexes.length > 0 };
+    }
+    const totalPower = Object.values(bands).filter(item => item.resolvable).reduce((sum, item) => sum + item.power, 0);
+    for (const band of Object.values(bands)) {
+      if (band.resolvable && totalPower > 0) band.relative_percent = (band.power / totalPower) * 100;
+    }
+    const mean = channel.values.reduce((sum, value) => sum + value, 0) / channel.values.length;
+    const variance = channel.values.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / channel.values.length;
+    const stride = Math.max(1, Math.ceil(channel.values.length / 480));
+    return {
+      name: channel.name,
+      mean,
+      standard_deviation: Math.sqrt(variance),
+      peak_to_peak: Math.max(...channel.values) - Math.min(...channel.values),
+      quality_flags: [],
+      signal_units: 'µV',
+      band_power_units: 'µV²',
+      bands,
+      preview_values: channel.values.filter((_, index) => index % stride === 0),
+    };
+  });
+
+  return {
+    processor_version: 'local-demo-1.0',
+    analysis_method: 'Welch PSD estimate (Hann window, 50% overlap) calculated locally for the synthetic teaching sample.',
+    sample_rate_hz: sampleRate,
+    sample_count: valuesByChannel[0].values.length,
+    duration_seconds: valuesByChannel[0].values.length / sampleRate,
+    channel_count: channels.length,
+    frequency_resolution_hz: frequencyStep,
+    channels,
+    notes: ['Synthetic teaching waveform only. This browser-only demonstration is not a patient recording.', 'Signal-quality heuristics are not calculated in this local demonstration.', 'Band descriptions are general learning context and must not be used to diagnose or infer a neurological condition.'],
+    source_format: 'Synthetic CSV',
+    filter_settings: { highpass_hz: 0, lowpass_hz: 0, notch_hz: 0 },
+  };
+}
+
+function pdfSafeText(value: string): string {
+  return value.replace(/[^\\x20-\\x7E]/g, '?').replace(/\\\\/g, '\\\\').replace(/\\(/g, '\\(').replace(/\\)/g, '\\)');
+}
+
+function createEegPdf(filename: string, analysis: EegAnalysis): Blob {
+  const bandColors: Record<string, string> = {
+    delta: '0.20 0.58 0.53', theta: '0.35 0.49 0.72', alpha: '0.57 0.43 0.70',
+    beta: '0.73 0.53 0.25', gamma: '0.70 0.34 0.38',
+  };
+  const pages: string[] = [];
+  const pageCount = Math.max(1, Math.ceil(analysis.channels.length / 3));
+  for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+    const commands: string[] = [];
+    const text = (x: number, y: number, size: number, value: string) => {
+      commands.push('BT /F1 ' + size + ' Tf ' + x + ' ' + y + ' Td (' + pdfSafeText(value) + ') Tj ET');
+    };
+    const rect = (x: number, y: number, width: number, height: number, color: string) => {
+      commands.push('q ' + color + ' rg ' + x + ' ' + y + ' ' + width + ' ' + height + ' re f Q');
+    };
+    text(42, 748, 19, 'NEUROWEAVE - EEG SIGNAL REPORT');
+    text(42, 727, 9, 'File: ' + filename);
+    text(42, 712, 9, 'Generated: ' + new Date().toISOString().slice(0, 10) + ' | Method: Welch PSD');
+    text(42, 697, 9, 'Sampling rate: ' + analysis.sample_rate_hz + ' Hz | Duration: ' + analysis.duration_seconds.toFixed(2) + ' s | Channels: ' + analysis.channel_count);
+    text(42, 682, 8, 'Relative share of resolvable band power; not a diagnosis or clinical interpretation.');
+    const start = pageIndex * 3;
+    const end = Math.min(analysis.channels.length, start + 3);
+    for (let channelIndex = start; channelIndex < end; channelIndex += 1) {
+      const channel = analysis.channels[channelIndex];
+      const top = 646 - ((channelIndex - start) * 190);
+      text(42, top, 12, 'Channel: ' + channel.name);
+      text(42, top - 15, 8, 'Mean: ' + channel.mean.toFixed(4) + ' ' + (channel.signal_units || 'source units') + ' | SD: ' + channel.standard_deviation.toFixed(4));
+      const barX = 42;
+      const barY = top - 40;
+      const barWidth = 450;
+      rect(barX, barY, barWidth, 13, '0.91 0.93 0.95');
+      let offset = 0;
+      for (const bandName of BAND_NAMES) {
+        const band = channel.bands[bandName];
+        if (!band || !band.resolvable) continue;
+        const width = barWidth * Math.max(0, Math.min(100, band.relative_percent)) / 100;
+        if (width > 0) rect(barX + offset, barY, width, 13, bandColors[bandName]);
+        offset += width;
+      }
+      for (let bandIndex = 0; bandIndex < BAND_NAMES.length; bandIndex += 1) {
+        const bandName = BAND_NAMES[bandIndex];
+        const band = channel.bands[bandName];
+        const value = band && band.resolvable ? band.relative_percent.toFixed(1) + '%' : 'N/R';
+        text(42 + bandIndex * 91, barY - 17, 8, bandName.toUpperCase() + ': ' + value);
+      }
+      text(42, barY - 35, 8, 'Quality flags: ' + (channel.quality_flags.length ? channel.quality_flags.join(', ') : 'None recorded'));
+    }
+    text(42, 42, 8, 'Educational research summary only. General band descriptions are not diagnostic criteria.');
+    text(42, 29, 8, 'Do not use this report for medical decisions; seek qualified clinical interpretation.');
+    pages.push(commands.join('\\n'));
+  }
+
+  const objects: string[] = [];
+  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  const pageRefs = pages.map((_, index) => (4 + index * 2) + ' 0 R').join(' ');
+  objects[2] = '<< /Type /Pages /Kids [' + pageRefs + '] /Count ' + pages.length + ' >>';
+  objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  pages.forEach((stream, index) => {
+    const pageObject = 4 + index * 2;
+    const streamObject = pageObject + 1;
+    objects[pageObject] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + streamObject + ' 0 R >>';
+    objects[streamObject] = '<< /Length ' + stream.length + ' >>\\nstream\\n' + stream + '\\nendstream';
+  });
+  let pdf = '%PDF-1.4\\n';
+  const offsets = [0];
+  for (let id = 1; id < objects.length; id += 1) {
+    offsets[id] = pdf.length;
+    pdf += id + ' 0 obj\\n' + objects[id] + '\\nendobj\\n';
+  }
+  const xrefOffset = pdf.length;
+  pdf += 'xref\\n0 ' + objects.length + '\\n0000000000 65535 f \\n';
+  for (let id = 1; id < objects.length; id += 1) {
+    pdf += String(offsets[id]).padStart(10, '0') + ' 00000 n \\n';
+  }
+  pdf += 'trailer\\n<< /Size ' + objects.length + ' /Root 1 0 R >>\\nstartxref\\n' + xrefOffset + '\\n%%EOF';
+  return new Blob([pdf], { type: 'application/pdf' });
+}
+
+function downloadPdfReport(filename: string, analysis: EegAnalysis) {
+  const blob = createEegPdf(filename, analysis);
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = safeFileStem(filename) + '_EEG_report.pdf';
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 function signalPath(
   values: number[],
   top: number,
