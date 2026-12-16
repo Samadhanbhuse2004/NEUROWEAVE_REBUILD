@@ -61,7 +61,7 @@ export default function WorkspacesPage() {
         <article className={styles.card}>
           <div className={styles.cardTop}>
             <span className={styles.iconPatient}><BrainCircuit size={23} /></span>
-            <span className={styles.status}>PATIENT EXPERIENCE · IN DEVELOPMENT</span>
+            <span className={styles.status}>SCAFFOLD · PRIVATE VAULT STORAGE OFF</span>
           </div>
           <p className={styles.cardEyebrow}>01 / PERSONAL HEALTH</p>
           <h2>Patient &amp; Individual</h2>
@@ -86,7 +86,7 @@ export default function WorkspacesPage() {
         <article className={styles.card}>
           <div className={styles.cardTop}>
             <span className={styles.iconResearch}><Building2 size={23} /></span>
-            <span className={styles.statusResearch}>RESEARCH TOOLS · PARTLY AVAILABLE</span>
+            <span className={styles.statusResearch}>PARTLY AVAILABLE · EEG ANALYZER LIVE</span>
           </div>
           <p className={styles.cardEyebrow}>02 / LAB &amp; DATA SCIENCE</p>
           <h2>Lab &amp; Researcher</h2>
