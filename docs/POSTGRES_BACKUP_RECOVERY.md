@@ -50,7 +50,7 @@ Only these two GitHub Actions repository secrets are required:
 
 | Secret | Value |
 | --- | --- |
-| `NEUROWEAVE_DATABASE_URL` | Render **External Database URL**, including `sslmode=require`. Use the external URL because the GitHub-hosted runner is outside Render's private network. |
+| `NEUROWEAVE_DATABASE_URL` | The **active production PostgreSQL provider's external connection URL**, including `sslmode=require`. It is currently the Render External Database URL; after a verified migration, replace it with the Neon connection URL. Use an external URL because the GitHub-hosted runner is outside the provider's private network. |
 | `BACKUP_ENCRYPTION_PASSPHRASE` | A unique high-entropy passphrase of at least 32 characters. Keep a recovery copy in a password manager or offline vault. |
 
 The encrypted artifact is retained for **7 days**. This is a short-term recovery fallback, not a permanent archive. GitHub Free includes only **500 MB of Actions artifact storage**, shared with GitHub Packages; a daily dump kept for a week can still exceed that allowance if the database is large. Monitor the artifact size and keep only encrypted ciphertext in this public repository. Artifact downloads are available to people with repository read access, so never upload a plaintext dump. Keep the decryption passphrase private and separate. For ongoing daily backups or longer retention, prefer the private Cloudflare R2 option below.
@@ -87,7 +87,7 @@ Never commit database URLs, API keys or encryption passphrases to the repository
 ## 3. Configure and run the backup
 
 1. Open GitHub repository → Settings → Secrets and variables → Actions.
-2. Add the two required secrets from Choice 1. Do not paste their values into source files.
+2. Add the two required secrets from Choice 1. For now, use the existing Render database URL; switch this secret to Neon only after a verified restore and controlled application cutover. Do not paste their values into source files.
 3. (Optional) Add all five R2 secrets from Choice 2 for longer-retention object storage.
 4. Open Actions → **NEUROWEAVE Encrypted Postgres Backup** → Run workflow on `main`.
 5. Require a green run. It must finish the database dump, authenticated encryption, storage upload, download checksum verification, decryption, and isolated PostgreSQL restore.
