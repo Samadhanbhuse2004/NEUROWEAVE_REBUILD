@@ -10,12 +10,13 @@ The two user journeys share authentication and technical foundations but do not 
 
 ### Patient / Individual
 
-The Patient workspace presents owner-scoped Vault metadata and a place to organise saved EEG research files. The current public deployment has persistent uploads disabled. The page does not interpret source reports, infer clinical events or make diagnostic claims.
+The Patient workspace presents owner-scoped Vault metadata and supports temporary EEG analysis for completed Patient accounts. Persistent hosted Vault uploads remain disabled. Temporary analysis does not store source recordings and does not interpret records or make diagnostic claims.
 
 ### Lab / Researcher
 
-Researcher accounts can:
-- Run temporary EEG analysis on CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data SET and MATLAB MAT files.
+Completed Patient and Researcher accounts can run temporary EEG analysis on CSV, EDF/EDF+, BrainVision ZIP, BDF, FIF/FIF.GZ, embedded-data SET and MATLAB MAT files after the data-use acknowledgement.
+
+Researcher accounts can also:
 - Use the EEG Research Library and evidence-first Copilot.
 - Create research organizations, add registered Researcher accounts, manage supported roles and review basic membership audit events.
 
@@ -43,18 +44,18 @@ MRI, DICOM, NIfTI, blood PDF and OCR processing are not part of the current API 
 ## Authorization and data boundaries
 
 1. Account type is selected during onboarding and checked again by backend dependencies.
-2. Researcher-only processing routes require a completed Researcher account.
+2. Temporary EEG analysis requires a completed Patient or Researcher account. Research Copilot and organization-management routes remain Researcher-only.
 3. Session cookies are HTTP-only. Cookie-authenticated writes require a valid CSRF token.
 4. The Vault queries assets by the authenticated user's ID. Non-owners cannot list, download or delete another user's file.
 5. Organization endpoints check membership and role at the backend. An organization role does not override Vault ownership.
 6. Copilot evidence is loaded only from the authenticated user's selected Vault asset IDs. CSV analysis requires an explicit sampling rate; EDF obtains its sampling information from the header.
-7. Manual EEG processing requires a completed Researcher session, CSRF protection and a `data_consent=true` form value confirming that the source is synthetic or de-identified and that the user is authorised to process it. This acknowledgement is not a legal consent register.
+7. Manual EEG processing requires a completed Patient or Researcher session, CSRF protection and a `data_consent=true` form value confirming that the source is synthetic or de-identified and that the user is authorised to process it. This acknowledgement is not a legal consent register.
 7. The optional LLM receives bounded, extracted evidence only. If no model is configured or evidence is absent, the service returns status information without fabricating a model answer.
 
 ## EEG analysis flow
 
-1. The Researcher selects a supported EEG recording.
-2. The API validates account role, CSRF/session state, filename extension, configured request limit and format-specific constraints.
+1. A signed-in Patient or Researcher selects a supported EEG recording.
+2. The API validates completed onboarding, CSRF/session state, filename extension, configured request limit and format-specific constraints.
 3. A format-specific reader validates the recording and extracts EEG channels.
 4. The pipeline calculates technical summaries, waveform preview and quality heuristics.
 5. The response is returned to the frontend. The source recording is not saved by this endpoint.
