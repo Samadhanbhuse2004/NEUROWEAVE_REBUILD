@@ -1,6 +1,12 @@
 const API_ORIGIN = (process.env.NEUROWEAVE_API_ORIGIN?.trim() || "https://neuroweave-api-vive.onrender.com").replace(/\/+$/, "");
 const PUBLIC_APP_ORIGIN = (process.env.NEUROWEAVE_PUBLIC_ORIGIN?.trim() || "https://neuroweave-rebuild.vercel.app").replace(/\/+$/, "");
 
+const ALLOWED_APP_ORIGINS = new Set(
+  [PUBLIC_APP_ORIGIN, ...(process.env.NEUROWEAVE_ALLOWED_ORIGINS ?? "").split(",")]
+    .map(origin => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean),
+);
+
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
@@ -11,7 +17,7 @@ async function proxyApi(request: Request, context: RouteContext): Promise<Respon
   }
 
   const requestOrigin = request.headers.get("origin");
-  if (requestOrigin && requestOrigin !== PUBLIC_APP_ORIGIN) {
+  if (requestOrigin && !ALLOWED_APP_ORIGINS.has(requestOrigin.trim().replace(/\/+$/, ""))) {
     return Response.json({ detail: "Request origin is not allowed." }, { status: 403 });
   }
 
