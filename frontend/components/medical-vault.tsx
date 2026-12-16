@@ -1,6 +1,6 @@
 'use client';
 
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
 
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, FileText, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
@@ -46,10 +46,10 @@ export default function MedicalVault() {
     }
     if (!quiet) setLoading(true);
     try {
-      const response = await fetch(apiBase + '/uploads', {
+      const response = await fetchWithTimeout(apiBase + '/uploads', {
         credentials: 'include',
         cache: 'no-store',
-      });
+      }, 15000);
       const payload = (await response.json().catch(() => ({}))) as ListResponse & ApiError;
       if (!response.ok) {
         throw new Error(
@@ -69,10 +69,10 @@ export default function MedicalVault() {
 
   async function getCsrfToken() {
     if (!apiBase) throw new Error('Backend URL is not configured.');
-    const response = await fetch(apiBase + '/auth/csrf', {
+    const response = await fetchWithTimeout(apiBase + '/auth/csrf', {
       credentials: 'include',
       cache: 'no-store',
-    });
+    }, 12000);
     const payload = (await response.json().catch(() => ({}))) as CsrfResponse & ApiError;
     if (!response.ok || !payload.csrf_token) {
       throw new Error(payload.detail || 'Your session is missing or expired. Sign in again.');
@@ -84,7 +84,7 @@ export default function MedicalVault() {
     void loadFiles();
     if (!apiBase) return;
     const controller = new AbortController();
-    fetch(apiBase + '/health', { credentials: 'include', signal: controller.signal })
+    fetchWithTimeout(apiBase + '/health', { credentials: 'include', signal: controller.signal }, 12000)
       .then(response => { if (!response.ok) throw new Error('Health check failed'); return response.json() as Promise<{ status?: string; database?: string; uploads_enabled?: boolean }>; })
       .then(health => setUploadsEnabled(health.uploads_enabled === true && health.database !== 'unavailable' && health.status !== 'degraded'))
       .catch(() => { if (!controller.signal.aborted) setUploadsEnabled(false); });
@@ -120,12 +120,12 @@ export default function MedicalVault() {
       for (const file of selected) {
         const body = new FormData();
         body.append('file', file);
-        const response = await fetch(apiBase + '/uploads', {
+        const response = await fetchWithTimeout(apiBase + '/uploads', {
           method: 'POST',
           credentials: 'include',
           headers: { 'X-CSRF-Token': csrfToken },
           body,
-        });
+        }, 45000);
         const payload = (await response.json().catch(() => ({}))) as ApiError;
         if (!response.ok) {
           throw new Error(payload.detail || ('Upload failed for ' + file.name + ' (HTTP ' + response.status + ').'));
@@ -147,10 +147,10 @@ export default function MedicalVault() {
     setError('');
     setNotice('');
     try {
-      const response = await fetch(apiBase + '/uploads/' + file.id + '/download', {
+      const response = await fetchWithTimeout(apiBase + '/uploads/' + file.id + '/download', {
         credentials: 'include',
         cache: 'no-store',
-      });
+      }, 45000);
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as ApiError;
         throw new Error(payload.detail || 'Could not download this file.');
@@ -177,11 +177,11 @@ export default function MedicalVault() {
     setNotice('');
     try {
       const csrfToken = await getCsrfToken();
-      const response = await fetch(apiBase + '/uploads/' + file.id, {
+      const response = await fetchWithTimeout(apiBase + '/uploads/' + file.id, {
         method: 'DELETE',
         credentials: 'include',
         headers: { 'X-CSRF-Token': csrfToken },
-      });
+      }, 15000);
       const payload = (await response.json().catch(() => ({}))) as ApiError & { storage_cleanup_pending?: boolean };
       if (!response.ok) {
         throw new Error(payload.detail || 'Could not delete this file.');
