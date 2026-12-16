@@ -397,6 +397,24 @@ function humanizeFlag(flag: string) {
   return flag.replace(/_/g, ' ');
 }
 
+type ViewerMode = 'auto' | 'manual';
+
+function automaticViewerSettings(analysis: EegAnalysis) {
+  const duration = Math.max(analysis.duration_seconds, 0.01);
+  const renderedPoints = analysis.channels.reduce(
+    (total, channel) => total + (channel.preview_values?.length ?? 0),
+    0,
+  );
+  const pointsPerSecond = renderedPoints / duration;
+  const targetWindowSeconds = pointsPerSecond > 3500 ? 5 : pointsPerSecond < 250 ? 12 : 8;
+  const zoomLevel = Math.max(1, Math.min(16, duration / targetWindowSeconds));
+  const playbackSpeed = pointsPerSecond > 3500 || analysis.channels.length >= 24 ? 0.5 : 1;
+  const channelSwitchInterval = analysis.channels.length >= 24 ? 5
+    : analysis.channels.length >= 12 ? 4 : 3;
+
+  return { zoomLevel, playbackSpeed, channelSwitchInterval };
+}
+
 export default function EegCsvAnalyzer() {
   const [file, setFile] = useState<File | null>(null);
   const [isBuiltInSample, setIsBuiltInSample] = useState(false);
@@ -408,7 +426,7 @@ export default function EegCsvAnalyzer() {
   const [notchHz, setNotchHz] = useState('0');
   const [selectedChannel, setSelectedChannel] = useState('');
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [autoFocus, setAutoFocus] = useState(true);
+  const [viewerMode, setViewerMode] = useState<ViewerMode>('manual');
   const [autoFocusInterval, setAutoFocusInterval] = useState(3);
   const [playbackPlaying, setPlaybackPlaying] = useState(true);
   const [playbackPosition, setPlaybackPosition] = useState(0);
@@ -442,10 +460,20 @@ export default function EegCsvAnalyzer() {
     }
   }, [analysis, playbackPosition]);
 
-  // Optional focus scanning: all channels remain visible and synchronized;
-  // only the highlighted channel and its detail panels advance automatically.
+  // Auto mode derives a readable time window and replay pace from recording
+  // duration and rendered point density. It never changes the source signal.
   useEffect(() => {
-    if (!autoFocus || !playbackPlaying || !analysis || analysis.channels.length < 2) return;
+    if (!analysis || viewerMode !== 'auto') return;
+    const settings = automaticViewerSettings(analysis);
+    setZoomLevel(settings.zoomLevel);
+    setPlaybackSpeed(settings.playbackSpeed);
+    setAutoFocusInterval(settings.channelSwitchInterval);
+  }, [analysis, viewerMode]);
+
+  // Automatic channel focus is part of Auto mode; Manual mode leaves channel
+  // selection entirely under the operator's control.
+  useEffect(() => {
+    if (viewerMode !== 'auto' || !playbackPlaying || !analysis || analysis.channels.length < 2) return;
     const timer = window.setInterval(() => {
       setSelectedChannel(current => {
         const currentIndex = Math.max(0, analysis.channels.findIndex(channel => channel.name === current));
@@ -453,7 +481,7 @@ export default function EegCsvAnalyzer() {
       });
     }, autoFocusInterval * 1000);
     return () => window.clearInterval(timer);
-  }, [autoFocus, autoFocusInterval, playbackPlaying, analysis]);
+  }, [viewerMode, autoFocusInterval, playbackPlaying, analysis]);
 
   useEffect(() => {
     if (!apiBase) {
@@ -516,7 +544,6 @@ export default function EegCsvAnalyzer() {
       setPlaybackPlaying(true);
       setPlaybackPosition(0);
       setZoomLevel(1);
-      setAutoFocus(true);
       setStatus('Synthetic EEG sample analyzed locally. No sign-in, account, upload or patient data is needed for this demonstration.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to load the synthetic EEG sample.');
@@ -541,8 +568,7 @@ export default function EegCsvAnalyzer() {
         setPlaybackPlaying(true);
         setPlaybackPosition(0);
         setZoomLevel(1);
-        setAutoFocus(true);
-        setStatus('Synthetic EEG sample analyzed locally. No sign-in or backend request was used.');
+          setStatus('Synthetic EEG sample analyzed locally. No sign-in or backend request was used.');
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : 'Unable to analyze the local sample.');
       } finally {
@@ -636,7 +662,6 @@ export default function EegCsvAnalyzer() {
       setZoomLevel(1);
       setFilename(payload.filename);
       setSelectedChannel(payload.analysis.channels[0]?.name ?? '');
-      setAutoFocus(true);
       const formatName = isCsv ? 'CSV' : isEdf ? 'EDF/EDF+' : isBrainVision ? 'BrainVision ZIP' : isBdf ? 'BDF' : isSet ? 'EEGLAB SET' : isFif ? 'FIF' : 'MATLAB MAT';
       setStatus(formatName + ' processed successfully. The temporary source file was not saved to the NEUROWEAVE Vault.');
     } catch (reason) {
@@ -877,7 +902,7 @@ export default function EegCsvAnalyzer() {
                   </div>
                   <div className={styles.channelPicker} aria-label="Select focused EEG channel">
                     {analysis.channels.map(channel => (
-                      <button key={channel.name} type="button" className={channel.name === activeChannel.name ? styles.channelActive : styles.channelButton} onClick={() => { setSelectedChannel(channel.name); setAutoFocus(false); }} aria-pressed={channel.name === activeChannel.name}>
+                      <button key={channel.name} type="button" className={channel.name === activeChannel.name ? styles.channelActive : styles.channelButton} onClick={() => { setSelectedChannel(channel.name); setViewerMode('manual'); }} aria-pressed={channel.name === activeChannel.name}>
                         {channel.name}
                       </button>
                     ))}
@@ -889,6 +914,31 @@ export default function EegCsvAnalyzer() {
                         <span>RECORDED SIGNAL PLAYBACK</span>
                         <b>{playbackPosition.toFixed(1)} s / {analysis.duration_seconds.toFixed(2)} s</b>
                       </div>
+                      <div className={styles.viewerMode} role="group" aria-label="Waveform display mode">
+                        <span>DISPLAY MODE</span>
+                        <button
+                          type="button"
+                          className={`${styles.playbackButton} ${viewerMode === 'auto' ? styles.playbackButtonSelected : ''}`}
+                          onClick={() => setViewerMode('auto')}
+                          aria-pressed={viewerMode === 'auto'}
+                        >
+                          Auto
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.playbackButton} ${viewerMode === 'manual' ? styles.playbackButtonSelected : ''}`}
+                          onClick={() => setViewerMode('manual')}
+                          aria-pressed={viewerMode === 'manual'}
+                        >
+                          Manual
+                        </button>
+                      </div>
+                      {viewerMode === 'auto' && (
+                        <div className={styles.autoReadout} role="status" aria-live="polite">
+                          AUTO VIEW · {Math.min(duration, Math.max(Math.min(1, duration), duration / zoomLevel)).toFixed(1)} s window
+                          · {playbackSpeed}× replay · channel scan {autoFocusInterval} s
+                        </div>
+                      )}
                       <div className={styles.playbackActions}>
                         <button
                           type="button"
@@ -914,67 +964,55 @@ export default function EegCsvAnalyzer() {
                         >
                           <Rewind size={13} /> Rewind 5s
                         </button>
-                        <label className={styles.speedControl}>
-                          <span>Speed</span>
-                          <select value={playbackSpeed} onChange={event => setPlaybackSpeed(Number(event.target.value))} aria-label="Playback speed">
-                            <option value={0.25}>0.25×</option>
-                            <option value={0.5}>0.5×</option>
-                            <option value={1}>1×</option>
-                            <option value={2}>2×</option>
-                            <option value={4}>4×</option>
-                          </select>
-                        </label>
-                        <label className={styles.speedControl}>
-                           <span>Auto cycle</span>
-                           <select value={autoFocusInterval} onChange={event => setAutoFocusInterval(Number(event.target.value))} aria-label="Automatic channel switch interval">
-                             <option value={2}>2 s</option>
-                             <option value={3}>3 s</option>
-                             <option value={5}>5 s</option>
-                             <option value={10}>10 s</option>
-                           </select>
-                         </label>
-                         <button
-                          type="button"
-                          className={`${styles.playbackButton} ${autoFocus ? styles.playbackButtonSelected : ''}`}
-                          onClick={() => setAutoFocus(current => !current)}
-                          aria-pressed={autoFocus}
-                          aria-label="Toggle automatic channel focus"
-                        >
-                          Auto channel switch {autoFocus ? 'On' : 'Off'}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.playbackButton}
-                          onClick={() => setZoomLevel(current => Math.min(16, current * 2))}
-                          disabled={zoomLevel >= 16}
-                          aria-label="Zoom in on waveform"
-                        >
-                          <ZoomIn size={13} /> Zoom in
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.playbackButton}
-                          onClick={() => setZoomLevel(current => Math.max(1, current / 2))}
-                          disabled={zoomLevel <= 1}
-                          aria-label="Zoom out on waveform"
-                        >
-                          <ZoomOut size={13} /> Zoom out
-                        </button>
-                        <label className={styles.zoomControl}>
-                           <span>Manual zoom</span>
-                           <input type="range" min="1" max="16" step="0.5" value={zoomLevel} onChange={event => setZoomLevel(Number(event.target.value))} aria-label="Manual waveform zoom" />
-                           <b>{zoomLevel.toFixed(1)}×</b>
-                         </label>
-                         <button
-                          type="button"
-                          className={styles.playbackButton}
-                          onClick={() => setZoomLevel(1)}
-                          disabled={zoomLevel <= 1}
-                          aria-label="Reset waveform zoom"
-                        >
-                          <RotateCcw size={13} /> Reset zoom
-                        </button>
-                      </div>
+                        {viewerMode === 'manual' ? (
+                          <>
+                            <label className={styles.speedControl}>
+                              <span>Speed</span>
+                              <select value={playbackSpeed} onChange={event => setPlaybackSpeed(Number(event.target.value))} aria-label="Manual playback speed">
+                                <option value={0.25}>0.25×</option>
+                                <option value={0.5}>0.5×</option>
+                                <option value={1}>1×</option>
+                                <option value={2}>2×</option>
+                                <option value={4}>4×</option>
+                              </select>
+                            </label>
+                            <button
+                              type="button"
+                              className={styles.playbackButton}
+                              onClick={() => setZoomLevel(current => Math.min(16, current * 2))}
+                              disabled={zoomLevel >= 16}
+                              aria-label="Zoom in on waveform"
+                            >
+                              <ZoomIn size={13} /> Zoom in
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.playbackButton}
+                              onClick={() => setZoomLevel(current => Math.max(1, current / 2))}
+                              disabled={zoomLevel <= 1}
+                              aria-label="Zoom out on waveform"
+                            >
+                              <ZoomOut size={13} /> Zoom out
+                            </button>
+                            <label className={styles.zoomControl}>
+                              <span>Manual zoom</span>
+                              <input type="range" min="1" max="16" step="0.5" value={zoomLevel} onChange={event => setZoomLevel(Number(event.target.value))} aria-label="Manual waveform zoom" />
+                              <b>{zoomLevel.toFixed(1)}×</b>
+                            </label>
+                            <button
+                              type="button"
+                              className={styles.playbackButton}
+                              onClick={() => setZoomLevel(1)}
+                              disabled={zoomLevel <= 1}
+                              aria-label="Reset waveform zoom"
+                            >
+                              <RotateCcw size={13} /> Reset zoom
+                            </button>
+                          </>
+                        ) : (
+                          <span className={styles.autoReadout}>Zoom and replay pace are adjusted automatically for this recording.</span>
+                        )}
+                      </div>                      </div>
                     </div>
                     <div className={styles.multiWaveform}>
                       <svg
