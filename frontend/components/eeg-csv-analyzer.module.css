@@ -402,3 +402,36 @@
   .channelBandRow > small { grid-column: 2; text-align: left; }
   .bandMeaningGrid { grid-template-columns: 1fr; }
 }
+
+
+.consentRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  grid-column: 1 / -1;
+  padding: 13px 14px;
+  border: 1px solid #6b5b35;
+  border-radius: 9px;
+  background: #211f18;
+  color: #e5d8b9;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.consentRow input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: #78ddca;
+}
+.consentRow span { display: block; min-width: 0; }
+.consentRow b { display: block; margin-bottom: 3px; color: #f3dfa7; font-size: 10px; }
+.consentRow a { color: #92dfd0; text-decoration: underline; text-underline-offset: 2px; }
+.consentRow a:focus-visible { outline: 2px solid #8ce8d8; outline-offset: 3px; }
+
+
+.bandMeaning p strong { display: inline-block; min-width: 19px; color: #77d8c8; font: 700 8px 'DM Mono', monospace; letter-spacing: .04em; }
+.methodDetails { margin-top: 14px; border: 1px solid #2b4658; border-radius: 9px; background: #0a1927; padding: 11px 13px; }
+.methodDetails summary { color: #b8d6d8; cursor: pointer; font-size: 10px; font-weight: 700; }
+.methodDetails summary:focus-visible { outline: 2px solid #8ce8d8; outline-offset: 3px; border-radius: 3px; }
+.methodDetails p { margin: 9px 0 0; color: #91a8b8; font-size: 9px; line-height: 1.7; }

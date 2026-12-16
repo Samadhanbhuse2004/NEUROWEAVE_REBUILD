@@ -48,6 +48,7 @@ MRI, DICOM, NIfTI, blood PDF and OCR processing are not part of the current API 
 4. The Vault queries assets by the authenticated user's ID. Non-owners cannot list, download or delete another user's file.
 5. Organization endpoints check membership and role at the backend. An organization role does not override Vault ownership.
 6. Copilot evidence is loaded only from the authenticated user's selected Vault asset IDs. CSV analysis requires an explicit sampling rate; EDF obtains its sampling information from the header.
+7. Manual EEG processing requires a completed Researcher session, CSRF protection and a `data_consent=true` form value confirming that the source is synthetic or de-identified and that the user is authorised to process it. This acknowledgement is not a legal consent register.
 7. The optional LLM receives bounded, extracted evidence only. If no model is configured or evidence is absent, the service returns status information without fabricating a model answer.
 
 ## EEG analysis flow
@@ -65,6 +66,9 @@ MRI, DICOM, NIfTI, blood PDF and OCR processing are not part of the current API 
 - Hosted Vault uploads remain disabled. Do not enable them until private object storage, backup/restore, retention and consent controls, malware scanning and security review are complete.
 - The encrypted PostgreSQL backup workflow requires the configured database and S3 backup secrets. It now fails visibly rather than reporting a successful no-op when required secrets are absent.
 - Organization audit events cover selected membership changes, not every file read or analysis operation.
+- Email ownership verification, self-service password reset and self-service account deletion are not currently implemented.
+- The hosted Vault upload feature remains disabled. The EEG analysis API is temporary processing only; the per-request data-use acknowledgement is not a substitute for ethics approval or a formal consent programme.
+- Published prototype notices are available at `/privacy`, `/terms`, `/contact` and `/roadmap`; they are not legal advice or regulatory certification.
 - This prototype is not approved for identifiable patient records or clinical decisions.
 
 ## Current non-goals

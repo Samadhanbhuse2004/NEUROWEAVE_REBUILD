@@ -221,6 +221,11 @@ export default function AccountPage() {
                 {busy ? 'Please wait…' : registering ? 'Register new account' : 'Sign in'}
               </button>
             </form>
+            <div className="notice" role="note">
+              <b>Email verification and password reset are not available yet.</b>
+              Use an email address you can access and keep your password safe. Account recovery is not automated in this prototype. For non-sensitive account-access issues, see <Link href="/contact">Contact</Link>.
+            </div>
+            <p className="social-note"><Link href="/eeg?demo=1">Try the synthetic EEG demo without an account</Link></p>
 
           </>
         )}

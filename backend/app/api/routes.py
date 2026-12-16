@@ -376,6 +376,7 @@ async def analyze_eeg_csv_file(
     highpass_hz: float = Form(default=0.0, ge=0.0, le=2048.0),
     lowpass_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
     notch_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
+    data_consent: bool = Form(default=False),
     user: User = Depends(require_researcher),
     _: None = Depends(require_csrf),
 ):
@@ -384,6 +385,11 @@ async def analyze_eeg_csv_file(
         raise HTTPException(
             status_code=503,
             detail="EEG analysis is disabled by the backend operator. Set ENABLE_EEG_ANALYSIS=true to enable controlled research processing.",
+        )
+    if not data_consent:
+        raise HTTPException(
+            status_code=400,
+            detail="Confirm that you are authorised to process synthetic or de-identified EEG research data before uploading.",
         )
 
     original_name = (file.filename or "").replace("\\", "/").split("/")[-1]

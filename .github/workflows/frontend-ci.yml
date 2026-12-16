@@ -71,6 +71,13 @@ jobs:
             exit 1
           fi
           test -s /tmp/neuroweave-home.html
+          for path in /eeg /research /workspaces /account /privacy /terms /contact /roadmap; do
+            response_code=$(curl --silent --output /dev/null --write-out "%{http_code}" "http://127.0.0.1:3000${path}")
+            if [ "$response_code" != "200" ]; then
+              echo "Expected public page ${path} to return 200; received ${response_code}." >&2
+              exit 1
+            fi
+          done
           for path in /mri /blood; do
             response_code=$(curl --silent --output /dev/null --write-out "%{http_code}" "http://127.0.0.1:3000${path}")
             if [ "$response_code" != "307" ]; then
@@ -78,4 +85,13 @@ jobs:
               exit 1
             fi
           done
+          for legacy in /workspace/ /research-lab/; do
+            response_code=$(curl --silent --output /dev/null --write-out "%{http_code}" "http://127.0.0.1:3000${legacy}")
+            if [ "$response_code" != "308" ]; then
+              echo "Expected ${legacy} to redirect (308); received ${response_code}." >&2
+              exit 1
+            fi
+          done
+          curl --fail --silent "http://127.0.0.1:3000/eeg?demo=1" -o /tmp/neuroweave-eeg-demo.html
+          test -s /tmp/neuroweave-eeg-demo.html
           echo "Production frontend smoke tests passed."

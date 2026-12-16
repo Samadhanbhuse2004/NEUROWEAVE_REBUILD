@@ -1,6 +1,7 @@
 'use client';
 
 import { API_BASE_URL, fetchWithTimeout } from '@/lib/api';
+import Link from 'next/link';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Pause, Play, Rewind, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
@@ -111,12 +112,37 @@ function toAnalysisCsv(filename: string, analysis: EegAnalysis) {
 
 
 
-const BAND_GUIDANCE: Array<{name: string; range: string; meaning: string}> = [
-  { name: 'Delta', range: '0.5–4 Hz', meaning: 'Slow activity often seen in deep sleep; interpretation depends on age, state and recording context.' },
-  { name: 'Theta', range: '4–8 Hz', meaning: 'May increase during drowsiness and light sleep; it is not a stand-alone clinical finding.' },
-  { name: 'Alpha', range: '8–13 Hz', meaning: 'Often present during relaxed wakefulness, especially with eyes closed.' },
-  { name: 'Beta', range: '13–30 Hz', meaning: 'Commonly associated with alertness and active mental processing.' },
-  { name: 'Gamma', range: '30–45 Hz', meaning: 'Higher-frequency activity; scalp recordings can also contain muscle artefact in this range.' },
+const BAND_GUIDANCE: Array<{name: string; range: string; english: string; hindi: string; marathi: string}> = [
+  {
+    name: 'Delta', range: '0.5–4 Hz',
+    english: 'Slow activity often seen in deep sleep; context matters.',
+    hindi: 'धीमी गतिविधि, जो अक्सर गहरी नींद में दिखती है; संदर्भ महत्त्वपूर्ण है।',
+    marathi: 'मंद क्रिया, जी अनेकदा गाढ झोपेत दिसते; संदर्भ महत्त्वाचा असतो.',
+  },
+  {
+    name: 'Theta', range: '4–8 Hz',
+    english: 'May increase during drowsiness and light sleep.',
+    hindi: 'ऊँघने और हल्की नींद के दौरान बढ़ सकती है।',
+    marathi: 'गुंगी आणि हलक्या झोपेत वाढू शकते.',
+  },
+  {
+    name: 'Alpha', range: '8–13 Hz',
+    english: 'Often present during relaxed wakefulness, especially eyes closed.',
+    hindi: 'आराम की जागृत अवस्था में, विशेषकर आँखें बंद होने पर, अक्सर दिखती है।',
+    marathi: 'विश्रांतीच्या जागृत अवस्थेत, विशेषतः डोळे मिटल्यावर, अनेकदा दिसते.',
+  },
+  {
+    name: 'Beta', range: '13–30 Hz',
+    english: 'Often associated with alertness and active mental processing.',
+    hindi: 'अक्सर सतर्कता और सक्रिय मानसिक प्रक्रिया से जुड़ी होती है।',
+    marathi: 'अनेकदा जागरूकता आणि सक्रिय मानसिक प्रक्रियेशी संबंधित असते.',
+  },
+  {
+    name: 'Gamma', range: '30–45 Hz',
+    english: 'Higher-frequency activity; scalp recordings can include muscle artefact.',
+    hindi: 'उच्च-आवृत्ति गतिविधि; सिर की सतह के रिकॉर्ड में मांसपेशियों का artefact हो सकता है।',
+    marathi: 'उच्च-वारंवारतेची क्रिया; टाळूवरील नोंदींमध्ये स्नायूंचा artefact असू शकतो.',
+  },
 ];
 
 function analyzeSyntheticCsv(csvText: string): EegAnalysis {
@@ -273,7 +299,7 @@ function createEegPdf(filename: string, analysis: EegAnalysis): Blob {
     };
     text(42, 748, 19, 'NEUROWEAVE - EEG SIGNAL REPORT');
     text(42, 727, 9, 'File: ' + filename);
-    text(42, 712, 9, 'Generated: ' + new Date().toISOString().slice(0, 10) + ' | Method: Welch PSD');
+    text(42, 712, 9, 'Generated UTC: ' + new Date().toISOString() + ' | Method: Welch PSD');
     text(42, 697, 9, 'Sampling rate: ' + analysis.sample_rate_hz + ' Hz | Duration: ' + analysis.duration_seconds.toFixed(2) + ' s | Channels: ' + analysis.channel_count);
     text(42, 682, 8, 'Relative share of resolvable band power; not a diagnosis or clinical interpretation.');
     const start = pageIndex * 3;
@@ -374,6 +400,7 @@ function humanizeFlag(flag: string) {
 export default function EegCsvAnalyzer() {
   const [file, setFile] = useState<File | null>(null);
   const [isBuiltInSample, setIsBuiltInSample] = useState(false);
+  const [uploadConsent, setUploadConsent] = useState(false);
   const demoStartedRef = useRef(false);
   const [sampleRate, setSampleRate] = useState('256');
   const [highpassHz, setHighpassHz] = useState('0');
@@ -393,6 +420,7 @@ export default function EegCsvAnalyzer() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [backendState, setBackendState] = useState<'checking' | 'connected' | 'unavailable' | 'not-configured'>('checking');
+  const [accountState, setAccountState] = useState<'checking' | 'researcher' | 'signed-out' | 'other-role' | 'unavailable'>('checking');
   const [eegEnabled, setEegEnabled] = useState(false);
 
   // Advance a real playback position over the analyzed recording. The visible
@@ -429,10 +457,28 @@ export default function EegCsvAnalyzer() {
   useEffect(() => {
     if (!apiBase) {
       setBackendState('not-configured');
+      setAccountState('unavailable');
       return;
     }
 
     const controller = new AbortController();
+    fetchWithTimeout(apiBase + '/auth/me', { credentials: 'include', cache: 'no-store', signal: controller.signal }, 12000)
+      .then(async response => {
+        if (response.status === 401 || response.status === 403) {
+          setAccountState('signed-out');
+          return null;
+        }
+        if (!response.ok) throw new Error('Could not verify your Researcher session.');
+        return response.json() as Promise<{ account_type?: string; onboarding_completed?: boolean }>;
+      })
+      .then(account => {
+        if (!account || controller.signal.aborted) return;
+        setAccountState(account.account_type === 'researcher' && account.onboarding_completed ? 'researcher' : 'other-role');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAccountState('unavailable');
+      });
+
     fetchWithTimeout(apiBase + '/health', { credentials: 'include', signal: controller.signal }, 12000)
       .then(response => {
         if (!response.ok) throw new Error('Backend health check failed');
@@ -512,6 +558,10 @@ export default function EegCsvAnalyzer() {
       setError('Choose an EEG recording file first.');
       return;
     }
+    if (!isBuiltInSample && !uploadConsent) {
+      setError('Confirm that this is synthetic or de-identified EEG research data that you are authorised to process.');
+      return;
+    }
     const lowerName = file.name.toLowerCase();
     const extension = lowerName.split('.').pop();
     const isCsv = extension === 'csv';
@@ -562,6 +612,7 @@ export default function EegCsvAnalyzer() {
       const csrf = (await csrfResponse.json()) as CsrfResponse;
       const body = new FormData();
       body.append('file', file);
+      body.append('data_consent', 'true');
       if (isCsv || (isMat && sampleRate.trim())) body.append('sample_rate_hz', String(parsedRate));
       if (highpass > 0) body.append('highpass_hz', String(highpass));
       if (lowpass > 0) body.append('lowpass_hz', String(lowpass));
@@ -618,10 +669,12 @@ export default function EegCsvAnalyzer() {
           <input
             type="file"
             accept=".csv,.edf,.zip,.bdf,.set,.fif,.fif.gz,.mat,text/csv,application/zip,application/octet-stream"
+            disabled={busy || accountState !== 'researcher'}
             onChange={event => {
               const nextFile = event.target.files?.[0] ?? null;
               setFile(nextFile);
               setIsBuiltInSample(false);
+              setUploadConsent(false);
               if (nextFile?.name.toLowerCase().endsWith('.mat')) setSampleRate('');
               else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
               setAnalysis(null);
@@ -634,6 +687,21 @@ export default function EegCsvAnalyzer() {
           />
           <small>{file ? file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' : 'CSV, EDF/EDF+, BrainVision ZIP, BDF, SET, FIF/FIF.GZ or MAT · up to 20 MB'}</small>
         </label>
+
+        {file && !isBuiltInSample && (
+          <label className={styles.consentRow}>
+            <input
+              type="checkbox"
+              checked={uploadConsent}
+              onChange={event => setUploadConsent(event.target.checked)}
+              aria-describedby="eeg-data-consent-copy"
+            />
+            <span id="eeg-data-consent-copy">
+              <b>Data-use acknowledgement required</b>
+              I confirm this is synthetic or de-identified EEG research data, I have permission to process it, and I will not upload identifiable patient information. The selected file is sent to the research API for temporary analysis and is not saved to the Vault. Read the <Link href="/privacy">Privacy &amp; Data Use Notice</Link>.
+            </span>
+          </label>
+        )}
 
         {(!file || file.name.toLowerCase().endsWith('.csv') || file.name.toLowerCase().endsWith('.mat')) ? (
           <label className={styles.rateField}>
@@ -655,7 +723,7 @@ export default function EegCsvAnalyzer() {
           </div>
         )}
 
-        <button className={styles.submit} type="submit" disabled={busy || !file}>
+        <button className={styles.submit} type="submit" disabled={busy || !file || (!isBuiltInSample && accountState !== 'researcher')}>
           {busy ? 'Analyzing recording…' : 'Run EEG analysis'}
         </button>
       </form>
@@ -668,10 +736,14 @@ export default function EegCsvAnalyzer() {
           <p>Animation shows processing activity only. The measured waveform and metrics appear after the backend returns results.</p>
         </section>
       )}
+      {accountState === 'signed-out' && <p className={styles.methodNote}>Guest access is available for the synthetic sample below. Sign in with a Researcher account to select and analyze your own de-identified EEG research recording. <Link href="/account">Open Account</Link>.</p>}
+      {accountState === 'other-role' && <p className={styles.warning}>Manual EEG analysis requires a completed Researcher workspace. Your current account is not authorised for this tool. The synthetic guest demo remains available.</p>}
+      {accountState === 'checking' && <p className={styles.methodNote}>Checking Researcher access… The synthetic guest demo remains available without an account.</p>}
+      {accountState === 'unavailable' && <p className={styles.warning}>Researcher session could not be verified. You can still run the browser-only synthetic sample; authenticated file processing is unavailable until the account API responds.</p>}
       <div className={styles.processingGrid}>
-        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} disabled={isBuiltInSample} /><small>0 = off</small></label>
-        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} disabled={isBuiltInSample} /><small>0 = off</small></label>
-        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} disabled={isBuiltInSample} /><small>Use 50 Hz when below Nyquist</small></label>
+        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} disabled={isBuiltInSample || accountState !== 'researcher'} /><small>0 = off</small></label>
+        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} disabled={isBuiltInSample || accountState !== 'researcher'} /><small>0 = off</small></label>
+        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} disabled={isBuiltInSample || accountState !== 'researcher'} /><small>Use 50 Hz when below Nyquist</small></label>
       </div>
       <p className={styles.filterHelp}>Optional zero-phase filtering is applied before summaries and waveform previews. Cutoffs must be below the recording’s Nyquist frequency. Start with filters disabled unless your research protocol specifies them.</p>
 
@@ -717,7 +789,11 @@ export default function EegCsvAnalyzer() {
               className={styles.exportButton}
               onClick={() => downloadTextFile(
                 safeFileStem(filename) + '_analysis.json',
-                JSON.stringify({ filename, analysis }, null, 2),
+                JSON.stringify({
+                  generated_at_utc: new Date().toISOString(),
+                  source: { file_name: filename, source_format: analysis.source_format || 'unknown' },
+                  analysis,
+                }, null, 2),
                 'application/json;charset=utf-8',
               )}
             >
@@ -972,11 +1048,19 @@ export default function EegCsvAnalyzer() {
                     {BAND_GUIDANCE.map(item => (
                       <article className={styles.bandMeaning} key={item.name}>
                         <b>{item.name} <small>{item.range}</small></b>
-                        <p>{item.meaning}</p>
+                        <p><strong>EN</strong> {item.english}</p>
+                        <p lang="hi"><strong>HI</strong> {item.hindi}</p>
+                        <p lang="mr"><strong>MR</strong> {item.marathi}</p>
                       </article>
                     ))}
                   </div>
-                  <p className={styles.filterHelp}>These are broad educational associations, not rules for interpreting a person. Age, sleep state, electrode montage, reference, medication, artefacts and recording conditions affect EEG spectra. Band power cannot diagnose a condition by itself.</p>
+                  <details className={styles.methodDetails}>
+                    <summary>How was this calculated? / Method &amp; limitations</summary>
+                    <p>{analysis.analysis_method}</p>
+                    <p>Relative band power is calculated by dividing each resolvable band's estimated power by the sum of the resolvable band powers for that channel. The nominal bands are Delta 0.5–4 Hz, Theta 4–8 Hz, Alpha 8–13 Hz, Beta 13–30 Hz and Gamma 30–45 Hz.</p>
+                    <p>The Nyquist frequency is half the sampling rate. Bands above it, and bands without enough frequency bins, are marked N/R. Montage, reference, filters, signal length, age, sleep state and artefacts affect the result. The guest sample uses no backend filter or signal-quality heuristics.</p>
+                  </details>
+                  <p className={styles.filterHelp}>These are broad educational associations, not rules for interpreting a person. Band power cannot diagnose a condition by itself. Educational prototype · not a medical device · not for diagnosis.</p>
                 </section>
 
                 <div className={styles.visualRow}>
@@ -1054,7 +1138,7 @@ export default function EegCsvAnalyzer() {
       )}
 
       <p className={styles.disclaimer}>
-        Research signal summaries only. CSV values retain their input units; MNE converts EDF EEG values to volts and band powers to V². Estimates depend on montage, reference, filtering, artifacts and recording conditions. They are not a diagnosis or seizure prediction.
+        Educational prototype · Not a medical device · Not for diagnosis. Research signal summaries only. CSV values retain their input units; MNE converts EDF EEG values to volts and band powers to V². Estimates depend on montage, reference, filtering, artifacts and recording conditions. They are not a diagnosis or seizure prediction.
       </p>
     </section>
   );
