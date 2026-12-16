@@ -420,6 +420,7 @@ export default function EegCsvAnalyzer() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [backendState, setBackendState] = useState<'checking' | 'connected' | 'unavailable' | 'not-configured'>('checking');
+  const [accountState, setAccountState] = useState<'checking' | 'researcher' | 'signed-out' | 'other-role' | 'unavailable'>('checking');
   const [eegEnabled, setEegEnabled] = useState(false);
 
   // Advance a real playback position over the analyzed recording. The visible
@@ -456,10 +457,28 @@ export default function EegCsvAnalyzer() {
   useEffect(() => {
     if (!apiBase) {
       setBackendState('not-configured');
+      setAccountState('unavailable');
       return;
     }
 
     const controller = new AbortController();
+    fetchWithTimeout(apiBase + '/auth/me', { credentials: 'include', cache: 'no-store', signal: controller.signal }, 12000)
+      .then(async response => {
+        if (response.status === 401 || response.status === 403) {
+          setAccountState('signed-out');
+          return null;
+        }
+        if (!response.ok) throw new Error('Could not verify your Researcher session.');
+        return response.json() as Promise<{ account_type?: string; onboarding_completed?: boolean }>;
+      })
+      .then(account => {
+        if (!account || controller.signal.aborted) return;
+        setAccountState(account.account_type === 'researcher' && account.onboarding_completed ? 'researcher' : 'other-role');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAccountState('unavailable');
+      });
+
     fetchWithTimeout(apiBase + '/health', { credentials: 'include', signal: controller.signal }, 12000)
       .then(response => {
         if (!response.ok) throw new Error('Backend health check failed');
@@ -650,6 +669,7 @@ export default function EegCsvAnalyzer() {
           <input
             type="file"
             accept=".csv,.edf,.zip,.bdf,.set,.fif,.fif.gz,.mat,text/csv,application/zip,application/octet-stream"
+            disabled={busy || accountState !== 'researcher'}
             onChange={event => {
               const nextFile = event.target.files?.[0] ?? null;
               setFile(nextFile);
@@ -703,7 +723,7 @@ export default function EegCsvAnalyzer() {
           </div>
         )}
 
-        <button className={styles.submit} type="submit" disabled={busy || !file}>
+        <button className={styles.submit} type="submit" disabled={busy || !file || (!isBuiltInSample && accountState !== 'researcher')}>
           {busy ? 'Analyzing recording…' : 'Run EEG analysis'}
         </button>
       </form>
@@ -716,10 +736,14 @@ export default function EegCsvAnalyzer() {
           <p>Animation shows processing activity only. The measured waveform and metrics appear after the backend returns results.</p>
         </section>
       )}
+      {accountState === 'signed-out' && <p className={styles.methodNote}>Guest access is available for the synthetic sample below. Sign in with a Researcher account to select and analyze your own de-identified EEG research recording. <Link href="/account">Open Account</Link>.</p>}
+      {accountState === 'other-role' && <p className={styles.warning}>Manual EEG analysis requires a completed Researcher workspace. Your current account is not authorised for this tool. The synthetic guest demo remains available.</p>}
+      {accountState === 'checking' && <p className={styles.methodNote}>Checking Researcher access… The synthetic guest demo remains available without an account.</p>}
+      {accountState === 'unavailable' && <p className={styles.warning}>Researcher session could not be verified. You can still run the browser-only synthetic sample; authenticated file processing is unavailable until the account API responds.</p>}
       <div className={styles.processingGrid}>
-        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} disabled={isBuiltInSample} /><small>0 = off</small></label>
-        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} disabled={isBuiltInSample} /><small>0 = off</small></label>
-        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} disabled={isBuiltInSample} /><small>Use 50 Hz when below Nyquist</small></label>
+        <label><span>High-pass (Hz)</span><input type="number" min="0" max="2048" step="0.1" value={highpassHz} onChange={event => setHighpassHz(event.target.value)} disabled={isBuiltInSample || accountState !== 'researcher'} /><small>0 = off</small></label>
+        <label><span>Low-pass (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={lowpassHz} onChange={event => setLowpassHz(event.target.value)} disabled={isBuiltInSample || accountState !== 'researcher'} /><small>0 = off</small></label>
+        <label><span>Notch (Hz)</span><input type="number" min="0" max="4096" step="0.1" value={notchHz} onChange={event => setNotchHz(event.target.value)} disabled={isBuiltInSample || accountState !== 'researcher'} /><small>Use 50 Hz when below Nyquist</small></label>
       </div>
       <p className={styles.filterHelp}>Optional zero-phase filtering is applied before summaries and waveform previews. Cutoffs must be below the recording’s Nyquist frequency. Start with filters disabled unless your research protocol specifies them.</p>
 
