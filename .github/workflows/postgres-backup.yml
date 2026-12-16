@@ -37,7 +37,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          set -euo pipefail
           missing_base=()
           for key in NEUROWEAVE_DATABASE_URL BACKUP_ENCRYPTION_PASSPHRASE; do
             if [[ -z "${!key:-}" ]]; then
@@ -117,7 +116,7 @@ jobs:
           PY
 
       - name: Validate private S3 backup endpoint
-        if: steps.configuration.outputs.ready == 'true' && env.BACKUP_MODE == 's3'
+        if: steps.configuration.outputs.ready == 'true' && steps.configuration.outputs.mode == 's3'
         shell: bash
         run: |
           set -euo pipefail
@@ -285,7 +284,7 @@ jobs:
           fi
 
       - name: Upload encrypted backup to GitHub Actions artifact storage
-        if: steps.configuration.outputs.ready == 'true' && env.BACKUP_MODE == 'github-artifact'
+        if: steps.configuration.outputs.ready == 'true' && steps.configuration.outputs.mode == 'github-artifact'
         uses: actions/upload-artifact@v7
         with:
           name: neuroweave-postgres-encrypted-${{ github.run_id }}
@@ -294,14 +293,14 @@ jobs:
           retention-days: 90
 
       - name: Download encrypted artifact for the restore drill
-        if: steps.configuration.outputs.ready == 'true' && env.BACKUP_MODE == 'github-artifact'
+        if: steps.configuration.outputs.ready == 'true' && steps.configuration.outputs.mode == 'github-artifact'
         uses: actions/download-artifact@v8
         with:
           name: neuroweave-postgres-encrypted-${{ github.run_id }}
           path: ${{ runner.temp }}/neuroweave-postgres-backup/artifact-roundtrip
 
       - name: Verify downloaded backup checksum
-        if: steps.configuration.outputs.ready == 'true' && env.BACKUP_MODE == 'github-artifact'
+        if: steps.configuration.outputs.ready == 'true' && steps.configuration.outputs.mode == 'github-artifact'
         shell: bash
         run: |
           set -euo pipefail
