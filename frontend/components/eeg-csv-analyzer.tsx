@@ -28,6 +28,26 @@ type ChannelResult = {
   quality_metrics?: { outlier_sample_percent: number; flatline_window_percent: number };
 };
 
+type SourceSeparationWeight = { channel: string; weight: number };
+type SourceSeparationComponent = {
+  name: string;
+  relative_activation_variance_percent: number;
+  peak_to_peak: number;
+  preview_values: number[];
+  channel_weights: SourceSeparationWeight[];
+};
+type SourceSeparationResult = {
+  algorithm: string;
+  component_count: number;
+  input_channel_count: number;
+  used_channel_count: number;
+  sample_rate_hz: number;
+  sample_count: number;
+  duration_seconds: number;
+  components: SourceSeparationComponent[];
+  notes: string[];
+};
+
 type EegAnalysis = {
   processor_version: string;
   analysis_method: string;
@@ -42,6 +62,7 @@ type EegAnalysis = {
   source_format?: string;
   annotation_count?: number;
   filter_settings?: { highpass_hz: number | null; lowpass_hz: number | null; notch_hz: number | null };
+  source_separation?: SourceSeparationResult;
 };
 
 type ApiError = { detail?: string };
@@ -424,6 +445,7 @@ export default function EegCsvAnalyzer() {
   const [highpassHz, setHighpassHz] = useState('0');
   const [lowpassHz, setLowpassHz] = useState('0');
   const [notchHz, setNotchHz] = useState('0');
+  const [separateSources, setSeparateSources] = useState(false);
   const [selectedChannel, setSelectedChannel] = useState('');
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [viewerMode, setViewerMode] = useState<ViewerMode>('manual');
@@ -640,6 +662,7 @@ export default function EegCsvAnalyzer() {
       const body = new FormData();
       body.append('file', file);
       body.append('data_consent', 'true');
+      if (separateSources) body.append('separate_sources', 'true');
       if (isCsv || (isMat && sampleRate.trim())) body.append('sample_rate_hz', String(parsedRate));
       if (highpass > 0) body.append('highpass_hz', String(highpass));
       if (lowpass > 0) body.append('lowpass_hz', String(lowpass));
@@ -701,6 +724,7 @@ export default function EegCsvAnalyzer() {
               setFile(nextFile);
               setIsBuiltInSample(false);
               setUploadConsent(false);
+              setSeparateSources(false);
               if (nextFile?.name.toLowerCase().endsWith('.mat')) setSampleRate('');
               else if (nextFile?.name.toLowerCase().endsWith('.csv')) setSampleRate('256');
               setAnalysis(null);
@@ -752,6 +776,21 @@ export default function EegCsvAnalyzer() {
             <span>Sampling rate</span>
             <b>Read from recording header</b>
           </div>
+        )}
+
+        {file && !isBuiltInSample && (
+          <label className={styles.sourceToggle}>
+            <input
+              type="checkbox"
+              checked={separateSources}
+              onChange={event => setSeparateSources(event.target.checked)}
+              disabled={busy || !canAnalyzeUploadedEeg}
+            />
+            <span>
+              <b>Separate mixed sources (ICA)</b>
+              <small>Optional FastICA decomposition · requires at least 3 usable EEG channels and 256 samples. Adds component waveforms and channel mixing weights.</small>
+            </span>
+          </label>
         )}
 
         <button className={styles.submit} type="submit" disabled={busy || !file || (!isBuiltInSample && (!canAnalyzeUploadedEeg || !uploadConsent))}>
@@ -859,6 +898,60 @@ export default function EegCsvAnalyzer() {
           {analysis.ignored_columns?.length ? (
             <p className={styles.methodNote}>Non-signal CSV columns excluded from EEG calculations: {analysis.ignored_columns.join(', ')}. Rename a column first if it is actually an EEG electrode.</p>
           ) : null}
+
+          {analysis.source_separation && (
+            <section className={styles.sourceSection} aria-labelledby="ica-results-title">
+              <div className={styles.visualHeading}>
+                <div>
+                  <span className={styles.eyebrow}>BLIND SOURCE SEPARATION</span>
+                  <h3 id="ica-results-title">Independent components · {analysis.source_separation.component_count}</h3>
+                </div>
+                <span>{analysis.source_separation.algorithm} · {analysis.source_separation.sample_rate_hz} Hz</span>
+              </div>
+              <p className={styles.sourceIntro}>
+                The mixed multichannel recording has been decomposed into statistical component traces. Select a component below to inspect its waveform and strongest channel mixing weights. Components are not labelled as specific brain regions.
+              </p>
+              <div className={styles.sourceGrid}>
+                {analysis.source_separation.components.map(component => {
+                  const values = component.preview_values;
+                  const minValue = values.length ? Math.min(...values) : 0;
+                  const maxValue = values.length ? Math.max(...values) : 1;
+                  const weights = [...component.channel_weights]
+                    .sort((left, right) => Math.abs(right.weight) - Math.abs(left.weight))
+                    .slice(0, 5);
+                  return (
+                    <article className={styles.sourceCard} key={component.name}>
+                      <div className={styles.sourceCardHeader}>
+                        <b>{component.name}</b>
+                        <span>{component.relative_activation_variance_percent.toFixed(1)}% relative variance</span>
+                      </div>
+                      <div className={styles.sourceTrace}>
+                        <svg viewBox="0 0 940 110" role="img" aria-label={component.name + ' independent component waveform'}>
+                          <path className={styles.waveGrid} d="M0 55 H940 M0 25 H940 M0 85 H940" />
+                          <path className={styles.waveLine} d={signalPath(values, 8, 92, 10, 920, minValue, maxValue)} />
+                        </svg>
+                      </div>
+                      <div className={styles.sourceWeightsTitle}>STRONGEST CHANNEL MIXING WEIGHTS</div>
+                      <div className={styles.sourceWeights}>
+                        {weights.map(item => (
+                          <div className={styles.sourceWeight} key={item.channel}>
+                            <span>{item.channel}</span>
+                            <div className={styles.sourceWeightTrack}>
+                              <i style={{ width: (Math.abs(item.weight) * 100).toFixed(1) + '%' }} />
+                            </div>
+                            <b>{item.weight > 0 ? '+' : ''}{item.weight.toFixed(2)}</b>
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <div className={styles.sourceNotes}>
+                {analysis.source_separation.notes.map(note => <p key={note}>{note}</p>)}
+              </div>
+            </section>
+          )}
 
           {(() => {
             const activeChannel = analysis.channels.find(channel => channel.name === selectedChannel) ?? analysis.channels[0];
