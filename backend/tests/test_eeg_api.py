@@ -50,6 +50,30 @@ def make_edf(samples=1024, sample_rate=256):
     return stream.getvalue()
 
 
+
+def make_ica_csv(sample_rate=256, samples=1024):
+    rng = np.random.default_rng(23)
+    times = np.arange(samples, dtype=float) / sample_rate
+    sources = np.vstack([
+        np.sin(2 * np.pi * 7.0 * times),
+        np.sin(2 * np.pi * 13.0 * times + 0.31),
+        np.sign(np.sin(2 * np.pi * 2.0 * times)),
+        rng.normal(0.0, 0.2, samples),
+    ])
+    mixing = np.array([
+        [1.0, 0.4, 0.2, 0.5],
+        [0.2, 1.0, 0.5, 0.1],
+        [0.3, 0.1, 1.0, 0.2],
+        [0.7, 0.2, 0.1, 1.0],
+    ])
+    mixed = mixing @ sources
+    headers = ["Fp1", "Fp2", "C3", "C4"]
+    rows = [",".join(headers)]
+    for sample in range(samples):
+        rows.append(",".join(f"{mixed[channel, sample]:.9f}" for channel in range(len(headers))))
+    return ("\\n".join(rows) + "\\n").encode()
+
+
 class EegAnalysisApiTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine(
@@ -93,10 +117,19 @@ class EegAnalysisApiTests(unittest.TestCase):
         Base.metadata.drop_all(self.engine)
         self.engine.dispose()
 
-    def request_analysis(self, filename="recording.csv", content=None, sample_rate="256", consent=True):
+    def request_analysis(
+        self,
+        filename="recording.csv",
+        content=None,
+        sample_rate="256",
+        consent=True,
+        separate_sources=False,
+    ):
         data = {"data_consent": "true"} if consent else {}
         if sample_rate is not None:
             data["sample_rate_hz"] = sample_rate
+        if separate_sources:
+            data["separate_sources"] = "true"
         return self.client.post(
             "/api/v1/eeg/analyze",
             headers={"Authorization": "Bearer test-token"},
@@ -123,6 +156,39 @@ class EegAnalysisApiTests(unittest.TestCase):
             payload["analysis"]["channels"][0]["bands"]["alpha"]["relative_percent"],
             90,
         )
+
+    def test_authenticated_csv_upload_returns_ica_components_when_requested(self):
+        response = self.request_analysis(
+            filename="mixed-multichannel-eeg.csv",
+            content=make_ica_csv(),
+            sample_rate="256",
+            separate_sources=True,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        analysis = response.json()["analysis"]
+        self.assertEqual(analysis["channel_count"], 4)
+        self.assertIn("source_separation", analysis)
+
+        separation = analysis["source_separation"]
+        self.assertEqual(separation["algorithm"], "MNE-Python FastICA")
+        self.assertGreaterEqual(separation["component_count"], 2)
+        self.assertLessEqual(separation["component_count"], 4)
+        self.assertEqual(len(separation["components"]), separation["component_count"])
+        for component in separation["components"]:
+            self.assertLessEqual(len(component["preview_values"]), 480)
+            self.assertEqual(
+                {item["channel"] for item in component["channel_weights"]},
+                {"Fp1", "Fp2", "C3", "C4"},
+            )
+
+    def test_ica_upload_rejects_recordings_with_fewer_than_three_channels(self):
+        response = self.request_analysis(
+            content=make_csv(),
+            sample_rate="256",
+            separate_sources=True,
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("at least 3 EEG channels", response.json()["detail"])
 
     def test_authenticated_mat_analysis_reads_embedded_sampling_rate(self):
         times = np.arange(1024, dtype=float) / 256
