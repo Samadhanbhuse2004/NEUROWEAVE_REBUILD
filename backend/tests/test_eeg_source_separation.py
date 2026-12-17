@@ -92,7 +92,7 @@ class EegSourceSeparationTests(unittest.TestCase):
         lines = [",".join(headers)]
         for sample in range(data.shape[1]):
             lines.append(",".join(f"{data[channel, sample]:.9f}" for channel in range(data.shape[0])))
-        content = ("\\n".join(lines) + "\\n").encode()
+        content = ("\n".join(lines) + "\n").encode()
 
         standard = analyze_eeg_csv(content, sample_rate)
         separated = analyze_eeg_csv(content, sample_rate, separate_sources=True)
