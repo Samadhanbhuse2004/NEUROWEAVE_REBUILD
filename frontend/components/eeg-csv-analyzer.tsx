@@ -551,6 +551,7 @@ export default function EegCsvAnalyzer() {
     setError('');
     setStatus('');
     setAnalysis(null);
+    setSeparateSources(false);
     try {
       const response = await fetch('/neuroweave_synthetic_eeg.csv', { cache: 'no-store' });
       if (!response.ok) throw new Error('The built-in synthetic EEG sample could not be loaded.');
@@ -802,7 +803,7 @@ export default function EegCsvAnalyzer() {
         <section className={styles.processingStage} role="status" aria-live="polite">
           <div className={styles.processingHeader}><span className={styles.eyebrow}>EEG PROCESSING IN PROGRESS</span><b>Analyzing uploaded recording</b></div>
           <div className={styles.liveTrace} aria-label="Animated processing visual, not a live diagnostic trace"><svg viewBox="0 0 900 90" preserveAspectRatio="none"><path d="M0 46 L55 46 68 40 78 52 91 46 145 46 158 12 171 78 185 46 235 46 249 39 261 54 274 46 328 46 342 18 355 74 368 46 423 46 437 34 450 58 463 46 518 46 532 10 545 80 558 46 613 46 627 37 640 55 653 46 708 46 722 16 735 76 748 46 803 46 817 38 830 54 843 46 900 46"/></svg><span /></div>
-          <div className={styles.processingSteps}><span>01 · Validate file</span><span>02 · Read channels</span><span>03 · Filter &amp; compute PSD</span><span>04 · Build waveform preview</span></div>
+          <div className={styles.processingSteps}><span>01 · Validate file</span><span>02 · Read channels</span><span>{separateSources ? '03 · Filter, PSD & ICA' : '03 · Filter & compute PSD'}</span><span>04 · Build waveform preview</span></div>
           <p>Animation shows processing activity only. The measured waveform and metrics appear after the backend returns results.</p>
         </section>
       )}
@@ -909,7 +910,7 @@ export default function EegCsvAnalyzer() {
                 <span>{analysis.source_separation.algorithm} · {analysis.source_separation.sample_rate_hz} Hz</span>
               </div>
               <p className={styles.sourceIntro}>
-                The mixed multichannel recording has been decomposed into statistical component traces. Select a component below to inspect its waveform and strongest channel mixing weights. Components are not labelled as specific brain regions.
+                The mixed multichannel recording has been decomposed into statistical component traces. Review each waveform and its strongest channel mixing weights. Components are not labelled as specific brain regions.
               </p>
               <div className={styles.sourceGrid}>
                 {analysis.source_separation.components.map(component => {
