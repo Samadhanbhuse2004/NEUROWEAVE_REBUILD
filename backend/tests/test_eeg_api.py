@@ -71,7 +71,7 @@ def make_ica_csv(sample_rate=256, samples=1024):
     rows = [",".join(headers)]
     for sample in range(samples):
         rows.append(",".join(f"{mixed[channel, sample]:.9f}" for channel in range(len(headers))))
-    return ("\\n".join(rows) + "\\n").encode()
+    return ("\n".join(rows) + "\n").encode()
 
 
 class EegAnalysisApiTests(unittest.TestCase):
