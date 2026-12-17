@@ -204,6 +204,7 @@ def analyze_eeg_csv(
     highpass_hz: float = 0.0,
     lowpass_hz: float = 0.0,
     notch_hz: float = 0.0,
+    separate_sources: bool = False,
 ) -> dict[str, Any]:
     """Parse a wide-format CSV and return per-channel statistics/band power."""
     if not math.isfinite(sample_rate_hz) or not 2.0 <= sample_rate_hz <= MAX_SAMPLE_RATE_HZ:
@@ -302,6 +303,7 @@ def analyze_eeg_csv(
         raise ValueError(f"CSV contains more than the {MAX_CHANNELS}-channel limit")
 
     channels: list[dict[str, Any]] = []
+    source_channel_values: list[list[float]] = []
     for header in channel_headers:
         values: list[float] = []
         for row_number, row in enumerate(rows, start=2):
@@ -320,6 +322,7 @@ def analyze_eeg_csv(
                 )
             values.append(value)
         channels.append(_channel_result(header, values, sample_rate_hz, highpass_hz, lowpass_hz, notch_hz))
+        source_channel_values.append(values)
 
     sample_count = len(rows)
     nyquist = sample_rate_hz / 2.0
@@ -340,7 +343,7 @@ def analyze_eeg_csv(
         )
 
     segment_length = 1 << (min(sample_count, 2048).bit_length() - 1)
-    return {
+    result = {
         "processor_version": "0.4.0",
         "analysis_method": "Welch PSD with Hann window and 50% overlap; optional Butterworth/notch filtering",
         "filter_settings": filter_settings,
@@ -353,3 +356,20 @@ def analyze_eeg_csv(
         "channels": channels,
         "notes": notes,
     }
+
+    if separate_sources:
+        import numpy as np
+        from app.services.eeg_processing import filter_eeg_data
+        from app.services.eeg_source_separation import separate_eeg_sources
+
+        filtered_source_data = filter_eeg_data(
+            np.asarray(source_channel_values, dtype=float),
+            sample_rate_hz,
+            highpass_hz,
+            lowpass_hz,
+            notch_hz,
+        )
+        result["source_separation"] = separate_eeg_sources(
+            channel_headers, filtered_source_data, sample_rate_hz
+        )
+    return result
