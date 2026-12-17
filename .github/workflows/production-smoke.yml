@@ -151,5 +151,20 @@ jobs:
           missing = [path for path in required if path not in paths]
           if missing:
               raise SystemExit(f"Production API contract is missing expected paths: {missing}")
-          print("Production API OpenAPI document and EEG endpoint are present.")
+
+          operation = paths["/api/v1/eeg/analyze"].get("post", {})
+          request_body = operation.get("requestBody", {})
+          multipart = request_body.get("content", {}).get("multipart/form-data", {})
+          schema = multipart.get("schema", {})
+          reference = schema.get("$ref", "")
+          if reference.startswith("#/components/schemas/"):
+              schema_name = reference.rsplit("/", 1)[-1]
+              schema = spec.get("components", {}).get("schemas", {}).get(schema_name, {})
+          separate_sources = schema.get("properties", {}).get("separate_sources")
+          if not separate_sources or separate_sources.get("type") != "boolean":
+              raise SystemExit(
+                  "Production EEG API is still serving an older contract: "
+                  "multipart field separate_sources (boolean) is missing."
+              )
+          print("Production API OpenAPI contract includes the optional ICA separate_sources field.")
           PY
