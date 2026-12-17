@@ -17,6 +17,7 @@ NEUROWEAVE addresses this learning problem by bringing a small, reproducible EEG
 - **Manual EEG upload gate:** file selection and temporary analysis are available to signed-in Patient or Researcher accounts with completed onboarding. Each upload requires a data-use acknowledgement, enforced by the API. Lab Management and the Research Copilot remain Researcher-only.
 - **Waveform viewer:** shows synchronized channel traces with pause/play and rewind, plus Auto mode (adaptive display window/replay pace and channel focus) and Manual mode (operator-controlled playback speed, zoom and channel selection). Auto mode never modifies source signal data or analysis values.
 - **Spectral analysis:** estimates Delta, Theta, Alpha, Beta and Gamma band power with Welch PSD. The result includes an active-channel view and a channel-wise comparison.
+- **Optional source separation:** uploads can run MNE-Python FastICA on supported multichannel recordings (at least three usable channels and 256 samples) to show independent component traces and their channel mixing weights. ICA is exploratory: components are not anatomical source locations, and no component is automatically removed or classified.
 - **Signal quality:** surfaces basic heuristic flags for supported backend analyses. A missing flag does not certify a recording as artefact-free.
 - **Exports:** download JSON, CSV and a PDF summary of the analysis. Reports include source filename, methodology and a UTC generation timestamp.
 - **EEG Research Library:** links to learning resources and an evidence-first Research Copilot for a signed-in user's private EEG sources.
@@ -61,7 +62,7 @@ The guest sample path is deliberately separate from authenticated uploads. User-
 | --- | --- |
 | Frontend | Next.js App Router, React, TypeScript, CSS Modules |
 | Backend | Python, FastAPI, Pydantic |
-| Signal processing | NumPy / SciPy where used, MNE readers, Welch PSD implementation |
+| Signal processing | NumPy / SciPy, MNE readers, scikit-learn FastICA, Welch PSD implementation |
 | Database | PostgreSQL with Alembic migrations |
 | Authentication | Password hashing, HTTP-only server-side sessions, CSRF protection |
 | Hosting | Vercel frontend, Render FastAPI service |
@@ -82,6 +83,12 @@ The backend's nominal band ranges are:
 | Gamma | 30–45 Hz | Higher-frequency activity; scalp recordings can include muscle artefact |
 
 These are broad learning descriptions, not diagnostic criteria. Frequency limits, montage, reference, sampling rate, filtering, age, sleep state, medication, artefacts and recording conditions affect the result. The Nyquist frequency is half the sampling rate; bands above it cannot be fully resolved.
+
+### Optional ICA source separation
+
+For a signed-in upload, the operator can enable **Separate mixed sources (ICA)**. The backend uses MNE-Python FastICA after the selected filter settings and anti-aliased downsampling to a maximum fitting rate of 256 Hz. At least three non-flat EEG channels and 256 fitting samples are required. The result includes bounded component waveform previews, relative component activation variance and normalized channel mixing weights.
+
+ICA assumes a linear mixture of statistically independent sources. Components can represent neural activity or non-neural artefacts (for example eye, muscle or electrical activity). Component ordering, polarity and scale are arbitrary; variance share is descriptive, not a measure of clinical importance. Channel mixing weights do not localize a source in the brain. NEUROWEAVE does not automatically remove components, identify a pathological source or produce a diagnosis.
 
 ## Local development
 

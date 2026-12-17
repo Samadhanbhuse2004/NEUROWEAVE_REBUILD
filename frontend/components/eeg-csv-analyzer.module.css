@@ -472,3 +472,54 @@
   .viewerMode { width: 100%; }
   .autoReadout { width: 100%; line-height: 1.6; }
 }
+
+
+/* Optional FastICA source separation results and upload toggle. */
+.sourceToggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  grid-column: 1 / -1;
+  padding: 11px 13px;
+  border: 1px solid #35665f;
+  border-radius: 9px;
+  background: #10272d;
+  color: #c4e8e1;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.sourceToggle input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: #78ddca;
+}
+.sourceToggle span { display: grid; gap: 3px; }
+.sourceToggle b { color: #dcfff6; font-size: 10px; }
+.sourceToggle small { color: #91b2b4; font-size: 8px; }
+.sourceSection {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid #35665f;
+  border-radius: 10px;
+  background: #0d2029;
+}
+.sourceIntro { margin: 10px 0 12px; color: #9ab1bd; font-size: 9px; line-height: 1.7; }
+.sourceGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sourceCard { min-width: 0; padding: 11px; border: 1px solid #2c4954; border-radius: 8px; background: #0a1924; }
+.sourceCardHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 7px; }
+.sourceCardHeader b { color: #d8f3ed; font: 700 10px 'DM Mono', monospace; }
+.sourceCardHeader span { color: #91baae; font: 8px 'DM Mono', monospace; }
+.sourceTrace { overflow: hidden; margin: 10px 0; border: 1px solid #243d4c; border-radius: 7px; background: #08131e; }
+.sourceTrace svg { display: block; width: 100%; height: auto; }
+.sourceWeightsTitle { margin: 8px 0; color: #829aaa; font: 7px 'DM Mono', monospace; letter-spacing: .04em; }
+.sourceWeights { display: grid; gap: 7px; }
+.sourceWeight { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; align-items: center; gap: 7px; }
+.sourceWeight > span { color: #9fb3c0; font: 8px 'DM Mono', monospace; }
+.sourceWeight > b { color: #c6e7df; font: 8px 'DM Mono', monospace; text-align: right; }
+.sourceWeightTrack { height: 6px; overflow: hidden; border-radius: 99px; background: #233847; }
+.sourceWeightTrack i { display: block; height: 100%; border-radius: inherit; background: #70d8c6; }
+.sourceNotes { display: grid; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #294352; }
+.sourceNotes p { margin: 0; color: #879eae; font-size: 8px; line-height: 1.6; }
+@media (max-width: 650px) { .sourceGrid { grid-template-columns: 1fr; } .sourceSection { padding: 11px; } }

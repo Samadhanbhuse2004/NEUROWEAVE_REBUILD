@@ -376,6 +376,7 @@ async def analyze_eeg_csv_file(
     highpass_hz: float = Form(default=0.0, ge=0.0, le=2048.0),
     lowpass_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
     notch_hz: float = Form(default=0.0, ge=0.0, le=4096.0),
+    separate_sources: bool = Form(default=False),
     data_consent: bool = Form(default=False),
     user: User = Depends(require_completed_onboarding),
     _: None = Depends(require_csrf),
@@ -426,11 +427,12 @@ async def analyze_eeg_csv_file(
                     highpass_hz,
                     lowpass_hz,
                     notch_hz,
+                    separate_sources,
                 )
                 analysis["source_format"] = "CSV"
             elif suffix == ".edf":
                 analysis = await run_in_threadpool(
-                    analyze_eeg_edf, content, highpass_hz, lowpass_hz, notch_hz
+                    analyze_eeg_edf, content, highpass_hz, lowpass_hz, notch_hz, separate_sources
                 )
             elif suffix == ".zip":
                 analysis = await run_in_threadpool(
@@ -439,6 +441,7 @@ async def analyze_eeg_csv_file(
                     highpass_hz,
                     lowpass_hz,
                     notch_hz,
+                    separate_sources,
                 )
             elif suffix == ".mat":
                 analysis = await run_in_threadpool(
@@ -448,6 +451,7 @@ async def analyze_eeg_csv_file(
                     highpass_hz,
                     lowpass_hz,
                     notch_hz,
+                    separate_sources,
                 )
             else:
                 analysis = await run_in_threadpool(
@@ -457,6 +461,7 @@ async def analyze_eeg_csv_file(
                     highpass_hz,
                     lowpass_hz,
                     notch_hz,
+                    separate_sources,
                 )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

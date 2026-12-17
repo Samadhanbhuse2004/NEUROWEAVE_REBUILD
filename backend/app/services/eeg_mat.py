@@ -34,6 +34,7 @@ def analyze_eeg_mat(
     highpass_hz: float = 0.0,
     lowpass_hz: float = 0.0,
     notch_hz: float = 0.0,
+    separate_sources: bool = False,
 ) -> dict[str, Any]:
     """Read a bounded numeric MATLAB matrix (samples × channels or transpose).
 
@@ -117,7 +118,7 @@ def analyze_eeg_mat(
     if nyquist < 45:
         notes.append(f"Nyquist frequency is {nyquist:g} Hz; upper frequency bands may not be resolvable.")
     segment_length = 1 << (min(sample_count, 2048).bit_length() - 1)
-    return {
+    result = {
         "processor_version": "0.4.0",
         "source_format": "MATLAB MAT",
         "analysis_method": "Numeric MATLAB matrix + Welch PSD with Hann window and 50% overlap",
@@ -135,3 +136,20 @@ def analyze_eeg_mat(
         "channels": channels,
         "notes": notes,
     }
+    if separate_sources:
+        from app.services.eeg_processing import filter_eeg_data
+        from app.services.eeg_source_separation import separate_eeg_sources
+
+        filtered_source_data = filter_eeg_data(
+            np.asarray(matrix.T, dtype=float),
+            rate,
+            highpass_hz,
+            lowpass_hz,
+            notch_hz,
+        )
+        result["source_separation"] = separate_eeg_sources(
+            [f"Channel {index + 1}" for index in range(channel_count)],
+            filtered_source_data,
+            rate,
+        )
+    return result

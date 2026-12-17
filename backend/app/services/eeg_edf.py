@@ -95,6 +95,7 @@ def analyze_eeg_edf(
     highpass_hz: float = 0.0,
     lowpass_hz: float = 0.0,
     notch_hz: float = 0.0,
+    separate_sources: bool = False,
 ) -> dict[str, Any]:
     """Analyze EDF/EDF+ EEG channels from a temporary server-side file.
 
@@ -202,7 +203,7 @@ def analyze_eeg_edf(
                     f"Sampling rate limits the Nyquist frequency to {nyquist:g} Hz; upper frequency bands may be only partially resolvable."
                 )
 
-            return {
+            result = {
                 "processor_version": "0.4.0",
                 "source_format": "EDF/EDF+",
                 "analysis_method": "MNE-Python EDF reader + SciPy Welch PSD, Hann window and 50% overlap",
@@ -218,6 +219,13 @@ def analyze_eeg_edf(
                 "channels": channels,
                 "notes": notes,
             }
+            if separate_sources:
+                from app.services.eeg_source_separation import separate_eeg_sources
+
+                result["source_separation"] = separate_eeg_sources(
+                    channel_names, data, sample_rate_hz
+                )
+            return result
         finally:
             if raw is not None:
                 raw.close()

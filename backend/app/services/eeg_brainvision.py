@@ -65,6 +65,7 @@ def analyze_eeg_brainvision_zip(
     highpass_hz: float = 0.0,
     lowpass_hz: float = 0.0,
     notch_hz: float = 0.0,
+    separate_sources: bool = False,
 ) -> dict[str, Any]:
     """Read a flat BrainVision bundle temporarily and return bounded EEG summaries."""
     if not content:
@@ -209,7 +210,7 @@ def analyze_eeg_brainvision_zip(
                     f"Sampling rate limits the Nyquist frequency to {nyquist:g} Hz; upper frequency bands may be only partially resolvable."
                 )
 
-            return {
+            result = {
                 "processor_version": "0.3.0",
                 "source_format": "BrainVision",
                 "analysis_method": "MNE-Python BrainVision reader + SciPy Welch PSD, Hann window and 50% overlap",
@@ -223,6 +224,13 @@ def analyze_eeg_brainvision_zip(
                 "channels": channels,
                 "notes": notes,
             }
+            if separate_sources:
+                from app.services.eeg_source_separation import separate_eeg_sources
+
+                result["source_separation"] = separate_eeg_sources(
+                    names, data, sample_rate_hz
+                )
+            return result
         finally:
             if raw is not None:
                 raw.close()
