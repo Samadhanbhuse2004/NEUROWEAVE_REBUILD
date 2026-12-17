@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: neuroweave-production-smoke
+  group: neuroweave-production-smoke-v2
   cancel-in-progress: false
 
 jobs:
