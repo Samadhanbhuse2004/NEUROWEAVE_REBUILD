@@ -357,18 +357,23 @@ def analyze_eeg_csv(
         "notes": notes,
     }
 
+    import numpy as np
+    from app.services.eeg_processing import detect_active_segments, filter_eeg_data
+
+    filtered_source_data = filter_eeg_data(
+        np.asarray(source_channel_values, dtype=float),
+        sample_rate_hz,
+        highpass_hz,
+        lowpass_hz,
+        notch_hz,
+    )
+    result["active_segment_detection"] = detect_active_segments(
+        filtered_source_data, sample_rate_hz
+    )
+
     if separate_sources:
-        import numpy as np
-        from app.services.eeg_processing import filter_eeg_data
         from app.services.eeg_source_separation import separate_eeg_sources
 
-        filtered_source_data = filter_eeg_data(
-            np.asarray(source_channel_values, dtype=float),
-            sample_rate_hz,
-            highpass_hz,
-            lowpass_hz,
-            notch_hz,
-        )
         result["source_separation"] = separate_eeg_sources(
             channel_headers, filtered_source_data, sample_rate_hz
         )
