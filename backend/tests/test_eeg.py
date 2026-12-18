@@ -93,6 +93,8 @@ class EegCsvAnalysisTests(unittest.TestCase):
             ["Fp1_uV", "Fp2_uV", "C3_uV"],
         )
         self.assertTrue(all(channel["quality_metrics"] for channel in result["channels"]))
+        self.assertIn("active_segment_detection", result)
+        self.assertIn("active_segments", result["active_segment_detection"])
         self.assertTrue(all("alpha" in channel["bands"] for channel in result["channels"]))
 
     def test_rejects_published_precomputed_feature_sample_as_waveform(self):

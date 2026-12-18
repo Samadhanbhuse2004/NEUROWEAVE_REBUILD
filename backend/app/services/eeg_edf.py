@@ -11,7 +11,7 @@ MAX_EDF_DATA_POINTS = 8_000_000
 MIN_SAMPLE_RATE_HZ = 2.0
 MAX_SAMPLE_RATE_HZ = 4096.0
 
-from app.services.eeg_processing import filter_eeg_data, signal_quality_details, validate_filter_settings
+from app.services.eeg_processing import detect_active_segments, filter_eeg_data, signal_quality_details, validate_filter_settings
 
 BANDS = (
     ("delta", 0.5, 4.0),
@@ -219,6 +219,8 @@ def analyze_eeg_edf(
                 "channels": channels,
                 "notes": notes,
             }
+            result["active_segment_detection"] = detect_active_segments(data, sample_rate_hz)
+
             if separate_sources:
                 from app.services.eeg_source_separation import separate_eeg_sources
 

@@ -14,6 +14,7 @@ from app.services.eeg_edf import (
     _summarize_channel,
 )
 from app.services.eeg_processing import (
+    detect_active_segments,
     filter_eeg_data,
     signal_quality_details,
     validate_filter_settings,
@@ -166,6 +167,8 @@ def analyze_eeg_mne_file(
                 "channels": channels,
                 "notes": notes,
             }
+            result["active_segment_detection"] = detect_active_segments(data, sample_rate_hz)
+
             if separate_sources:
                 from app.services.eeg_source_separation import separate_eeg_sources
 

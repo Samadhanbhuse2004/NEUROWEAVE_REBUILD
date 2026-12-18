@@ -9,7 +9,7 @@ MAX_MAT_SAMPLES = 100_000
 MAX_MAT_CHANNELS = 32
 
 from app.services.eeg import _channel_result
-from app.services.eeg_processing import validate_filter_settings
+from app.services.eeg_processing import detect_active_segments, filter_eeg_data, validate_filter_settings
 
 
 def _sample_rate_from_mat(payload: dict[str, Any]) -> float | None:
@@ -136,17 +136,19 @@ def analyze_eeg_mat(
         "channels": channels,
         "notes": notes,
     }
+    filtered_source_data = filter_eeg_data(
+        np.asarray(matrix.T, dtype=float),
+        rate,
+        highpass_hz,
+        lowpass_hz,
+        notch_hz,
+    )
+    result["active_segment_detection"] = detect_active_segments(
+        filtered_source_data, rate
+    )
     if separate_sources:
-        from app.services.eeg_processing import filter_eeg_data
         from app.services.eeg_source_separation import separate_eeg_sources
 
-        filtered_source_data = filter_eeg_data(
-            np.asarray(matrix.T, dtype=float),
-            rate,
-            highpass_hz,
-            lowpass_hz,
-            notch_hz,
-        )
         result["source_separation"] = separate_eeg_sources(
             [f"Channel {index + 1}" for index in range(channel_count)],
             filtered_source_data,
