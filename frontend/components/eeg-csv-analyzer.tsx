@@ -48,6 +48,29 @@ type SourceSeparationResult = {
   notes: string[];
 };
 
+type ActiveSegment = {
+  start_sample: number;
+  end_sample: number;
+  start_seconds: number;
+  end_seconds: number;
+  duration_seconds: number;
+  mean_activity_score: number;
+  peak_activity_score: number;
+  max_active_channels: number;
+};
+type ActiveSegmentDetection = {
+  algorithm: string;
+  window_seconds: number;
+  hop_seconds: number;
+  total_windows: number;
+  active_window_count: number;
+  active_percent: number;
+  candidate_segment_count: number;
+  segments_truncated: boolean;
+  active_segments: ActiveSegment[];
+  notes: string[];
+};
+
 type EegAnalysis = {
   processor_version: string;
   analysis_method: string;
@@ -63,6 +86,7 @@ type EegAnalysis = {
   annotation_count?: number;
   filter_settings?: { highpass_hz: number | null; lowpass_hz: number | null; notch_hz: number | null };
   source_separation?: SourceSeparationResult;
+  active_segment_detection?: ActiveSegmentDetection;
 };
 
 type ApiError = { detail?: string };
@@ -1144,6 +1168,46 @@ export default function EegCsvAnalyzer() {
                       <span>{windowEnd.toFixed(2)} s</span>
                     </div>
                     <p className={styles.channelLegend}>All {channelsWithPreview.length} channel traces share one timeline and playback cursor. Select a channel above to inspect its metrics; each trace uses its own relative vertical scale.</p>
+                    {analysis.active_segment_detection && (
+                      <section className={styles.visualCard} aria-label="Automatically detected candidate active EEG segments">
+                        <div className={styles.visualHeading}>
+                          <div><span className={styles.eyebrow}>AUTOMATIC SEGMENTATION</span><h3>Candidate active segments</h3></div>
+                          <span>{analysis.active_segment_detection.active_percent.toFixed(1)}% of recording</span>
+                        </div>
+                        <p className={styles.methodNote}>
+                          {analysis.active_segment_detection.active_segments.length} candidate region(s) detected from adaptive multi-channel variability and line-length statistics. Select a segment to jump to it in the waveform.
+                        </p>
+                        {analysis.active_segment_detection.active_segments.length ? (
+                          <div className={styles.playbackActions}>
+                            {analysis.active_segment_detection.active_segments.slice(0, 12).map((segment, index) => (
+                              <button
+                                key={segment.start_sample}
+                                type="button"
+                                className={styles.playbackButton}
+                                onClick={() => {
+                                  setPlaybackPosition(segment.start_seconds);
+                                  setPlaybackPlaying(true);
+                                  setViewerMode('manual');
+                                  setZoomLevel(Math.max(1, Math.min(16, analysis.duration_seconds / Math.max(1, segment.duration_seconds * 2))));
+                                }}
+                              >
+                                Segment {index + 1} · {segment.start_seconds.toFixed(2)}–{segment.end_seconds.toFixed(2)} s · score {(segment.mean_activity_score * 100).toFixed(0)}%
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className={styles.methodNote}>No candidate active region met the current statistical threshold. The original waveform is retained.</p>
+                        )}
+                        {analysis.active_segment_detection.segments_truncated && (
+                          <p className={styles.methodNote}>Showing the highest-scoring 12 of up to 200 returned candidate segments.</p>
+                        )}
+                        <details className={styles.methodDetails}>
+                          <summary>Detection method &amp; limitations</summary>
+                          <p>{analysis.active_segment_detection.algorithm}; {analysis.active_segment_detection.window_seconds.toFixed(2)} s windows with {analysis.active_segment_detection.hop_seconds.toFixed(2)} s hops.</p>
+                          {analysis.active_segment_detection.notes.map(note => <p key={note}>{note}</p>)}
+                        </details>
+                      </section>
+                    )}
                     </>
                   ) : (
                     <p className={styles.methodNote}>Waveform preview is not available for this result.</p>
