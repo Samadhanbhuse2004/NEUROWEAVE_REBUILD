@@ -4,6 +4,7 @@ import numpy as np
 from scipy.signal import welch
 
 from app.services.eeg_processing import (
+    detect_active_segments,
     filter_eeg_data,
     signal_quality_details,
     validate_filter_settings,
@@ -42,6 +43,40 @@ class EegProcessingTests(unittest.TestCase):
         details = signal_quality_details(signal, 250)
         self.assertGreater(details["quality_metrics"]["outlier_sample_percent"], 0)
         self.assertIn("possible_transient_artifact", details["quality_flags"])
+
+    def test_active_segment_detection_finds_a_variable_middle_region(self):
+        sample_rate = 100
+        sample_count = 4000
+        times = np.arange(sample_count) / sample_rate
+        signal = np.zeros((3, sample_count), dtype=float)
+        active = slice(1000, 2600)
+        signal[0, active] = np.sin(2 * np.pi * 10 * times[active])
+        signal[1, active] = 0.7 * np.sin(2 * np.pi * 6 * times[active])
+        signal[2, active] = 0.4 * np.sin(2 * np.pi * 18 * times[active])
+
+        result = detect_active_segments(signal, sample_rate)
+
+        self.assertGreaterEqual(len(result["active_segments"]), 1)
+        first = result["active_segments"][0]
+        self.assertLessEqual(first["start_seconds"], 10.5)
+        self.assertGreaterEqual(first["end_seconds"], 25.5)
+        self.assertGreater(first["mean_activity_score"], 0.5)
+        self.assertGreater(result["active_percent"], 30.0)
+        self.assertLess(result["active_percent"], 60.0)
+
+    def test_active_segment_detection_returns_full_region_for_nonflat_continuous_signal(self):
+        sample_rate = 128
+        times = np.arange(512) / sample_rate
+        signal = np.vstack([np.sin(2 * np.pi * 10 * times), np.sin(2 * np.pi * 7 * times)])
+        result = detect_active_segments(signal, sample_rate)
+        self.assertEqual(len(result["active_segments"]), 1)
+        self.assertAlmostEqual(result["active_segments"][0]["start_seconds"], 0.0)
+        self.assertAlmostEqual(result["active_segments"][0]["end_seconds"], 4.0)
+
+    def test_active_segment_detection_ignores_fully_flat_recording(self):
+        result = detect_active_segments(np.zeros((3, 1024)), 256)
+        self.assertEqual(result["active_segments"], [])
+        self.assertEqual(result["active_percent"], 0.0)
 
     def test_constant_channel_is_reported_as_flatline_windows(self):
         details = signal_quality_details(np.zeros(1000), 250)
