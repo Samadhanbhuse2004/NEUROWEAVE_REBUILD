@@ -20,7 +20,7 @@ from app.services.eeg_edf import (
 MAX_BRAINVISION_ENTRIES = 8
 MAX_BRAINVISION_UNCOMPRESSED_BYTES = 40 * 1024 * 1024
 
-from app.services.eeg_processing import filter_eeg_data, signal_quality_details, validate_filter_settings
+from app.services.eeg_processing import detect_active_segments, filter_eeg_data, signal_quality_details, validate_filter_settings
 
 
 def _safe_member_name(name: str) -> bool:
@@ -224,6 +224,8 @@ def analyze_eeg_brainvision_zip(
                 "channels": channels,
                 "notes": notes,
             }
+            result["active_segment_detection"] = detect_active_segments(data, sample_rate_hz)
+
             if separate_sources:
                 from app.services.eeg_source_separation import separate_eeg_sources
 
