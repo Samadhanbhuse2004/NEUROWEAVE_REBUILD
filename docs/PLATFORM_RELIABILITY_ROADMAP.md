@@ -27,19 +27,33 @@ The limiter is currently in-process. It protects a single running process but is
 
 ## Database backup and recovery
 
-The encrypted PostgreSQL backup workflow creates a database dump, encrypts it with authenticated AES-GCM, verifies decryption and uploads the encrypted object to the configured private S3-compatible bucket.
+### Free database recommendation for this prototype
 
-Required GitHub Actions secrets:
-- `NEUROWEAVE_DATABASE_URL`
+- Neon Free is the selected no-monthly-cost PostgreSQL option for the research prototype. Its currently published allowance is 1 GB of Postgres storage, 100 compute-hours per project per month, and 5 GB public network transfer per project per month.
+- Neon Free compute scales to zero after 5 minutes of inactivity. The project and stored data remain; this is not the same as deleting or pausing the project. If the monthly compute or network allowance is exhausted, database access can be suspended until the allowance resets or the plan is changed.
+- These are current plan limits, not a lifetime price or availability guarantee. Re-check the provider's published plan before relying on it.
+- Do not cut the production API over from the existing Render database until a full backup has been verified, the data has been restored into Neon, and a test backend has passed health and authentication checks. Keep the Render database unchanged until that validation is complete.
+
+### Encrypted PostgreSQL backup
+
+The workflow creates a PostgreSQL dump, encrypts it with authenticated AES-GCM, uploads only the encrypted dump, downloads it again, verifies its checksum and decryption, and restores it into a disposable PostgreSQL container.
+
+Only two GitHub Actions repository secrets are required for the built-in GitHub artifact fallback:
+- `NEUROWEAVE_DATABASE_URL`: the active PostgreSQL provider's external connection URL, including `sslmode=require`.
+- `BACKUP_ENCRYPTION_PASSPHRASE`: a unique, high-entropy passphrase of at least 32 characters, stored separately in a password manager or offline vault.
+
+With no S3 credentials configured, the workflow stores the encrypted artifact in GitHub Actions for 7 days. This is a short-term recovery fallback, not permanent storage.
+
+For longer retention, configure all five optional S3-compatible secrets:
 - `BACKUP_S3_ENDPOINT_URL`
 - `BACKUP_S3_REGION`
 - `BACKUP_S3_BUCKET`
 - `BACKUP_S3_ACCESS_KEY_ID`
 - `BACKUP_S3_SECRET_ACCESS_KEY`
-- `BACKUP_ENCRYPTION_PASSPHRASE`
-- `BACKUP_S3_PREFIX` is optional.
 
-The workflow now fails with an explicit error and step summary if required secrets are missing. Configure secrets in the GitHub repository settings; never commit them or paste them into source files. A successful encrypted upload is still not a complete recovery plan: perform a restore drill into an isolated database and record the result.
+`BACKUP_S3_PREFIX` is an optional repository variable or secret. The workflow uses S3 only when all five S3 values are present; a partial S3 configuration fails visibly. Do not commit database URLs, API keys or passphrases, and never paste them into issues, pull requests or chat.
+
+A successful encrypted upload is still not a complete recovery plan: perform a restore drill into an isolated database and record the result. Keep the decryption passphrase separate from the encrypted backup.
 
 Confirm the actual Render database plan, retention window and recovery support in the provider dashboard before storing any user data. Do not treat a short-lived/free database plan as durable storage.
 
