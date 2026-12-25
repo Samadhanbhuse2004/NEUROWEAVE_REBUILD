@@ -1,0 +1,163 @@
+name: NEUROWEAVE Render to Neon migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_backup_verified:
+        description: "Confirm the encrypted Render backup workflow has completed successfully."
+        required: true
+        type: choice
+        options: ["no", "yes"]
+      confirm_source_quiesced:
+        description: "Confirm the Render API is stopped or in maintenance mode so no writes occur during migration."
+        required: true
+        type: choice
+        options: ["no", "yes"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neuroweave-render-to-neon-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Copy Render PostgreSQL into an empty Neon database
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEUROWEAVE_DATABASE_URL: ${{ secrets.NEUROWEAVE_DATABASE_URL }}
+      NEON_TARGET_DATABASE_URL: ${{ secrets.NEON_TARGET_DATABASE_URL }}
+
+    steps:
+      - name: Require backup and maintenance confirmations
+        shell: bash
+        env:
+          BACKUP_VERIFIED: ${{ inputs.confirm_backup_verified }}
+          SOURCE_QUIESCED: ${{ inputs.confirm_source_quiesced }}
+        run: |
+          set -euo pipefail
+          if [[ "$BACKUP_VERIFIED" != "yes" ]]; then
+            echo "::error::Run and verify the encrypted Render backup workflow before migration."
+            exit 1
+          fi
+          if [[ "$SOURCE_QUIESCED" != "yes" ]]; then
+            echo "::error::Stop the Render API or enable maintenance mode before migration to avoid losing writes."
+            exit 1
+          fi
+          echo "Backup and source-maintenance confirmations received."
+
+      - name: Validate database secrets and TLS without printing URLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          from urllib.parse import parse_qs, urlsplit
+
+          names = ("NEUROWEAVE_DATABASE_URL", "NEON_TARGET_DATABASE_URL")
+          parsed = {}
+          missing = [name for name in names if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("Missing repository secrets: " + ", ".join(missing))
+
+          for name in names:
+              url = urlsplit(os.environ[name])
+              if url.scheme not in {"postgres", "postgresql"} or not url.hostname:
+                  raise SystemExit(f"{name} must be a valid PostgreSQL URL.")
+              if parse_qs(url.query).get("sslmode", [""])[0].lower() != "require":
+                  raise SystemExit(f"{name} must include sslmode=require.")
+              parsed[name] = url.hostname
+
+          if parsed["NEUROWEAVE_DATABASE_URL"] == parsed["NEON_TARGET_DATABASE_URL"]:
+              raise SystemExit("Source and target must be different database hosts.")
+          print("Both PostgreSQL endpoints are valid, use TLS, and are distinct.")
+          PY
+
+      - name: Ensure Render source has application data and Neon target is empty
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull postgres:18-alpine
+
+          export CHECK_SOURCE_SQL="SELECT to_regclass('public.users') IS NOT NULL"
+          source_has_users="$(
+            docker run --rm --network host --env NEUROWEAVE_DATABASE_URL --env CHECK_SOURCE_SQL \
+              --entrypoint sh postgres:18-alpine -ec \
+              'psql "$NEUROWEAVE_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "$CHECK_SOURCE_SQL"'
+          )"
+          if [[ "$source_has_users" != "t" ]]; then
+            echo "::error::The source database does not contain public.users. Check that NEUROWEAVE_DATABASE_URL points to the Render source."
+            exit 1
+          fi
+
+          export CHECK_TARGET_SQL="SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+          target_tables="$(
+            docker run --rm --network host --env NEON_TARGET_DATABASE_URL --env CHECK_TARGET_SQL \
+              --entrypoint sh postgres:18-alpine -ec \
+              'psql "$NEON_TARGET_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "$CHECK_TARGET_SQL"'
+          )"
+          if [[ "$target_tables" != "0" ]]; then
+            echo "::error::The Neon target is not empty (public base tables: $target_tables). No restore was attempted. Use a new empty Neon database."
+            exit 1
+          fi
+          echo "Render source is reachable and Neon target has no public tables."
+
+      - name: Stream the custom-format dump directly into Neon
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No dump file or plaintext artifact is written to the runner.
+          # The single-transaction restore rolls back if any restore statement fails.
+          docker run --rm --network host --env NEUROWEAVE_DATABASE_URL \
+            --entrypoint sh postgres:18-alpine -ec \
+            'pg_dump --no-owner --no-privileges --format=custom --dbname="$NEUROWEAVE_DATABASE_URL"' \
+          | docker run --rm --network host --env NEON_TARGET_DATABASE_URL \
+            --entrypoint sh postgres:18-alpine -ec \
+            'pg_restore --exit-on-error --single-transaction --no-owner --no-privileges --dbname="$NEON_TARGET_DATABASE_URL"'
+          echo "PostgreSQL dump was streamed into Neon. The Render source was not modified."
+
+      - name: Compare public schema tables and exact row counts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export COUNT_QUERY="SELECT table_name || '=' || (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name;"
+
+          source_counts="$(
+            docker run --rm --network host --env NEUROWEAVE_DATABASE_URL --env COUNT_QUERY \
+              --entrypoint sh postgres:18-alpine -ec \
+              'psql "$NEUROWEAVE_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "$COUNT_QUERY"'
+          )"
+          target_counts="$(
+            docker run --rm --network host --env NEON_TARGET_DATABASE_URL --env COUNT_QUERY \
+              --entrypoint sh postgres:18-alpine -ec \
+              'psql "$NEON_TARGET_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "$COUNT_QUERY"'
+          )"
+
+          if [[ "$source_counts" != "$target_counts" ]]; then
+            {
+              echo "## Render to Neon migration: verification failed"
+              echo ""
+              echo "The public table names or row counts differ. Do not change the Render API DATABASE_URL."
+              echo "Inspect both databases before retrying."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Source and target public table counts do not match."
+            exit 1
+          fi
+
+          {
+            echo "## Render to Neon migration: verified"
+            echo ""
+            echo "- Source: Render PostgreSQL (unchanged)"
+            echo "- Target: Neon PostgreSQL"
+            echo "- Public tables and exact row counts: matched"
+            echo "- Data transfer: streamed directly; no plaintext dump artifact was retained by this workflow"
+            echo "- Application cutover: NOT performed"
+            echo ""
+            echo "Next: test a separate backend against Neon, verify health and sign-in, then update the Render API service DATABASE_URL. Keep the Render database until the cutover and a fresh Neon backup are verified."
+            echo ""
+            echo "### Verified public table counts"
+            echo "$target_counts"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Migration verification passed. Render remains unchanged; application cutover is still pending."

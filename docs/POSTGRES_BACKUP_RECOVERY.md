@@ -128,6 +128,16 @@ Perform a manual restore drill periodically into a separate, non-production data
 
 ## 5. Safe one-time migration from Render to Neon
 
+A guarded GitHub Actions workflow is also provided at .github/workflows/render-to-neon-migration.yml. It is manual-only and does not run on pushes or schedules.
+
+Before dispatching it, configure these repository secrets:
+- NEUROWEAVE_DATABASE_URL: keep this set to the Render External Database URL while migrating.
+- NEON_TARGET_DATABASE_URL: the new Neon database's direct (non-pooled) connection URL, with sslmode=require.
+
+First run the encrypted backup workflow and confirm it is green. Then stop the Render API service or enable maintenance mode so application writes are paused. Open Actions → NEUROWEAVE Render to Neon migration → Run workflow, and select yes for both the successful-backup and paused-source confirmations. The workflow refuses a non-empty Neon target, streams the database dump directly to Neon without retaining a plaintext dump artifact, and compares public table names and exact row counts. It does not change Render's DATABASE_URL or delete the source database.
+
+After a successful migration, test a separate backend against Neon before changing the Render API service's DATABASE_URL. Only after the application cutover is verified should NEUROWEAVE_DATABASE_URL be changed to the Neon URL for future encrypted backups.
+
 Only do this after the backup from Section 3 has passed its isolated restore test. Run these commands on your own computer or a trusted environment. Keep both URLs in local environment variables; never paste them into GitHub issues or chat.
 
 ```bash
